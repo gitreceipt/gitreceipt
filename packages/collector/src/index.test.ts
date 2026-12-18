@@ -1,3 +1,10 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -5,13 +12,62 @@ import {
   COLLECTOR_METADATA,
   CollectorConfigError,
   loadCollectorConfig,
+  runMain,
 } from './index.js';
 
 describe('collector metadata & config', () => {
-  it('exports @gitreceipt/collector metadata bound to gitreceipt-data', () => {
+  it('exports @gitreceipt/collector metadata bound to gitreceipt-data and decouples library exports from CLI auto-execution', async () => {
     expect(COLLECTOR_METADATA.name).toBe('@gitreceipt/collector');
     expect(COLLECTOR_METADATA.dataBranch).toBe('gitreceipt-data');
     expect(COLLECTOR_GITHUB_API_ORIGIN).toBe('https://api.github.com');
+    expect(typeof runMain).toBe('function');
+
+    // Verify src/index.ts does not re-export ./main.js
+    const thisDir = dirname(fileURLToPath(import.meta.url));
+    const indexSource = readFileSync(join(thisDir, 'index.ts'), 'utf8');
+    expect(indexSource).not.toContain('./main.js');
+
+    // Bundle a wrapper ESM entrypoint importing @gitreceipt/collector via esbuild and execute it:
+    // importing the library MUST NOT auto-execute runMain() even when run directly with `node`!
+    const tempDir = mkdtempSync(join(tmpdir(), 'gitreceipt-lib-import-'));
+    try {
+      const entryPath = join(tempDir, 'wrapper.ts');
+      const outPath = join(tempDir, 'wrapper.mjs');
+      const collectorIndexAbs = resolve(thisDir, 'index.ts');
+      writeFileSync(
+        entryPath,
+        [
+          `import { COLLECTOR_METADATA, runMain } from ${JSON.stringify(collectorIndexAbs)};`,
+          `process.stdout.write(JSON.stringify({ name: COLLECTOR_METADATA.name, hasRunMain: typeof runMain === 'function' }));`,
+        ].join('\n'),
+        'utf8',
+      );
+
+      await build({
+        entryPoints: [entryPath],
+        outfile: outPath,
+        bundle: true,
+        platform: 'node',
+        target: 'node24',
+        format: 'esm',
+        conditions: ['@gitreceipt/source', 'import', 'node', 'default'],
+        banner: {
+          js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
+        },
+        logLevel: 'silent',
+      });
+
+      const stdout = execFileSync(process.execPath, [outPath], {
+        encoding: 'utf8',
+        env: { PATH: process.env['PATH'] ?? '' }, // intentionally NO GITHUB_* env vars!
+      });
+      expect(JSON.parse(stdout)).toEqual({
+        name: '@gitreceipt/collector',
+        hasRunMain: true,
+      });
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 
   it('parses valid environment with hardcoded apiOrigin and default inputs', () => {

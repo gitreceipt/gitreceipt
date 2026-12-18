@@ -16,6 +16,7 @@ import {
 } from '@gitreceipt/protocol';
 
 import {
+  EMBEDDED_RELEASE,
   defaultExecCommand,
   generateWorkflowYaml,
   runCli,
@@ -422,9 +423,10 @@ describe('gitreceipt doctor', () => {
     expect(perm?.message).toContain('id-token: write');
   });
 
-  it('passes with default P0 policy on a real local gitreceipt-data orphan branch and warns on unknown SHA against published policy', async () => {
+  it('passes with default CLI policy on a real local gitreceipt-data orphan branch and warns on unknown SHA against published policy', async () => {
+    const workflowSha = EMBEDDED_RELEASE.workflowCommitSha ?? 'f'.repeat(40);
     const dir = await createRepoWithWorkflow(
-      generateWorkflowYaml({ workflowRef: 'f'.repeat(40), cronMinute: 17 }),
+      generateWorkflowYaml({ workflowRef: workflowSha, cronMinute: 17 }),
     );
     // Commit main first, then create an unrelated orphan branch `gitreceipt-data` with ledger/manifest.json
     const gitEnv = {
@@ -457,22 +459,41 @@ describe('gitreceipt doctor', () => {
       return defaultExecCommand(command, args, options);
     };
 
-    // Real git checkDataBranch (local orphan branch) + real git readManifest + DEFAULT_ALGORITHM_POLICY (P0 pre-release)
-    const p0Res = await runCli(['doctor', '--json', '--cwd', dir], {
+    // Real git checkDataBranch (local orphan branch) + real git readManifest + default CLI policy
+    // Works both pre-release (EMBEDDED_RELEASE.workflowCommitSha === null) and post-inject-cli!
+    const defaultPolicyRes = await runCli(['doctor', '--json', '--cwd', dir], {
       now: () => new Date('2026-12-18T12:00:00Z'),
       execCommand: offlineLocalGitExec,
       getWorkflowState: async () => ({ available: false, state: null }),
     });
-    expect(p0Res.exitCode).toBe(0);
-    const p0Report = JSON.parse(p0Res.stdout) as DoctorReport;
-    expect(p0Report.healthy).toBe(true);
-    expect(p0Report.checks.find((c) => c.id === 'data-branch')?.status).toBe('ok');
-    expect(p0Report.checks.find((c) => c.id === 'manifest')?.status).toBe('ok');
+    expect(defaultPolicyRes.exitCode).toBe(0);
+    const defaultPolicyReport = JSON.parse(defaultPolicyRes.stdout) as DoctorReport;
+    expect(defaultPolicyReport.healthy).toBe(true);
+    expect(defaultPolicyReport.checks.find((c) => c.id === 'data-branch')?.status).toBe('ok');
+    expect(defaultPolicyReport.checks.find((c) => c.id === 'manifest')?.status).toBe('ok');
 
-    // Same SHA against published policy (TEST_POLICY) warns as unknown_collector
+    // Against a published policy that does NOT include `workflowSha`, warns as unknown_collector
+    const otherSha = workflowSha === 'd'.repeat(40) ? 'e'.repeat(40) : 'd'.repeat(40);
+    const otherPublishedPolicy: AlgorithmPolicy = {
+      ...DEFAULT_ALGORITHM_POLICY,
+      trustedCollectors: [
+        {
+          workflowRefPrefix: OFFICIAL_WORKFLOW_REF_PREFIX,
+          releases: [
+            {
+              version: 'v0.1.0',
+              commitSha: otherSha,
+              bundleCommitSha: BUNDLE_SHA,
+              status: 'active',
+              untrustedFromBitcoinHeight: null,
+            },
+          ],
+        },
+      ],
+    };
     const unknownRes = await runCli(['doctor', '--json', '--cwd', dir], {
       now: () => new Date('2026-12-18T12:00:00Z'),
-      policy: TEST_POLICY,
+      policy: otherPublishedPolicy,
       execCommand: offlineLocalGitExec,
       getWorkflowState: async () => ({ available: false, state: null }),
     });

@@ -20,4 +20,4 @@ export * from './upstream-probe.js';
 export * from './signer.js';
 export * from './git-orphan.js';
 export * from './pipeline.js';
-export * from './main.js';
+export * from './runner-main.js';

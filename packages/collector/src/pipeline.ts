@@ -33,6 +33,7 @@ import {
   type RecordLeafEntry,
   type RetainedUnverifiedLedger,
   type SnapshotBundle,
+  type SnapshotVerificationReport,
   type StatsOnlyEntry,
   type StatsOnlyLedger,
   type StatsOnlySummary,
@@ -46,6 +47,7 @@ import {
 } from '@gitreceipt/renderer';
 import {
   verifyLedgerDirectory,
+  verifyLedgerHeadBundle,
   verifyPreviousLedgerForCollector,
   verifySnapshotBundle,
   type BundleVerifierFn,
@@ -162,6 +164,42 @@ export function tombstonePathForId(recordId: string): string {
 
 function serializeJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+function extractCollectorFailureReason(
+  report: SnapshotVerificationReport,
+  headEnvelope: LedgerHeadEnvelope | null,
+  verifyOpts: VerifyLedgerOptions | null,
+): string | null {
+  for (const rec of report.records) {
+    if (rec.dimensions.collectorIntegrity.reason !== null) {
+      return rec.dimensions.collectorIntegrity.reason;
+    }
+  }
+  if (headEnvelope !== null) {
+    const headCheck = verifyLedgerHeadBundle(headEnvelope, verifyOpts ?? undefined);
+    return headCheck.collectorIntegrity.reason ?? headCheck.failureReason;
+  }
+  return null;
+}
+
+function formatPrePushVerificationError(params: {
+  readonly targetLabel: string;
+  readonly report: SnapshotVerificationReport;
+  readonly expectedRecordCount: number;
+  readonly headEnvelope: LedgerHeadEnvelope | null;
+  readonly verifyOpts: VerifyLedgerOptions | null;
+}): string {
+  const { targetLabel, report, expectedRecordCount, headEnvelope, verifyOpts } = params;
+  const collectorReason = extractCollectorFailureReason(report, headEnvelope, verifyOpts);
+  const parts = [
+    `grade=${report.overallGrade}`,
+    `headStatus=${report.ledger.headStatus}`,
+    ...(collectorReason !== null ? [`collectorReason=${collectorReason}`] : []),
+    `verified=${report.ledger.verifiedRecordCount}/${expectedRecordCount}`,
+  ];
+  const warningsText = report.warnings.length > 0 ? `: ${report.warnings.join('; ')}` : '';
+  return `Pre-push self-verification failed for ${targetLabel} (${parts.join(', ')})${warningsText}`;
 }
 
 function arraysEqualNumbers(a: readonly number[], b: readonly number[]): boolean {
@@ -569,6 +607,7 @@ export async function runCollectorPipeline(
     const hasHeadFile = workspace.hasHeadFile();
 
     let existingManifest: Manifest | null = null;
+    let existingHeadEnvelope: LedgerHeadEnvelope | null = null;
     let existingStatsOnly: StatsOnlyLedger | null = null;
     let existingLightSvg: string | null = null;
     let existingDarkSvg: string | null = null;
@@ -602,6 +641,7 @@ export async function runCollectorPipeline(
 
       const existing = workspace.loadState();
       existingManifest = existing.manifest;
+      existingHeadEnvelope = existing.head;
       existingStatsOnly = existing.statsOnly;
       existingLightSvg = existing.existingLightSvg;
       existingDarkSvg = existing.existingDarkSvg;
@@ -1070,7 +1110,13 @@ export async function runCollectorPipeline(
             dirReport.ledger.verifiedRecordCount !== sortedProofIndex.length
           ) {
             throw new Error(
-              `Pre-push proof-domain check failed before auxiliary update (grade=${dirReport.overallGrade}, headStatus=${dirReport.ledger.headStatus}): ${dirReport.warnings.join('; ')}`,
+              formatPrePushVerificationError({
+                targetLabel: 'proof-domain before auxiliary update',
+                report: dirReport,
+                expectedRecordCount: sortedProofIndex.length,
+                headEnvelope: existingHeadEnvelope,
+                verifyOpts,
+              }),
             );
           }
         },
@@ -1335,7 +1381,13 @@ export async function runCollectorPipeline(
               dirReport.ledger.verifiedRecordCount !== sortedProofIndex.length
             ) {
               throw new Error(
-                `Pre-push self-verification failed for staged ledger directory (grade=${dirReport.overallGrade}, headStatus=${dirReport.ledger.headStatus}, verified=${dirReport.ledger.verifiedRecordCount}/${sortedProofIndex.length}): ${dirReport.warnings.join('; ')}`,
+                formatPrePushVerificationError({
+                  targetLabel: 'staged ledger directory',
+                  report: dirReport,
+                  expectedRecordCount: sortedProofIndex.length,
+                  headEnvelope: snapshotBundle.head,
+                  verifyOpts,
+                }),
               );
             }
 
@@ -1349,7 +1401,13 @@ export async function runCollectorPipeline(
               bundleReport.ledger.verifiedRecordCount !== sortedProofIndex.length
             ) {
               throw new Error(
-                `Pre-push self-verification failed for snapshot-bundle.json (grade=${bundleReport.overallGrade}, headStatus=${bundleReport.ledger.headStatus}, verified=${bundleReport.ledger.verifiedRecordCount}/${sortedProofIndex.length}): ${bundleReport.warnings.join('; ')}`,
+                formatPrePushVerificationError({
+                  targetLabel: 'snapshot-bundle.json',
+                  report: bundleReport,
+                  expectedRecordCount: sortedProofIndex.length,
+                  headEnvelope: snapshotBundle.head,
+                  verifyOpts,
+                }),
               );
             }
           }

@@ -12,6 +12,7 @@ import {
 } from '@gitreceipt/protocol';
 
 import {
+  EMBEDDED_RELEASE,
   defaultExecCommand,
   extractExistingCronMinute,
   runCli,
@@ -94,7 +95,9 @@ describe('gitreceipt init', () => {
     expect(workflow).toContain('contents: write');
     expect(workflow).toContain('id-token: write');
     expect(workflow).not.toContain('actions: write');
-    expect(workflow).toContain('# v0.1.0');
+    expect(workflow).toContain(
+      `uses: ${EMBEDDED_RELEASE.workflowUsesPrefix}${EMBEDDED_RELEASE.defaultWorkflowRef} # ${EMBEDDED_RELEASE.tag}`,
+    );
 
     const cronMinute = extractExistingCronMinute(workflow);
     expect(cronMinute).not.toBeNull();

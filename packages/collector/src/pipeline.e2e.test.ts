@@ -1813,7 +1813,8 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     ).rejects.toThrow(/Transient GitHub error HTTP 503/i);
     expect(git(bareDir, ['rev-parse', 'refs/heads/gitreceipt-data'])).toBe(p0Sha);
 
-    // Guard 2: Pre-push self-verification failure (signer produces bundle with mismatched ownerId) MUST abort before push!
+    // Guard 2: Pre-push self-verification failure (signer produces bundle with mismatched ownerId)
+    // MUST abort before push and include collectorReason=owner_id_mismatch!
     const badCrypto = createDeterministicP1CryptoHarness({
       ownerId: 9999, // does NOT match contributor 1001!
       nowFn: () => clock,
@@ -1828,7 +1829,26 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
         getCurrentRunnerOidcFn: badCrypto.getCurrentRunnerOidcFn,
         bundleVerifier: badCrypto.bundleVerifier,
       }),
-    ).rejects.toThrow(/Pre-push self-verification failed/i);
+    ).rejects.toThrow(/Pre-push self-verification failed[\s\S]*collectorReason=owner_id_mismatch/i);
+
+    // Guard 3: Untrusted workflow ref (e.g. attacker copying dist/index.js into another repo)
+    // MUST abort before push and log collectorReason=untrusted_workflow_ref!
+    const evilWorkflowRef = `https://github.com/attacker/evil-repo/.github/workflows/sync.yml@${TEST_RELEASE_SHA}`;
+    const untrustedCrypto = createDeterministicP1CryptoHarness({
+      workflowRef: evilWorkflowRef,
+      nowFn: () => clock,
+    });
+    await expect(
+      runCollectorPipeline({
+        config,
+        client: createMockClient({ mergedPrs: [pr1], reverifyNodesById: { PR_kwDOTransientHint: pr1 } }, () => clock),
+        remoteUrl: bareDir,
+        nowFn: () => clock,
+        signHeadStatementFn: untrustedCrypto.signHeadStatementFn,
+        getCurrentRunnerOidcFn: untrustedCrypto.getCurrentRunnerOidcFn,
+        bundleVerifier: untrustedCrypto.bundleVerifier,
+      }),
+    ).rejects.toThrow(/Pre-push self-verification failed[\s\S]*collectorReason=untrusted_workflow_ref/i);
 
     expect(git(bareDir, ['rev-parse', 'refs/heads/gitreceipt-data'])).toBe(p0Sha);
     expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg')).toBe(p0Svg);

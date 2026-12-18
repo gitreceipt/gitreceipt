@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { runCli } from './index.js';
+import { EMBEDDED_RELEASE, runCli } from './index.js';
 
 describe('gitreceipt CLI router', () => {
   it('prints version metadata', async () => {
     const result = await runCli(['--version']);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain('gitreceipt 0.1.0');
+    expect(result.stdout).toContain(`gitreceipt ${EMBEDDED_RELEASE.version}`);
     expect(result.stdout).toContain('v0.1-lite');
     expect(result.stdout).toContain('protocol v0.1');
   });

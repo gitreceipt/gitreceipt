@@ -341,17 +341,6 @@ function inspectCollectorCheck(
     };
   }
 
-  if (
-    EMBEDDED_RELEASE.workflowCommitSha !== null &&
-    ref === EMBEDDED_RELEASE.workflowCommitSha
-  ) {
-    return {
-      id: 'workflow-collector',
-      status: 'ok',
-      message: `Workflow matches embedded release collector SHA ${shortSha} (${EMBEDDED_RELEASE.tag}).`,
-    };
-  }
-
   return {
     id: 'workflow-collector',
     status: 'warn',

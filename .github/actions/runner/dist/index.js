@@ -66221,6 +66221,30 @@ function serializeJson(value) {
   return `${JSON.stringify(value, null, 2)}
 `;
 }
+function extractCollectorFailureReason(report, headEnvelope, verifyOpts) {
+  for (const rec of report.records) {
+    if (rec.dimensions.collectorIntegrity.reason !== null) {
+      return rec.dimensions.collectorIntegrity.reason;
+    }
+  }
+  if (headEnvelope !== null) {
+    const headCheck = verifyLedgerHeadBundle(headEnvelope, verifyOpts ?? void 0);
+    return headCheck.collectorIntegrity.reason ?? headCheck.failureReason;
+  }
+  return null;
+}
+function formatPrePushVerificationError(params) {
+  const { targetLabel, report, expectedRecordCount, headEnvelope, verifyOpts } = params;
+  const collectorReason = extractCollectorFailureReason(report, headEnvelope, verifyOpts);
+  const parts = [
+    `grade=${report.overallGrade}`,
+    `headStatus=${report.ledger.headStatus}`,
+    ...collectorReason !== null ? [`collectorReason=${collectorReason}`] : [],
+    `verified=${report.ledger.verifiedRecordCount}/${expectedRecordCount}`
+  ];
+  const warningsText = report.warnings.length > 0 ? `: ${report.warnings.join("; ")}` : "";
+  return `Pre-push self-verification failed for ${targetLabel} (${parts.join(", ")})${warningsText}`;
+}
 function arraysEqualNumbers(a, b) {
   if (a.length !== b.length) {
     return false;
@@ -66517,6 +66541,7 @@ async function runCollectorPipeline(options) {
   try {
     const hasHeadFile = workspace.hasHeadFile();
     let existingManifest = null;
+    let existingHeadEnvelope = null;
     let existingStatsOnly = null;
     let existingLightSvg = null;
     let existingDarkSvg = null;
@@ -66546,6 +66571,7 @@ async function runCollectorPipeline(options) {
       }
       const existing = workspace.loadState();
       existingManifest = existing.manifest;
+      existingHeadEnvelope = existing.head;
       existingStatsOnly = existing.statsOnly;
       existingLightSvg = existing.existingLightSvg;
       existingDarkSvg = existing.existingDarkSvg;
@@ -66892,7 +66918,13 @@ async function runCollectorPipeline(options) {
           );
           if (dirReport.overallGrade === "invalid" || dirReport.ledger.headStatus !== "consistent" || dirReport.ledger.verifiedRecordCount !== sortedProofIndex.length) {
             throw new Error(
-              `Pre-push proof-domain check failed before auxiliary update (grade=${dirReport.overallGrade}, headStatus=${dirReport.ledger.headStatus}): ${dirReport.warnings.join("; ")}`
+              formatPrePushVerificationError({
+                targetLabel: "proof-domain before auxiliary update",
+                report: dirReport,
+                expectedRecordCount: sortedProofIndex.length,
+                headEnvelope: existingHeadEnvelope,
+                verifyOpts
+              })
             );
           }
         }
@@ -67105,7 +67137,13 @@ async function runCollectorPipeline(options) {
       const dirReport = verifyLedgerDirectory(stagingDir, verifyOpts ?? void 0);
       if (dirReport.overallGrade === "invalid" || dirReport.ledger.headStatus !== "consistent" || dirReport.ledger.verifiedRecordCount !== sortedProofIndex.length) {
         throw new Error(
-          `Pre-push self-verification failed for staged ledger directory (grade=${dirReport.overallGrade}, headStatus=${dirReport.ledger.headStatus}, verified=${dirReport.ledger.verifiedRecordCount}/${sortedProofIndex.length}): ${dirReport.warnings.join("; ")}`
+          formatPrePushVerificationError({
+            targetLabel: "staged ledger directory",
+            report: dirReport,
+            expectedRecordCount: sortedProofIndex.length,
+            headEnvelope: snapshotBundle.head,
+            verifyOpts
+          })
         );
       }
       const bundleReport = verifySnapshotBundle(
@@ -67114,7 +67152,13 @@ async function runCollectorPipeline(options) {
       );
       if (bundleReport.overallGrade === "invalid" || bundleReport.ledger.headStatus !== "consistent" || bundleReport.ledger.verifiedRecordCount !== sortedProofIndex.length) {
         throw new Error(
-          `Pre-push self-verification failed for snapshot-bundle.json (grade=${bundleReport.overallGrade}, headStatus=${bundleReport.ledger.headStatus}, verified=${bundleReport.ledger.verifiedRecordCount}/${sortedProofIndex.length}): ${bundleReport.warnings.join("; ")}`
+          formatPrePushVerificationError({
+            targetLabel: "snapshot-bundle.json",
+            report: bundleReport,
+            expectedRecordCount: sortedProofIndex.length,
+            headEnvelope: snapshotBundle.head,
+            verifyOpts
+          })
         );
       }
     } : void 0;
@@ -67153,7 +67197,7 @@ async function runCollectorPipeline(options) {
   }
 }
 
-// packages/collector/src/main.ts
+// packages/collector/src/runner-main.ts
 async function runMain(env = process.env) {
   const config2 = loadCollectorConfig(env);
   const result = await runCollectorPipeline({ config: config2 });
@@ -67179,6 +67223,8 @@ async function runMain(env = process.env) {
 `);
   return result;
 }
+
+// packages/collector/src/main.ts
 function isExecutedDirectly() {
   const entry = process.argv[1];
   if (entry === void 0 || entry.length === 0) {
