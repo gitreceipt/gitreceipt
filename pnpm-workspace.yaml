@@ -1,0 +1,6 @@
+packages:
+  - 'packages/*'
+
+engineStrict: true
+linkWorkspacePackages: true
+saveWorkspaceProtocol: rolling

@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Test & coverage
+coverage/
+.vitest/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Temporary & scratch files
+.gitprint-tmp/
+tmp/
+*.log
+pnpm-debug.log*
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo

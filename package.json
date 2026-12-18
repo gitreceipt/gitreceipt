@@ -1,0 +1,21 @@
+{
+  "name": "gitprint-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "build": "corepack pnpm -r build",
+    "test": "corepack pnpm -r test",
+    "typecheck": "corepack pnpm -r typecheck",
+    "lint": "corepack pnpm -r --if-present lint",
+    "clean": "corepack pnpm -r clean"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@gitprint/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isomorphic GitPrint v0.1-lite protocol schemas, canonicalization, hashing, and Merkle primitives (zero Node-only dependencies)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@gitprint/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --emitDeclarationOnly",
+    "test": "vitest run --passWithNoTests --config ../../vitest.config.ts",
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true }); rmSync('tsconfig.tsbuildinfo', { force: true });\""
+  }
+}
