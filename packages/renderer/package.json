@@ -1,14 +1,14 @@
 {
-  "name": "@gitprint/renderer",
+  "name": "@gitreceipt/renderer",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Pure-function static light/dark SVG card renderer for GitPrint",
+  "description": "Pure-function static light/dark SVG card renderer for GitReceipt",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "@gitprint/source": "./src/index.ts",
+      "@gitreceipt/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
@@ -20,7 +20,7 @@
     "node": ">=22.22.2"
   },
   "dependencies": {
-    "@gitprint/protocol": "workspace:*"
+    "@gitreceipt/protocol": "workspace:*"
   },
   "scripts": {
     "build": "tsc -b",

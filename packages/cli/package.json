@@ -1,17 +1,17 @@
 {
-  "name": "gitprint",
+  "name": "gitreceipt",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Developer CLI for GitPrint (init, verify, doctor, archive, export, retract)",
+  "description": "Developer CLI for GitReceipt (init, doctor, verify, archive, export, retract)",
   "bin": {
-    "gitprint": "./dist/bin.js"
+    "gitreceipt": "./dist/bin.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "@gitprint/source": "./src/index.ts",
+      "@gitreceipt/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
@@ -23,8 +23,8 @@
     "node": ">=22.22.2"
   },
   "dependencies": {
-    "@gitprint/protocol": "workspace:*",
-    "@gitprint/renderer": "workspace:*"
+    "@gitreceipt/protocol": "workspace:*",
+    "@gitreceipt/renderer": "workspace:*"
   },
   "scripts": {
     "build": "tsc -b",

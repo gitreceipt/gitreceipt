@@ -1,5 +1,5 @@
 {
-  "name": "gitprint-workspace",
+  "name": "gitreceipt-workspace",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.30.1",
@@ -8,6 +8,8 @@
   },
   "scripts": {
     "build": "corepack pnpm -r build",
+    "build:action": "node scripts/build-action.mjs",
+    "verify:action": "node scripts/build-action.mjs --check",
     "test": "corepack pnpm -r test",
     "typecheck": "corepack pnpm -r typecheck",
     "lint": "corepack pnpm -r --if-present lint",
@@ -15,6 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   }

@@ -1,8 +1,10 @@
 # Dependencies
 node_modules/
 
-# Build outputs
+# Build outputs (keep committed GitHub Action bundle)
 dist/
+!.github/actions/runner/dist/
+!.github/actions/runner/dist/**
 *.tsbuildinfo
 
 # Test & coverage
@@ -15,7 +17,7 @@ coverage/
 !.env.example
 
 # Temporary & scratch files
-.gitprint-tmp/
+.gitreceipt-tmp/
 tmp/
 *.log
 pnpm-debug.log*

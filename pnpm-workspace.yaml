@@ -1,6 +1,8 @@
 packages:
   - 'packages/*'
 
+allowBuilds:
+  esbuild: true
 engineStrict: true
 linkWorkspacePackages: true
 saveWorkspaceProtocol: rolling

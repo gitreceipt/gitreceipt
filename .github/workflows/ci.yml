@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack and pnpm 12
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install -g corepack
+          fi
+          corepack enable
+          corepack prepare pnpm@12.30.1 --activate
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: corepack pnpm typecheck
+
+      - name: Build packages
+        run: corepack pnpm build
+
+      - name: Run tests
+        run: corepack pnpm test
+
+      - name: Verify deterministic action bundle
+        run: corepack pnpm verify:action

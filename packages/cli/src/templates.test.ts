@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  README_MARKER_END,
+  README_MARKER_START,
+  WORKFLOW_PATH,
+} from '@gitreceipt/protocol';
+
+import {
+  EMBEDDED_RELEASE,
+  extractExistingCronMinute,
+  generateDependabotYaml,
+  generateReadmeSnippet,
+  generateWorkflowYaml,
+  inspectWorkflowYaml,
+  parseGitHubRemoteUrl,
+  pickRandomCronMinute,
+  upsertReadmeSnippet,
+} from './index.js';
+
+describe('templates and workflow parser', () => {
+  it('generates RFC §9.2 workflow YAML with instant push trigger, randomized cron, minimal permissions, and version comment', () => {
+    const sha = 'a'.repeat(40);
+    const yaml = generateWorkflowYaml({
+      theme: 'swiss',
+      minStars: 25,
+      topRepos: 8,
+      excludeSelfMerged: true,
+      excludeRepoIds: [456, 123],
+      showStats: true,
+      includeStatsOnly: false,
+      workflowRef: sha,
+      cronMinute: 17,
+    });
+
+    expect(yaml).toContain('branches: [main, master]');
+    expect(yaml).toContain(`- '${WORKFLOW_PATH}'`);
+    expect(yaml).toContain("cron: '17 2 * * *'");
+    expect(yaml).toContain('workflow_dispatch:');
+    expect(yaml).toContain('contents: write');
+    expect(yaml).toContain('id-token: write');
+    expect(yaml).not.toContain('actions: write');
+    expect(yaml).not.toContain('secrets:');
+    expect(yaml).toContain(
+      `uses: ${EMBEDDED_RELEASE.workflowUsesPrefix}${sha} # ${EMBEDDED_RELEASE.tag}`,
+    );
+    expect(yaml).toContain('theme: swiss');
+    expect(yaml).toContain('min_stars: 25');
+    expect(yaml).toContain('top_repos: 8');
+    expect(yaml).toContain('exclude_self_merged: true');
+    expect(yaml).toContain("exclude_repo_ids: '456,123'");
+    expect(yaml).toContain('include_stats_only: false');
+    expect(yaml).toContain('show_stats: true');
+
+    expect(extractExistingCronMinute(yaml)).toBe(17);
+  });
+
+  it('generates randomized cron minutes strictly within 0..59', () => {
+    for (let i = 0; i < 200; i += 1) {
+      const minute = pickRandomCronMinute();
+      expect(Number.isInteger(minute)).toBe(true);
+      expect(minute).toBeGreaterThanOrEqual(0);
+      expect(minute).toBeLessThanOrEqual(59);
+    }
+  });
+
+  it('rejects invalid cron minutes and unsafe workflow refs', () => {
+    expect(() => generateWorkflowYaml({ cronMinute: -1 })).toThrow(/cronMinute/);
+    expect(() => generateWorkflowYaml({ cronMinute: 60 })).toThrow(/cronMinute/);
+    expect(() => generateWorkflowYaml({ cronMinute: 12.5 })).toThrow(/cronMinute/);
+    expect(() => generateWorkflowYaml({ workflowRef: 'main\nrun: evil' })).toThrow(/workflowRef/);
+    expect(() => generateWorkflowYaml({ workflowRef: '../evil' })).toThrow(/workflowRef/);
+  });
+
+  it('generates dark/light <picture> README snippet and upserts idempotently', () => {
+    const snippet = generateReadmeSnippet({ username: 'alice', repoName: 'alice' });
+    expect(snippet.startsWith(README_MARKER_START)).toBe(true);
+    expect(snippet.endsWith(README_MARKER_END)).toBe(true);
+    expect(snippet).toContain('href="https://github.com/alice/alice/tree/gitreceipt-data"');
+    expect(snippet).toContain(
+      'media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alice/alice/gitreceipt-data/cards/summary-dark.svg"',
+    );
+    expect(snippet).toContain(
+      'media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/alice/alice/gitreceipt-data/cards/summary-light.svg"',
+    );
+
+    const first = upsertReadmeSnippet('# Hello World\n\nBio text.\n', snippet);
+    expect(first.action).toBe('inserted');
+    expect(first.content).toContain('# Hello World');
+
+    const second = upsertReadmeSnippet(first.content, snippet);
+    expect(second.action).toBe('unchanged');
+    expect(second.content).toBe(first.content);
+
+    const updatedSnippet = generateReadmeSnippet({ username: 'alice', repoName: 'custom-repo' });
+    const third = upsertReadmeSnippet(second.content, updatedSnippet);
+    expect(third.action).toBe('updated');
+    expect(third.content.split(README_MARKER_START).length - 1).toBe(1);
+    expect(third.content.split(README_MARKER_END).length - 1).toBe(1);
+    expect(third.content).toContain('alice/custom-repo/gitreceipt-data');
+  });
+
+  it('rejects malformed or duplicate README markers', () => {
+    const snippet = generateReadmeSnippet({ username: 'alice' });
+    expect(() => upsertReadmeSnippet(`${README_MARKER_START}\nmissing end`, snippet)).toThrow(
+      /Malformed/,
+    );
+    expect(() =>
+      upsertReadmeSnippet(
+        `${README_MARKER_START}\na\n${README_MARKER_END}\n${README_MARKER_START}\nb\n${README_MARKER_END}`,
+        snippet,
+      ),
+    ).toThrow(/Duplicate/);
+  });
+
+  it('generates Dependabot github-actions weekly config', () => {
+    const yaml = generateDependabotYaml();
+    expect(yaml).toContain('version: 2');
+    expect(yaml).toContain("package-ecosystem: 'github-actions'");
+    expect(yaml).toContain("interval: 'weekly'");
+  });
+
+  it('parses common GitHub remote URL formats and rejects non-GitHub URLs', () => {
+    expect(parseGitHubRemoteUrl('https://github.com/alice/alice.git')).toEqual({
+      owner: 'alice',
+      repo: 'alice',
+    });
+    expect(parseGitHubRemoteUrl('https://github.com/alice/my-repo')).toEqual({
+      owner: 'alice',
+      repo: 'my-repo',
+    });
+    expect(parseGitHubRemoteUrl('git@github.com:alice/alice.git')).toEqual({
+      owner: 'alice',
+      repo: 'alice',
+    });
+    expect(parseGitHubRemoteUrl('ssh://git@github.com/alice/alice.git')).toEqual({
+      owner: 'alice',
+      repo: 'alice',
+    });
+    expect(parseGitHubRemoteUrl('https://gitlab.com/alice/alice.git')).toBeNull();
+    expect(parseGitHubRemoteUrl('not-a-url')).toBeNull();
+  });
+
+  it('inspects workflow YAML permissions and uses references cleanly', () => {
+    const yaml = generateWorkflowYaml({
+      workflowRef: 'b'.repeat(40),
+      cronMinute: 42,
+    });
+    const inspected = inspectWorkflowYaml(yaml);
+    expect(inspected.permissions['contents']).toBe('write');
+    expect(inspected.permissions['id-token']).toBe('write');
+    expect(inspected.permissions['actions']).toBeUndefined();
+    expect(inspected.hasWriteAllPermissions).toBe(false);
+    expect(inspected.usesRefs).toHaveLength(1);
+    expect(inspected.usesRefs[0]?.ref).toBe('b'.repeat(40));
+    expect(inspected.usesRefs[0]?.versionComment).toBe(EMBEDDED_RELEASE.tag);
+
+    const inlinePerm = inspectWorkflowYaml(
+      'permissions: { contents: write, id-token: write }\njobs:\n  sync:\n    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@main # v0.1.0\n',
+    );
+    expect(inlinePerm.permissions['contents']).toBe('write');
+    expect(inlinePerm.permissions['id-token']).toBe('write');
+    expect(inlinePerm.usesRefs[0]?.ref).toBe('main');
+  });
+});

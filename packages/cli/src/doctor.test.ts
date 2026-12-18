@@ -1,0 +1,485 @@
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  DEFAULT_ALGORITHM_POLICY,
+  DEFAULT_POLICY_VERSION,
+  OFFICIAL_WORKFLOW_REF_PREFIX,
+  SCHEMA_URIS,
+  WORKFLOW_PATH,
+  type AlgorithmPolicy,
+  type Manifest,
+} from '@gitreceipt/protocol';
+
+import {
+  defaultExecCommand,
+  generateWorkflowYaml,
+  runCli,
+  type CliDeps,
+  type DoctorReport,
+} from './index.js';
+
+const tempDirs: string[] = [];
+
+const ACTIVE_SHA = '1'.repeat(40);
+const DEPRECATED_SHA = '2'.repeat(40);
+const REVOKED_SHA = '3'.repeat(40);
+const BUNDLE_SHA = '9'.repeat(40);
+
+const TEST_POLICY: AlgorithmPolicy = {
+  ...DEFAULT_ALGORITHM_POLICY,
+  trustedCollectors: [
+    {
+      workflowRefPrefix: OFFICIAL_WORKFLOW_REF_PREFIX,
+      releases: [
+        {
+          version: 'v0.1.0',
+          commitSha: ACTIVE_SHA,
+          bundleCommitSha: BUNDLE_SHA,
+          status: 'active',
+          untrustedFromBitcoinHeight: null,
+        },
+        {
+          version: 'v0.0.9',
+          commitSha: DEPRECATED_SHA,
+          bundleCommitSha: BUNDLE_SHA,
+          status: 'deprecated',
+          untrustedFromBitcoinHeight: null,
+        },
+        {
+          version: 'v0.0.8',
+          commitSha: REVOKED_SHA,
+          bundleCommitSha: BUNDLE_SHA,
+          status: 'revoked',
+          untrustedFromBitcoinHeight: 900_000,
+        },
+      ],
+    },
+  ],
+};
+
+function makeManifest(overrides: Partial<Manifest> = {}): Manifest {
+  return {
+    schema: SCHEMA_URIS.manifest,
+    generatedAt: '2026-12-10T02:00:00Z',
+    attestationMode: 'p0-collected',
+    contributor: {
+      userId: 123456,
+      login: 'alice',
+    },
+    syncState: {
+      backfillCompleted: true,
+      backfillCursorYear: null,
+      backfillProgress: {
+        discovered: 24,
+        processed: 24,
+      },
+      lastIncrementalCursor: '2026-12-10T02:00:00Z',
+      lastHeartbeatAt: '2026-12-10T02:00:00Z',
+      lastProbeAt: '2026-12-10T02:00:00Z',
+    },
+    stats: {
+      totalExternalMergedPRs: 24,
+      attestedMergedPRs: 0,
+      retainedUnverifiedCount: 0,
+      uniqueExternalRepos: 8,
+      anchoredRecords: 0,
+      pendingAnchorRecords: 0,
+      upstreamAliveRepos: 8,
+      upstreamArchivedRepos: 0,
+      upstreamGoneRepos: 0,
+      latestConfirmedBitcoinBlock: null,
+    },
+    displayFilters: {
+      theme: 'github',
+      minStars: 0,
+      topRepos: 5,
+      excludeSelfMerged: true,
+      blacklistedRepoIds: [],
+      showStats: false,
+      shownCount: 24,
+      collectedCount: 24,
+      attestedCount: 0,
+    },
+    policyVersion: DEFAULT_POLICY_VERSION,
+    ...overrides,
+  };
+}
+
+async function createRepoWithWorkflow(workflowContent: string | null): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'gitreceipt-cli-doctor-'));
+  tempDirs.push(dir);
+  execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/alice/alice.git'], {
+    cwd: dir,
+    stdio: 'ignore',
+  });
+  if (workflowContent !== null) {
+    const fullPath = path.join(dir, WORKFLOW_PATH);
+    await mkdir(path.dirname(fullPath), { recursive: true });
+    await writeFile(fullPath, workflowContent, 'utf8');
+  }
+  return dir;
+}
+
+function makeHealthyDeps(overrides: Partial<CliDeps> = {}): CliDeps {
+  return {
+    now: () => new Date('2026-12-18T12:00:00Z'),
+    policy: TEST_POLICY,
+    checkDataBranch: async () => ({
+      exists: true,
+      source: 'remote',
+      detail: 'origin/gitreceipt-data',
+    }),
+    readManifest: async () => ({
+      raw: JSON.stringify(makeManifest()),
+      source: 'git:origin/gitreceipt-data:ledger/manifest.json',
+    }),
+    getWorkflowState: async () => ({
+      available: true,
+      state: 'active',
+      name: 'GitReceipt Sync',
+    }),
+    ...overrides,
+  };
+}
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir !== undefined) {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+describe('gitreceipt doctor', () => {
+  it('passes with exit code 0 on a healthy repository (human and --json output)', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: ACTIVE_SHA, cronMinute: 17 }),
+    );
+
+    const human = await runCli(['doctor', '--cwd', dir], makeHealthyDeps());
+    expect(human.exitCode).toBe(0);
+    expect(human.stdout).toContain('Status: HEALTHY');
+
+    const jsonRes = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(jsonRes.exitCode).toBe(0);
+    const report = JSON.parse(jsonRes.stdout) as DoctorReport;
+    expect(report.healthy).toBe(true);
+    expect(report.exitCode).toBe(0);
+    expect(report.summary.fail).toBe(0);
+    expect(report.summary.warn).toBe(0);
+    expect(report.repo).toEqual({ owner: 'alice', repo: 'alice' });
+  });
+
+  it('passes when gh CLI is unavailable (workflow-state skipped does not fail healthy repo)', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: ACTIVE_SHA, cronMinute: 17 }),
+    );
+
+    const res = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        getWorkflowState: async () => ({ available: false, state: null }),
+      }),
+    );
+
+    expect(res.exitCode).toBe(0);
+    const report = JSON.parse(res.stdout) as DoctorReport;
+    expect(report.healthy).toBe(true);
+    expect(report.checks.find((c) => c.id === 'workflow-state')?.status).toBe('skipped');
+  });
+
+  it('fails with a clear message when id-token: write permission is missing', async () => {
+    const workflow = [
+      'name: GitReceipt Sync',
+      'on:',
+      '  workflow_dispatch:',
+      'permissions:',
+      '  contents: write',
+      'jobs:',
+      '  sync:',
+      `    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@${ACTIVE_SHA} # v0.1.0`,
+      '',
+    ].join('\n');
+    const dir = await createRepoWithWorkflow(workflow);
+
+    const res = await runCli(['doctor', '--cwd', dir], makeHealthyDeps());
+    expect(res.exitCode).toBe(1);
+    expect(res.stdout).toContain('[FAIL] workflow-permissions');
+    expect(res.stdout).toContain('id-token: write');
+  });
+
+  it('warns when manifest.generatedAt exceeds 45-day stale threshold', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: ACTIVE_SHA, cronMinute: 17 }),
+    );
+    const staleManifest = makeManifest({
+      generatedAt: '2026-10-20T00:00:00Z', // 59 days before 2026-12-18
+    });
+
+    const res = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        readManifest: async () => ({
+          raw: JSON.stringify(staleManifest),
+          source: 'mock',
+        }),
+      }),
+    );
+
+    expect(res.exitCode).toBe(1);
+    const report = JSON.parse(res.stdout) as DoctorReport;
+    const freshness = report.checks.find((c) => c.id === 'manifest-freshness');
+    expect(freshness?.status).toBe('warn');
+    expect(freshness?.message).toContain('45-day threshold');
+  });
+
+  it('warns when manifest syncState.backfillCompleted is false', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: ACTIVE_SHA, cronMinute: 17 }),
+    );
+    const backfillingManifest = makeManifest({
+      syncState: {
+        backfillCompleted: false,
+        backfillCursorYear: 2022,
+        backfillProgress: {
+          discovered: 480,
+          processed: 150,
+        },
+        lastIncrementalCursor: null,
+        lastHeartbeatAt: '2026-12-10T02:00:00Z',
+        lastProbeAt: null,
+      },
+    });
+
+    const res = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        readManifest: async () => ({
+          raw: JSON.stringify(backfillingManifest),
+          source: 'mock',
+        }),
+      }),
+    );
+
+    expect(res.exitCode).toBe(1);
+    const report = JSON.parse(res.stdout) as DoctorReport;
+    const backfill = report.checks.find((c) => c.id === 'manifest-backfill');
+    expect(backfill?.status).toBe('warn');
+    expect(backfill?.message).toContain('150/480');
+  });
+
+  it('detects disabled_inactivity via gh api and prints exact gh workflow enable gitreceipt.yml recovery command', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: ACTIVE_SHA, cronMinute: 17 }),
+    );
+
+    const res = await runCli(
+      ['doctor', '--cwd', dir],
+      makeHealthyDeps({
+        getWorkflowState: async () => ({
+          available: true,
+          state: 'disabled_inactivity',
+        }),
+      }),
+    );
+
+    expect(res.exitCode).toBe(1);
+    expect(res.stdout).toContain('disabled_inactivity');
+    expect(res.stdout).toContain('gh workflow enable gitreceipt.yml');
+  });
+
+  it('warns on deprecated collector and fails on revoked collector', async () => {
+    const deprecatedDir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: DEPRECATED_SHA, cronMinute: 17 }),
+    );
+    const depRes = await runCli(['doctor', '--json', '--cwd', deprecatedDir], makeHealthyDeps());
+    expect(depRes.exitCode).toBe(1);
+    const depReport = JSON.parse(depRes.stdout) as DoctorReport;
+    const depCheck = depReport.checks.find((c) => c.id === 'workflow-collector');
+    expect(depCheck?.status).toBe('warn');
+    expect(depCheck?.message).toContain('deprecated');
+
+    const revokedDir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: REVOKED_SHA, cronMinute: 17 }),
+    );
+    const revRes = await runCli(['doctor', '--json', '--cwd', revokedDir], makeHealthyDeps());
+    expect(revRes.exitCode).toBe(1);
+    const revReport = JSON.parse(revRes.stdout) as DoctorReport;
+    const revCheck = revReport.checks.find((c) => c.id === 'workflow-collector');
+    expect(revCheck?.status).toBe('fail');
+    expect(revCheck?.message).toContain('REVOKED');
+  });
+
+  it('flags unpinned workflow refs and untrusted workflow repositories', async () => {
+    const unpinnedDir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: 'v0.1.0', cronMinute: 17 }),
+    );
+    const unpinnedRes = await runCli(['doctor', '--json', '--cwd', unpinnedDir], makeHealthyDeps());
+    expect(unpinnedRes.exitCode).toBe(1);
+    const unpinnedReport = JSON.parse(unpinnedRes.stdout) as DoctorReport;
+    expect(unpinnedReport.checks.find((c) => c.id === 'workflow-collector')?.status).toBe('warn');
+
+    const untrustedWorkflow = [
+      'name: GitReceipt Sync',
+      'on:',
+      '  workflow_dispatch:',
+      'permissions:',
+      '  contents: write',
+      '  id-token: write',
+      'jobs:',
+      '  sync:',
+      `    uses: evil-org/fake-sync/.github/workflows/sync.yml@${ACTIVE_SHA} # v0.1.0`,
+      '',
+    ].join('\n');
+    const untrustedDir = await createRepoWithWorkflow(untrustedWorkflow);
+    const untrustedRes = await runCli(
+      ['doctor', '--json', '--cwd', untrustedDir],
+      makeHealthyDeps(),
+    );
+    expect(untrustedRes.exitCode).toBe(1);
+    const untrustedReport = JSON.parse(untrustedRes.stdout) as DoctorReport;
+    expect(untrustedReport.checks.find((c) => c.id === 'workflow-collector')?.status).toBe('fail');
+  });
+
+  it('warns when workflow grants overly broad actions: write permission', async () => {
+    const workflow = [
+      'name: GitReceipt Sync',
+      'on:',
+      '  workflow_dispatch:',
+      'permissions:',
+      '  contents: write',
+      '  id-token: write',
+      '  actions: write',
+      'jobs:',
+      '  sync:',
+      `    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@${ACTIVE_SHA} # v0.1.0`,
+      '',
+    ].join('\n');
+    const dir = await createRepoWithWorkflow(workflow);
+
+    const res = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(res.exitCode).toBe(1);
+    const report = JSON.parse(res.stdout) as DoctorReport;
+    const permCheck = report.checks.find((c) => c.id === 'workflow-permissions');
+    expect(permCheck?.status).toBe('warn');
+    expect(permCheck?.message).toContain('actions: write');
+  });
+
+  it('fails when gitreceipt-data branch is missing or manifest is invalid', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: ACTIVE_SHA, cronMinute: 17 }),
+    );
+
+    const missingBranch = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        checkDataBranch: async () => ({ exists: false, source: 'none' }),
+        readManifest: async () => null,
+      }),
+    );
+    expect(missingBranch.exitCode).toBe(1);
+    const missingReport = JSON.parse(missingBranch.stdout) as DoctorReport;
+    expect(missingReport.checks.find((c) => c.id === 'data-branch')?.status).toBe('fail');
+
+    const badManifest = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        readManifest: async () => ({ raw: '{"schema":"wrong"}', source: 'mock' }),
+      }),
+    );
+    expect(badManifest.exitCode).toBe(1);
+    const badReport = JSON.parse(badManifest.stdout) as DoctorReport;
+    expect(badReport.checks.find((c) => c.id === 'manifest')?.status).toBe('fail');
+  });
+
+  it('treats commented-out # id-token: write as missing permission', async () => {
+    const workflow = [
+      'name: GitReceipt Sync',
+      'on:',
+      '  workflow_dispatch:',
+      'permissions:',
+      '  contents: write',
+      '  # id-token: write',
+      'jobs:',
+      '  sync:',
+      `    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@${ACTIVE_SHA} # v0.1.0`,
+      '',
+    ].join('\n');
+    const dir = await createRepoWithWorkflow(workflow);
+
+    const res = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(res.exitCode).toBe(1);
+    const report = JSON.parse(res.stdout) as DoctorReport;
+    const perm = report.checks.find((c) => c.id === 'workflow-permissions');
+    expect(perm?.status).toBe('fail');
+    expect(perm?.message).toContain('id-token: write');
+  });
+
+  it('passes with default P0 policy on a real local gitreceipt-data orphan branch and warns on unknown SHA against published policy', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: 'f'.repeat(40), cronMinute: 17 }),
+    );
+    // Commit main first, then create an unrelated orphan branch `gitreceipt-data` with ledger/manifest.json
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test User',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test User',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    };
+    execFileSync('git', ['add', WORKFLOW_PATH], { cwd: dir, env: gitEnv, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'init workflow'], { cwd: dir, env: gitEnv, stdio: 'ignore' });
+    execFileSync('git', ['checkout', '--orphan', 'gitreceipt-data'], { cwd: dir, env: gitEnv, stdio: 'ignore' });
+    execFileSync('git', ['rm', '-rf', '--cached', '.'], { cwd: dir, env: gitEnv, stdio: 'ignore' });
+    await mkdir(path.join(dir, 'ledger'), { recursive: true });
+    await writeFile(path.join(dir, 'ledger/manifest.json'), JSON.stringify(makeManifest()), 'utf8');
+    execFileSync('git', ['add', 'ledger/manifest.json'], { cwd: dir, env: gitEnv, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'seed data branch'], { cwd: dir, env: gitEnv, stdio: 'ignore' });
+    execFileSync('git', ['checkout', '-f', 'main'], { cwd: dir, env: gitEnv, stdio: 'ignore' });
+    await rm(path.join(dir, 'ledger'), { recursive: true, force: true });
+
+    // Real local git show-ref + real git show (disable network ls-remote in unit test)
+    const offlineLocalGitExec: NonNullable<CliDeps['execCommand']> = async (
+      command,
+      args,
+      options,
+    ) => {
+      if (command === 'git' && args[0] === 'ls-remote') {
+        return { stdout: '', stderr: 'offline in test', exitCode: 128 };
+      }
+      return defaultExecCommand(command, args, options);
+    };
+
+    // Real git checkDataBranch (local orphan branch) + real git readManifest + DEFAULT_ALGORITHM_POLICY (P0 pre-release)
+    const p0Res = await runCli(['doctor', '--json', '--cwd', dir], {
+      now: () => new Date('2026-12-18T12:00:00Z'),
+      execCommand: offlineLocalGitExec,
+      getWorkflowState: async () => ({ available: false, state: null }),
+    });
+    expect(p0Res.exitCode).toBe(0);
+    const p0Report = JSON.parse(p0Res.stdout) as DoctorReport;
+    expect(p0Report.healthy).toBe(true);
+    expect(p0Report.checks.find((c) => c.id === 'data-branch')?.status).toBe('ok');
+    expect(p0Report.checks.find((c) => c.id === 'manifest')?.status).toBe('ok');
+
+    // Same SHA against published policy (TEST_POLICY) warns as unknown_collector
+    const unknownRes = await runCli(['doctor', '--json', '--cwd', dir], {
+      now: () => new Date('2026-12-18T12:00:00Z'),
+      policy: TEST_POLICY,
+      execCommand: offlineLocalGitExec,
+      getWorkflowState: async () => ({ available: false, state: null }),
+    });
+    expect(unknownRes.exitCode).toBe(1);
+    const unknownReport = JSON.parse(unknownRes.stdout) as DoctorReport;
+    const collectorCheck = unknownReport.checks.find((c) => c.id === 'workflow-collector');
+    expect(collectorCheck?.status).toBe('warn');
+    expect(collectorCheck?.message).toContain('unknown_collector');
+  });
+});

@@ -1,8 +1,8 @@
-# GitPrint 计划评估与本地实施计划（v0.1-lite）
+# GitReceipt 计划评估与本地实施计划（v0.1-lite）
 
-> **文档状态**：P0 启动前评估与执行基线（评审日期：2026-12-18）
-> **规范依据**：[docs/RFC-v0.1.md](./RFC-v0.1.md)（优先级：`§12 补充 §11 > §10 > §9 > §1–§8`，且本计划针对实测平台变更与规范冲突作出工程定稿）。
-> **当前仓库形态**：个人私有开发仓库（`MiohalationM/GitPrint`），所有包保持 `"private": true`，命名与 URI 在 **P1 首次正式签发前（Naming Freeze Gate）** 可调整。
+> **文档状态**：P0 正式实施基线（评审与定稿日期：2026-12-18）
+> **规范依据**：[docs/RFC-v0.1.md](./RFC-v0.1.md)（原代号 `gitprint`，已正式定名为 **`GitReceipt`**；优先级：`§12 补充 §11 > §10 > §9 > §1–§8`，且本计划针对实测平台变更与规范冲突作出工程定稿）。
+> **当前仓库形态**：组织私有开发仓库（`gitreceipt/gitreceipt`，归属已占位的 GitHub Org `https://github.com/gitreceipt`），所有包在 P0 验收前保持 `"private": true`。
 
 ---
 
@@ -10,7 +10,7 @@
 
 ### 1.1 架构收敛评估（优点与可行性）
 - **收敛方向高度正确**：从 RFC 初稿的全量架构（每条 PR 独立 Sigstore Bundle + OTS 比特币锚定 + 浏览器端 WebCrypto 验真页 + web-flow GPG）收敛到 **v0.1-lite（P0 静态主页卡片 + P1 单次签名 Ledger Head 与离线快照验证，P2 冻结至 v0.2）**，大幅降低了冷启动复杂度、Sigstore 公共实例负载与双端密码学实现风险，同时完整保留了向 v0.2 无损演进的数据结构。
-- **核心护城河成立**：孤儿分支 `gitprint-data`、零 PAT、`github-hosted` OIDC + 固定 SHA Reusable Workflow、P1 准入机制（P0 仅作线索、增量先验旧 Head 与全量叶子再继承）共同形成了闭环的防自造假与零污染设计。
+- **核心护城河成立**：孤儿分支 `gitreceipt-data`、零 PAT、`github-hosted` OIDC + 固定 SHA Reusable Workflow、P1 准入机制（P0 仅作线索、增量先验旧 Head 与全量叶子再继承）共同形成了闭环的防自造假与零污染设计。
 
 ### 1.2 开工前必须处理的硬阻断与实测修正（4 项）
 以下 4 项基于 2026-12-18 对 npm、`actions/runner`、`github/docs`、Sigstore TUF 及 GitHub API 的实测核验，直接覆盖 RFC 原文对应条款：
@@ -18,14 +18,14 @@
 | # | 严重度 | RFC 原文 | 2026-12-18 实测结果 | 必须采用的工程修正 |
 |---|---|---|---|---|
 | **B1** | **阻断** | §9.3 指定 `.github/actions/runner/action.yml` 使用 `runs.using: 'node20'` | GitHub Actions 已于 **2026-09-23** 移除 Node 20（`actions/runner` v2.338.2+ 仅内置 `NODE24_VERSION="24.24.0"`，`metadata-syntax` 仅保留 `node24`） | 强制改为 **`runs.using: 'node24'`**；`esbuild` 打包目标 `node24`；本地开发与 CLI 固定 `engines.node >= 22.22.2` |
-| **B2** | **阻断** | 假设可在私有开发仓直接测试公开主页 `MiohalationM/MiohalationM` 的 Reusable Workflow | `github/docs` 明确规定：`public` 仓库**只能**调用 `public` 仓库的 Reusable Workflow 与 Action；个人私有仓库即使开启跨仓 Access 也仅允许同账号下的其他 **`private`** 仓库调用。实测 `MiohalationM/MiohalationM` 为 `public` | 私有开发期（P0）使用**同仓测试**或新建一个**私有沙箱调用仓**（如 `MiohalationM/gitprint-test-private` 并开启私有仓 Access）；对公开主页实测前须将工作流宿主仓公开或迁移至正式公开 Org |
+| **B2** | **阻断** | 假设可在私有开发仓直接测试公开主页 `MiohalationM/MiohalationM` 的 Reusable Workflow | `github/docs` 明确规定：`public` 仓库**只能**调用 `public` 仓库的 Reusable Workflow 与 Action；私有仓库即使开启跨仓 Access 也仅允许同账号/同组织下的其他 **`private`** 仓库调用。实测 `MiohalationM/MiohalationM` 为 `public` | 私有开发期（P0）使用**同仓测试**或新建一个**私有沙箱调用仓**（如 `gitreceipt/gitreceipt-test-private` 并开启私有仓 Access）；对公开主页实测前须将 `gitreceipt/gitreceipt` 设为公开 |
 | **B3** | **高危** | §10.1 标注 `【实施前核实】` `@sigstore/sign` 对 Rekor v2 与 TSA 的支持 | `@sigstore/sign@5.1.3` / `@sigstore/verify@4.1.5` 支持 Bundle v0.3、Rekor v1/v2 与 RFC 3161 TSA，但：① 要求 `node ^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0`；② 顶层 `sigstore@5.0.3` 未加载 `SigningConfig`（硬编码 Rekor v1 且无 TSA）；③ `@sigstore/sign@5.1.3` 存在 Rekor v2 超时 `Math.min(timeout \|\| 5000, 20000)` 缺陷；④ Fulcio V2 OID `.9`（Build Signer URI）**包含 `https://github.com/` 前缀** | `signer.ts` 直接使用 `@sigstore/tuf`（读取 `signing_config.v0.2.json`）+ `bundleBuilderFromSigningConfig` 并显式传 `timeout: 20000`；`algorithm-policy.json` 校验 `.9` 时规范化/包含 `https://github.com/` 前缀 |
-| **B4** | **门禁** | §10.9 / §11.7 命名冻结 Gate | 实测 `github.com/gitprint` **已被占用**（User `GITPrint`, id `90747661`）；npm `gitprint` 当前未占用（404） | P0 阶段允许保留占位名 `gitprint`；**P1 发布首个含签名版本前**必须最终确定永久 GitHub Org/Repo 名、npm 包名与 Schema 域名 |
+| **B4** | **已解决** | §10.9 / §11.7 命名冻结 Gate | 实测 `github.com/gitprint` 已被占用，而 **`gitreceipt`** 在 GitHub / npm / `.dev`（RDAP）三端全绿 | 已定名为 **`GitReceipt`**，并完成 GitHub Org `https://github.com/gitreceipt` 占位与私有仓 `gitreceipt/gitreceipt` 迁移；全栈标识统一为 `gitreceipt`、`@gitreceipt/*`、`gitreceipt-data`、`https://gitreceipt.dev/*` |
 
 ### 1.3 其他 `【实施前核实】` 实测回填
 1. **GitHub 60 天 `schedule` 自动停用机制（§10.4）**：
-   - 官方文档仅说明公开仓库 60 天无仓库活动会自动停用定时工作流（状态变为 `disabled_inactivity`），未明确保证向非默认孤儿分支 `gitprint-data` 推送由 `GITHUB_TOKEN` 触发的提交能重置计时；第三方伪提交保活 Action（如 `keepalive-workflow`）已有被 GitHub 封禁先例。
-   - **裁决**：坚守零污染原则（绝不向 `main` 推伪提交）与最小权限（默认模板不加 `actions: write`）。保留 30 天孤儿分支心跳，在 P0 公开后启动真实 61 天静默公开测试仓验证；`doctor` 检测工作流 `state === 'disabled_inactivity'` 并输出 `gh workflow enable gitprint.yml` 恢复指引。
+   - 官方文档仅说明公开仓库 60 天无仓库活动会自动停用定时工作流（状态变为 `disabled_inactivity`），未明确保证向非默认孤儿分支 `gitreceipt-data` 推送由 `GITHUB_TOKEN` 触发的提交能重置计时；第三方伪提交保活 Action（如 `keepalive-workflow`）已有被 GitHub 封禁先例。
+   - **裁决**：坚守零污染原则（绝不向 `main` 推伪提交）与最小权限（默认模板不加 `actions: write`）。保留 30 天孤儿分支心跳，公开后启动真实 61 天静默公开测试仓作为**发版后非阻塞后台观察**；`doctor` 检测工作流 `state === 'disabled_inactivity'` 并输出 `gh workflow enable gitreceipt.yml` 恢复指引。
 2. **GitHub GraphQL API 与 `.diff` 实测边界**：
    - `GITHUB_TOKEN` 在 Actions 中配额为 **1,000 GraphQL 点/小时/仓库** 与 **1,000 REST 请求/小时/仓库**；≥500 PR 首次回溯拉 `.diff` 会消耗超半数 REST 配额，因此断点续传除 10 分钟软超时外，必须结合 `x-ratelimit-remaining` 安全水位提前落盘。
    - `mergedBy` 为可空 `Actor`（含 `User | Bot | Mannequin | Organization | EnterpriseUserAccount`，仅前 4 种有 `databaseId`，已删账号为 `null`）；`mergeCommit` 也可为 `null`。Schema 均须兼容可空。
@@ -55,12 +55,12 @@
 ### 2.2 In-toto Statement v1 `subject.digest` 合规补全
 - **问题**：in-toto v1 要求 `subject[].digest` 非空。原 RFC 中 Ledger Head 未写 `digest`，且 PR 在 `diffStatus` 为 `too_large` / `unavailable` 时为空对象。
 - **定稿**：
-  - Ledger Head：`subject: [{ name: "gitprint:ledger:<userId>", digest: { sha256: "<recordsMerkleRoot>" } }]`。
+  - Ledger Head：`subject: [{ name: "gitreceipt:ledger:<userId>", digest: { sha256: "<recordsMerkleRoot>" } }]`。
   - PR Statement：当 `diffStatus === "hashed"` 时填 `{ sha256, sha384, sha3_256 }`；当 `diffStatus` 为 `too_large` / `unavailable` 时回退为 `{ gitCommit: mergeCommitSha ?? headCommitSha }`（标准 in-toto 算法名），并将 `mergeCommitSha` 类型定义为 `string | null`。
 
 ### 2.3 签名证明域与非签名辅助域严格拆分（解决 §11.4 vs §12.1 冲突）
 - **冲突点**：§11.4 将 `OPEN`/`CLOSED` 写入 `ledger/index.json`，但 `head.json` 签名覆盖 `indexSha256` 与 `manifestSha256`，违背 §12.1“OPEN / CLOSED 统计单列，不进入证明索引或签名树”的要求，也会导致非签名统计变化触发无谓重签或校验失败。
-- **定稿**：将 `gitprint-data/ledger/` 严格拆分为两个边界清晰的域：
+- **定稿**：将 `gitreceipt-data/ledger/` 严格拆分为两个边界清晰的域：
   - **签名证明域（受 `head.json` 覆盖）**：
     - `ledger/head.json`（P1 起产出）
     - `ledger/manifest.json`（仅含已采集/已存证 MERGED 统计、`attestationMode`、`syncState`、`displayFilters`、`policyVersion`，**不含**未合并统计）
@@ -78,7 +78,7 @@
 - **定稿**：
   - 静态 SVG 仅展示 **`Synced YYYY-MM-DD`**（回溯未完成时展示 **`Backfilling X/Y`**），不宣称静态图会自行过期。
   - **30 天心跳提交同步重新渲染 `cards/*.svg`**（刷新 `Synced YYYY-MM-DD` 与 `<desc>` 中的 `headSeq`/摘要前 8 位）。
-  - 45 天 Stale 告警严格归属动态工具（`gitprint doctor`、`gitprint verify` 及 P2 验证页）。
+  - 45 天 Stale 告警严格归属动态工具（`gitreceipt doctor`、`gitreceipt verify` 及 P2 验证页）。
 
 ### 2.5 破解双提交锁哈希（`C_bundle` + `C_release`）的 Day-2 自验死锁与架构抽离
 - **死锁点**：
@@ -93,7 +93,7 @@
      - 发布 CLI 与回写策略：`release.yml` 读取刚打标的 `C_release_sha`，在打包 npm 时注入 `packages/cli` 的内嵌版本元数据（同时服务于 `init` 的固定 SHA 与 `verify` 对本版 `C_release_sha` 的内置信任），执行 `npm publish --provenance`；随后提交 `C_policy` 将 `C_release_sha` 归档至 `algorithm-policy.json` 供后续版本继承。
 
 ### 2.6 `retract` 与 §12.1 增量验签的协作机制（消除撤回死锁）
-- **死锁点**：本地 `gitprint retract <id>` 删除 `records/<id>.json` 并写入 `tombstones/<id>.json` 后，若下次增量同步仅从磁盘 `records/` 重算旧树，会因缺少被撤回文件而误报篡改并锁死账本。
+- **死锁点**：本地 `gitreceipt retract <id>` 删除 `records/<id>.json` 并写入 `tombstones/<id>.json` 后，若下次增量同步仅从磁盘 `records/` 重算旧树，会因缺少被撤回文件而误报篡改并锁死账本。
 - **定稿**：
   - `retract` **只**删除 `ledger/records/<id>.json` 并写入 `ledger/tombstones/<id>.json`（含 `previousLeafDigest`），**不修改** `head.json`、`leaves.json`、`index.json`、`manifest.json`。
   - 下次增量同步时，采集器将 `ledger/tombstones/` 分为两组：
@@ -105,8 +105,8 @@
 - **定稿**：
   - **路径与格式**：每次 P1 成功发布时，在孤儿分支同步生成确定性纯文本 JSON 文件 `ledger/snapshot-bundle.json`（相对 `.zip`/`.tar.gz` 具备极佳 Git Delta 压缩率、零二进制仓库膨胀、无需解压依赖；500 条 PR 约 1.2 MB）。
   - **内容**：`{ schema, format: "snapshot", generatedAt, head, manifest, index, leaves, tombstones, records }`（仅包含签名证明域；**严禁**内嵌 Sigstore Trust Root 或 `algorithm-policy.json`）。
-  - **与 `export` 的区分**：`npx gitprint export <recordId>` 输出单条证明包（`format: "single-record"`，含 `head`、目标 `record`、`leafIndex`、`treeSize`、`merklePath`）。`gitprint verify <target>` 统一支持本地目录、`snapshot-bundle.json`、单条导出文件与 `<username>`，始终使用验证器自带的独立信任根与策略表，并输出明确声明：“该记录属于指定已签快照（不声称其为最新版或覆盖全部贡献）”。
-  - **README 入口**：P0 阶段在 `<!-- GITPRINT:START/END -->` 内展示 `<picture>`（可链至 `gitprint-data` 分支视图）；P1 阶段在卡片下方增加克制链接指向 raw `ledger/snapshot-bundle.json`（文案为 *Download offline snapshot*，不写“已备份”），`init` 输出明确提示用户另存至 GitHub 之外。
+  - **与 `export` 的区分**：`npx gitreceipt export <recordId>` 输出单条证明包（`format: "single-record"`，含 `head`、目标 `record`、`leafIndex`、`treeSize`、`merklePath`）。`gitreceipt verify <target>` 统一支持本地目录、`snapshot-bundle.json`、单条导出文件与 `<username>`，始终使用验证器自带的独立信任根与策略表，并输出明确声明：“该记录属于指定已签快照（不声称其为最新版或覆盖全部贡献）”。
+  - **README 入口**：P0 阶段在 `<!-- GITRECEIPT:START/END -->` 内展示 `<picture>`（可链至 `gitreceipt-data` 分支视图）；P1 阶段在卡片下方增加克制链接指向 raw `ledger/snapshot-bundle.json`（文案为 *Download offline snapshot*，不写“已备份”），`init` 输出明确提示用户另存至 GitHub 之外。
 
 ### 2.8 `sync.yml` 输入白名单、过滤口径与 RFC 笔误勘误
 - **输入白名单（GitHub `workflow_call` 仅支持 `string | number | boolean`）**：
@@ -124,25 +124,26 @@
 
 ---
 
-## 三、待确认决策门禁（需用户拍板）
+## 三、已锁定决策（2026-12-18 确认定稿）
 
-以下 5 项决策不影响立即开始 P0 本地开发与单测，但需在对应里程碑前明确确认（括号内为本计划默认推荐方案）：
+以下 5 项关键决策已全部由项目所有者拍板锁定，作为 P0 与 P1 编码执行的硬约束：
 
-1. **私有开发期 E2E 测试方式**（推荐：**同仓测试 + 私有沙箱调用仓 `MiohalationM/gitprint-test-private`**）：因个人私有仓的 Reusable Workflow 无法被公开 `MiohalationM/MiohalationM` 调用，确认是否先在私有沙箱完成 L1 验收，待准备就绪后再公开或迁移至正式 Org。
-2. **P1 命名冻结 Gate（P1 首版签发前必选）**：
-   - `github.com/gitprint` 已被占用，需选定永久 GitHub 归属（如新建 Org `gitprint-dev` / 选用个人仓库 `MiohalationM/GitPrint` / 更换项目名）；
-   - 确认 npm 包名（当前 `gitprint` 可用，建议尽早占位或确定 scope）；
-   - 确认 Schema URI 域名（如 `gitprint.dev` 或自有长期域名）及数据分支名（默认 `gitprint-data`）。
-3. **离线证据包格式**（推荐：**纯文本确定性 `ledger/snapshot-bundle.json`**）：对 Git 历史最友好且零解压依赖；如你更偏好 `.tar.gz` / `.zip` 浏览器直接下载体验，可在 P1 编码前切换。
-4. **60 天静默停摆兜底策略**（推荐：**默认保持零污染与最小权限，不自动加 `actions: write`，依赖 30 天孤儿分支心跳 + `doctor` 检测恢复指引，并跑 61 天实测**）：确认是否接受该默认策略。
-5. **发布提交签名方式**（推荐：**维护者本地签名提交/Tag + CI 自动执行 `verify-reproducible` 与 `npm publish --provenance`**）：规避 `GITHUB_TOKEN` 在开启分支保护/强制签名提交规则集时推送失败的问题。
+1. **决策 1（选 A）— 私有开发期 E2E 测试**：P0 开发阶段保持 `gitreceipt/gitreceipt` 为私有仓，采用**同仓测试 + 私有沙箱调用仓**（如 `gitreceipt/gitreceipt-test-private` 并开启组织私有仓 Actions Access）完成 L1 验收，准备挂公开主页前再将 `gitreceipt/gitreceipt` 设为公开。
+2. **决策 2（已定名并占位）— 品牌与永久标识冻结**：
+   - 品牌与仓库：**`GitReceipt`**，永久 GitHub 仓库 **`gitreceipt/gitreceipt`**（Org `https://github.com/gitreceipt` 已占位 ✅）；
+   - npm 包名：`gitreceipt`（CLI）与 `@gitreceipt/*`（内部工作区包）；
+   - Schema URI 域名：`https://gitreceipt.dev/*`；
+   - 孤儿数据分支：`gitreceipt-data`；README 注入标记：`<!-- GITRECEIPT:START -->` / `<!-- GITRECEIPT:END -->`；工作流文件：`.github/workflows/gitreceipt.yml`。
+3. **决策 3（选 A）— 离线证据包格式**：P1 每次成功发布生成确定性纯文本 JSON **`ledger/snapshot-bundle.json`**（对 Git Delta 压缩友好、零二进制仓库膨胀、断网直接核验免解压）。
+4. **决策 4（选 A）— 60 天静默停摆策略**：坚持零污染（绝不碰 `main` 分支）与最小权限（默认模板不加 `actions: write`），采用 **30 天孤儿分支心跳（含重渲 SVG）+ `gitreceipt doctor` 检测 `disabled_inactivity` 并输出 `gh workflow enable` 恢复指引**。**61 天真实静默测试调整为公开上线后的非阻塞后台观察项，绝不阻塞 P0/P1 开发与发版**（发版验收用模拟时钟单测覆盖 50 天周期）。
+5. **决策 5（选 A）— 发布提交签名流**：采用**维护者本地签名提交/Tag + CI 自动执行 `verify-reproducible` 与 `npm publish --provenance`**，无需维护额外 GitHub App 私钥。
 
 ---
 
 ## 四、Monorepo 架构与工作区规划
 
 ```text
-GitPrint/
+gitreceipt/
 ├── .github/
 │   ├── actions/runner/            # P0: node24 内部 Action + esbuild 确定性单文件 dist/index.js
 │   └── workflows/
@@ -154,7 +155,7 @@ GitPrint/
 │   ├── renderer/                  # P0: 纯函数静态双色 SVG 渲染器（github / swiss / terminal）
 │   ├── collector/                 # P0/P1: GraphQL 采集、Diff 哈希、孤儿分支原子提交、P1 签发
 │   ├── verifier-node/             # P1 新增: 共享 Node 验真引擎（@sigstore/verify + 账本核验）
-│   └── cli/                       # P0/P1: npx gitprint (init / doctor / verify / export / archive / retract)
+│   └── cli/                       # P0/P1: npx gitreceipt (init / doctor / verify / export / archive / retract)
 ├── docs/
 │   ├── RFC-v0.1.md                # 原始 RFC 归档（含修订 I–IV）
 │   ├── IMPLEMENTATION_PLAN.md     # 本文档：评估结论与分阶段实施计划
@@ -169,7 +170,7 @@ GitPrint/
 - 语言与测试：TypeScript `~7.0.2`（strict ESM `NodeNext`）、Vitest `^5.1.2`
 - 计划新增核心运行时依赖：
   - `packages/protocol`：`zod`、`@noble/hashes`（严禁引入 Node 专属包）
-  - `packages/collector`：`esbuild`（构建期确定性打包）；P1 增加 `@sigstore/sign`、`@sigstore/tuf`、`@sigstore/bundle`、`@gitprint/verifier-node`
+  - `packages/collector`：`esbuild`（构建期确定性打包）；P1 增加 `@sigstore/sign`、`@sigstore/tuf`、`@sigstore/bundle`、`@gitreceipt/verifier-node`
   - `packages/verifier-node`（P1）：`@sigstore/verify`、`@sigstore/tuf`、`@sigstore/bundle`
 
 ---
@@ -181,7 +182,7 @@ GitPrint/
 - [x] 完成 RFC 四轮修订交叉评审与 2026 外部生态实测核验
 - [x] 搭建 `pnpm@12.30.1` + TypeScript 7 Monorepo 骨架并通过 `clean` / `typecheck` / `build` / `test`
 - [x] 写入本地实施计划 [docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)
-- [x] 创建 GitHub 私有仓库 `MiohalationM/GitPrint` 并推送首次提交
+- [x] 创建 GitHub 私有仓库并迁移至永久组织 `gitreceipt/gitreceipt`（已占位 `https://github.com/gitreceipt`）
 
 ---
 
@@ -222,21 +223,21 @@ GitPrint/
 - **无状态确定性上游巡检**：按 `recordId` 升序 50 条/批，以 `Math.floor(Date.now() / 86400000) % totalBatches` 取当日分片；放行 GraphQL `nodes(ids)` 的单槽 `NOT_FOUND`/`FORBIDDEN` 并经 REST 复核区分 `archived` / `private_or_deleted` / `dmca_blocked` / `api_error`；状态无实质变化不改单条 `checkedAt`。
 - **原子提交与失败不覆盖**：
   - 临时目录完成全部数据写入、SVG 渲染与结构校验；任一环节或部分 API 失败直接非零退出，**绝不推送残缺数据覆盖旧 SVG**。
-  - 独立临时工作树操作 `gitprint-data` 孤儿分支（严禁与 `main` 产生共同祖先），固定 Author/Committer 为 `github-actions[bot]`。
+  - 独立临时工作树操作 `gitreceipt-data` 孤儿分支（严禁与 `main` 产生共同祖先），固定 Author/Committer 为 `github-actions[bot]`。
   - 无实质变化且距 `lastHeartbeatAt < 30 天` 时静默退出；达到 30 天心跳时刷新 `manifest` 并重渲 SVG。
 
 #### 1.4 Reusable Workflow 与确定性构建（`.github/`）
 - 新增 `.github/actions/runner/action.yml`（`runs.using: 'node24'`）及 `esbuild` 确定性打包脚本（固定平台、无时间戳/随机注释，输出 `dist/index.js`）。
-- 新增 `.github/workflows/sync.yml`：所有 `inputs.*` 严格经 `env:` 传入 Node 进程并用 Zod 校验（禁止 `run:` 直接插值），配置 `concurrency: { group: gitprint-${{ github.repository }}, cancel-in-progress: false }`。
+- 新增 `.github/workflows/sync.yml`：所有 `inputs.*` 严格经 `env:` 传入 Node 进程并用 Zod 校验（禁止 `run:` 直接插值），配置 `concurrency: { group: gitreceipt-${{ github.repository }}, cancel-in-progress: false }`。
 - 新增 `.github/workflows/ci.yml`：自动执行 `corepack pnpm typecheck`、`build`、`test` 与打包产物体积/确定性检查。
 
 #### 1.5 P0 CLI 与 AI Agent 接入（`packages/cli` + `docs/llms-install.md`）
-- `gitprint init`：自动检测当前 Git 仓库与 `<user>/<user>` 主页仓提示；支持交互式 3 步与 `--yes` 非交互模式、`--dependabot` 可选参数；幂等生成 `.github/workflows/gitprint.yml`（含 `push` 监听自身以实现首推即时出图、随机 cron 分钟、`# vX.Y.Z` 注释）及 README `<!-- GITPRINT:START/END -->` 双色 `<picture>` 注入；提示缓存延迟与本地备份意识。
-- `gitprint doctor`：检查 `id-token: write` / `contents: write` 权限、`gitprint-data` 分支、`manifest` 45 天新鲜度、工作流 `disabled_inactivity` 状态及恢复命令。
+- `gitreceipt init`：自动检测当前 Git 仓库与 `<user>/<user>` 主页仓提示；支持交互式 3 步与 `--yes` 非交互模式、`--dependabot` 可选参数；幂等生成 `.github/workflows/gitreceipt.yml`（含 `push` 监听自身以实现首推即时出图、随机 cron 分钟、`# vX.Y.Z` 注释）及 README `<!-- GITRECEIPT:START/END -->` 双色 `<picture>` 注入；提示缓存延迟与本地备份意识。
+- `gitreceipt doctor`：检查 `id-token: write` / `contents: write` 权限、`gitreceipt-data` 分支、`manifest` 45 天新鲜度、工作流 `disabled_inactivity` 状态及恢复命令。
 - `docs/llms-install.md`：提供前置检查、禁止行为（不索要 PAT、不改官方工作流地址、不污染 `main`）、确定性命令与推送后自检步骤。
 
 #### 1.6 L1 验收标准（P0 Gate）
-- [ ] 在私有沙箱调用仓（以及公开后的干净主页仓）分别以真人与 AI Agent 按 `init` 完成配置，推送后 1 分钟内生成 `gitprint-data` 与双色 SVG，零 PAT、零 `main` 分支数据文件。
+- [ ] 在私有沙箱调用仓（以及公开后的干净主页仓）分别以真人与 AI Agent 按 `init` 完成配置，推送后 1 分钟内生成 `gitreceipt-data` 与双色 SVG，零 PAT、零 `main` 分支数据文件。
 - [ ] 断网、全量 API 失败、单仓库部分 API 失败三种场景下，原有 `cards/*.svg` 与 `ledger/*` 保持完好不变。
 - [ ] 模拟时钟连续运行 50 天无新 PR：30 天心跳按期触发并刷新 SVG 同步日期，不误报 Stale。
 - [ ] 自建 Organization 自合入 PR 演练：`selfMerged = true`，启用 `exclude_self_merged` 时 `shownCount`/`collectedCount` 正确且卡片展示过滤标注。
@@ -246,7 +247,7 @@ GitPrint/
 
 ### 硬门禁：Naming Freeze & Public Hosting Gate（P1 启动前必过）
 
-- [ ] 确认永久 GitHub Org / 仓库名（解决 `github.com/gitprint` 已占用问题）
+- [x] 确认永久 GitHub Org / 仓库名（已定名并占位 `https://github.com/gitreceipt` 及 `gitreceipt/gitreceipt`）
 - [ ] 确认永久 npm 包名、Schema URI 域名与数据分支名，解除 `packages/*` 占位标识
 - [ ] 工作流宿主仓库公开上线并开启 Tag/Branch Ruleset（禁止强推与删 Tag）、维护者 2FA/硬件密钥与提交签名策略
 
@@ -264,15 +265,15 @@ GitPrint/
 
 #### 2.2 P1 采集准入、自动签名与离线证据包（`packages/collector`）
 - **P0 → P1 首次签发准入（§12.1）**：当分支无 `ledger/head.json` 时进入迁移准入模式——仅将 P0 既有 `recordId` 作 GraphQL `nodes(ids)` 定位线索，所有记录必须经本次 GitHub API 重新核实作者不可变 ID、公开状态、外部归属与 MERGED 状态并重新生成 Statement 后才可入树；确实 404/私有（非 5xx 临时错误）的旧记录迁入 `ledger/retained-unverified.json`，不计入已存证数；未完成全量核验前不标 `backfillCompleted = true`。
-- **后续增量验签继承（§12.1）**：调用 `@gitprint/verifier-node` 验证上一版 `head.json`、策略与全量旧叶（含待生效墓碑分区），校验通过后原样继承旧叶，仅对本次 API 新观测记录生成新叶；**校验失败时立即报错中止发布，绝不覆盖重签**。
+- **后续增量验签继承（§12.1）**：调用 `@gitreceipt/verifier-node` 验证上一版 `head.json`、策略与全量旧叶（含待生效墓碑分区），校验通过后原样继承旧叶，仅对本次 API 新观测记录生成新叶；**校验失败时立即报错中止发布，绝不覆盖重签**。
 - **单次 Sigstore Head 签名**：使用 `@sigstore/tuf` 加载 `signing_config.v0.2.json` + `@sigstore/sign` `bundleBuilderFromSigningConfig({ timeout: 20000 })` 为 `ledger/head.json` 执行单次签名（无论本次新增多少条 PR，均仅 1 次签名）。
-- **发布前自检与离线包生成**：生成 `ledger/snapshot-bundle.json`、重渲 SVG（`<desc>` 写入新 `headSeq` 与摘要前 8 位），并在 `git push` 前用 `@gitprint/verifier-node` 对待提交目录与 `snapshot-bundle.json` 执行完整自检，全部通过后以单次 Git 提交原子发布。
+- **发布前自检与离线包生成**：生成 `ledger/snapshot-bundle.json`、重渲 SVG（`<desc>` 写入新 `headSeq` 与摘要前 8 位），并在 `git push` 前用 `@gitreceipt/verifier-node` 对待提交目录与 `snapshot-bundle.json` 执行完整自检，全部通过后以单次 Git 提交原子发布。
 
 #### 2.3 P1 CLI 全命令集（`packages/cli`）
-- `gitprint verify <dir|file|username>`：支持目录、离线 `snapshot-bundle.json`、单条 `export` 文件与远端 `<username>`；支持 `--diff <file>` 三重哈希核对、`--pin-head <file>` 防缩水核验与 `--json` 机器输出；明确声明“该记录属于指定的已签快照”。
-- `gitprint export <recordId> --out <file>`：现算 RFC 6962 `merklePath`，导出自包含单条举证 JSON。
-- `gitprint archive`：将各记录 `.diff` 下载至本地 `~/.gitprint/archive/<userId>/` 并校验三重哈希（哈希偏差仅提示“GitHub 输出可能已变化”，不判定凭证无效）。
-- `gitprint retract <recordId> --reason=<user_request|privacy|upstream_takedown>`：按 §2.6 规则删除记录文件并写入待生效墓碑，提醒用户彻底抹除历史需重写孤儿分支。
+- `gitreceipt verify <dir|file|username>`：支持目录、离线 `snapshot-bundle.json`、单条 `export` 文件与远端 `<username>`；支持 `--diff <file>` 三重哈希核对、`--pin-head <file>` 防缩水核验与 `--json` 机器输出；明确声明“该记录属于指定的已签快照”。
+- `gitreceipt export <recordId> --out <file>`：现算 RFC 6962 `merklePath`，导出自包含单条举证 JSON。
+- `gitreceipt archive`：将各记录 `.diff` 下载至本地 `~/.gitreceipt/archive/<userId>/` 并校验三重哈希（哈希偏差仅提示“GitHub 输出可能已变化”，不判定凭证无效）。
+- `gitreceipt retract <recordId> --reason=<user_request|privacy|upstream_takedown>`：按 §2.6 规则删除记录文件并写入待生效墓碑，提醒用户彻底抹除历史需重写孤儿分支。
 - 更新 `init` 与 `docs/llms-install.md`：内嵌 P1 发布 SHA、生成离线快照包下载链接、在安装输出中明确提示异地留存，并在 `llms-install.md` 文件头声明版本与 SHA-256。
 
 #### 2.4 可复现构建与供应链加固发布流水线（`.github/workflows/release.yml`）
@@ -283,7 +284,7 @@ GitPrint/
 - [ ] **增量篡改拒签（§12.3 #2）**：人为篡改已签 `statement` 或 `leaves.json`，下一次增量同步拒绝发布，上一版卡片与账本保持可用。
 - [ ] **撤回闭环**：执行 `retract` 后下次自动同步顺利通过待生效墓碑核验并签发新 Head，且不再重新采集该 `recordId`。
 - [ ] **大账号压测**：≥500 PR 首次回溯每次运行仅产生 1 次 Sigstore 签名调用，`leaves.json` 与 `head.json` `recordsMerkleRoot` 一致，触发配额/软超时保护时可无损续传。
-- [ ] **断网离线核验（§12.3 #3）**：从干净主页仓安装一次后，零手动签发完成首次出图与自动更新；将下载的 `snapshot-bundle.json` 与 `export` 文件拷贝至断网环境执行 `gitprint verify` 均验证通过。
+- [ ] **断网离线核验（§12.3 #3）**：从干净主页仓安装一次后，零手动签发完成首次出图与自动更新；将下载的 `snapshot-bundle.json` 与 `export` 文件拷贝至断网环境执行 `gitreceipt verify` 均验证通过。
 - [ ] **供应链验证**：`verify-reproducible` 通过，`init` 内嵌 SHA 与 release tag 严格一致。
 
 ---
@@ -304,7 +305,7 @@ GitPrint/
 | **JCS 与排序漂移** | `-0`、大浮点数、Unicode 代理对、`localeCompare` 差异导致双端哈希不一致 | 使用 RFC 8785 官方测试向量 + ASCII 码元排序单测 |
 | **GitHub API 脏数据** | `mergedBy: null`、Bot/Mannequin 合并者、`mergeCommit: null`、GraphQL `nodes(ids)` 部分 `NOT_FOUND`、`.diff` 返回 406 | 构造全量 mock 夹具单测覆盖每类返回体，确保非致命状态不中断流水线、5xx 错误必中断以防写残缺数据 |
 | **Actions 配额耗尽** | ≥500 PR 首次回溯打满 1,000 REST/hr 配额 | 读取响应头 `x-ratelimit-remaining`，低于安全阈值（如 50）提前 checkpoint 落盘续传 |
-| **孤儿分支 Git 异常** | 远端首次无 `gitprint-data` 分支、或意外与 `main` 产生共同祖先 | 在独立临时 worktree 用 `git checkout --orphan` 创建并显式断言 `git merge-base main gitprint-data` 失败 |
+| **孤儿分支 Git 异常** | 远端首次无 `gitreceipt-data` 分支、或意外与 `main` 产生共同祖先 | 在独立临时 worktree 用 `git checkout --orphan` 创建并显式断言 `git merge-base main gitreceipt-data` 失败 |
 | **SVG 安全与排版溢出** | 恶意仓库名/PR 标题含 `<script>`、`]]>`、bidi 控制符、超长 CJK/Emoji | 严格实体转义 + 控制符剔除 + 宽度截断 + 单测用 XML 解析器扫描禁止标签与事件属性 |
 | **离线验真信任根污染** | 恶意构造的 `snapshot-bundle.json` 企图自带伪造策略或信任根 | 协议层禁止 bundle 包含策略/信任根字段；`verifier-node` 仅从自身安装目录加载受控策略与 TUF 根 |
-| **私有仓工作流调试误区** | 私有 `MiohalationM/GitPrint` 被公开 `MiohalationM/MiohalationM` 引用报 404/权限错误 | P0 阶段严格走同仓或私有沙箱仓测试，公开上线前切至公开仓 |
+| **私有仓工作流调试误区** | 私有 `gitreceipt/gitreceipt` 被公开 `MiohalationM/MiohalationM` 引用报 404/权限错误 | P0 阶段严格走同仓或私有沙箱仓测试，公开上线前切至公开仓 |

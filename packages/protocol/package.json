@@ -1,14 +1,14 @@
 {
-  "name": "@gitprint/protocol",
+  "name": "@gitreceipt/protocol",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Isomorphic GitPrint v0.1-lite protocol schemas, canonicalization, hashing, and Merkle primitives (zero Node-only dependencies)",
+  "description": "Isomorphic GitReceipt v0.1-lite protocol schemas, RFC 8785 canonicalization, multi-hash, and RFC 6962 Merkle primitives (zero Node-only dependencies)",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "@gitprint/source": "./src/index.ts",
+      "@gitreceipt/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
@@ -18,6 +18,10 @@
   ],
   "engines": {
     "node": ">=22.22.2"
+  },
+  "dependencies": {
+    "@noble/hashes": "~2.5.0",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "build": "tsc -b",

@@ -1,0 +1,190 @@
+# GitReceipt AI Agent Installation Protocol (`llms-install.md`)
+
+> **Document-Version:** `0.1.0` (`v0.1-lite`, Stage 1 / P0)
+> **Canonical-Repository:** `https://github.com/gitreceipt/gitreceipt`
+> **Release-Tag:** `v0.1.0`
+> **Document-SHA256:** `<placeholder: populated and verified against signed tag v0.1.0 by .github/workflows/release.yml in P1>`
+> **Integrity Note:** Once `v0.1.0` is published via `release.yml`, the copy hosted at `https://gitreceipt.dev/llms-install.md` MUST match the exact SHA-256 of `docs/llms-install.md` in git tag `v0.1.0`.
+
+This document is a deterministic, zero-ambiguity installation protocol for AI coding assistants (Claude Code, Cursor, Codex, etc.) configuring **GitReceipt** in a user's GitHub profile repository.
+
+---
+
+## 1. Preflight Checklist (Execute Before Any Edits)
+
+Run these read-only checks first:
+
+1. **Verify Git working tree:**
+   ```bash
+   git rev-parse --is-inside-work-tree
+   git branch --show-current
+   git status --porcelain
+   ```
+   - Confirm the repository is clean (`git status --porcelain` is empty). If there are uncommitted changes, **STOP** and ask the user how to proceed before modifying any files.
+   - Confirm the active branch is `main` or `master`.
+
+2. **Verify GitHub profile repository (`<username>/<username>`):**
+   ```bash
+   git remote get-url origin
+   ```
+   - Parse `<owner>/<repo>` from `origin`.
+   - If `owner.toLowerCase() !== repo.toLowerCase()`, warn the user that this is **not** their GitHub profile repository (`<owner>/<owner>`) and ask for explicit confirmation before continuing.
+
+3. **Check local tooling:**
+   ```bash
+   node --version   # Path A requires Node.js >= 22.22.2
+   gh --version     # Optional, used for post-push run verification
+   gh auth status   # Optional
+   ```
+
+---
+
+## 2. Hard Guardrails (NEVER Violate)
+
+You MUST obey every guardrail below without exception:
+
+- **NO Personal Access Tokens (PAT) or Secrets:**
+  - NEVER ask the user to create or paste a PAT.
+  - NEVER add repository Secrets or `secrets:` blocks to `.github/workflows/gitreceipt.yml`.
+  - GitReceipt runs exclusively on the built-in `GITHUB_TOKEN` and GitHub Actions OIDC (`id-token: write`).
+- **NO altering the official Reusable Workflow source or stripping version pins/comments:**
+  - NEVER point `jobs.sync.uses` at any repository other than `gitreceipt/gitreceipt/.github/workflows/sync.yml@...`.
+  - NEVER replace a pinned 40-character release commit SHA with a mutable branch like `@main`.
+  - ALWAYS preserve the trailing `# v0.1.0` version comment on the `uses:` line (required for Dependabot compatibility).
+- **NO data files on `main` (or `master`):**
+  - NEVER create `cards/`, `ledger/`, `*.svg`, `manifest.json`, or `index.json` on the default branch.
+  - All SVG cards and ledger JSON are written exclusively by `github-actions[bot]` to the orphan branch `gitreceipt-data`.
+- **NO `actions: write` or `write-all` permissions:**
+  - `.github/workflows/gitreceipt.yml` MUST request ONLY:
+    - `contents: write`
+    - `id-token: write`
+  - NEVER add `actions: write` or `permissions: write-all`.
+- **NO unsolicited extra files:**
+  - NEVER create `.github/dependabot.yml` unless the user explicitly asks for Dependabot (`--dependabot`).
+- **NO fake/keepalive commits to `main`:**
+  - NEVER install keepalive actions or push dummy commits to `main` to bypass GitHub's 60-day schedule auto-disable.
+
+---
+
+## 3. Installation — Path A (Primary: Node.js >= 22.22.2 Available)
+
+Run the exact version-pinned non-interactive CLI command:
+
+```bash
+npx gitreceipt@0.1.0 init --yes --theme=github
+```
+
+Optional user-requested flags (only include if requested by the user):
+- `--theme=github` | `--theme=swiss` | `--theme=terminal` (default: `github`)
+- `--min-stars=<n>` (integer >= 0, default: `0`)
+- `--top-repos=<1-20>` (default: `5`)
+- `--no-exclude-self-merged` (default excludes self-merged PRs from card display)
+- `--exclude-repo-ids=<id1,id2>` (comma-separated numeric repository IDs)
+- `--show-stats` (displays unsigned merge rate & median merge time with explicit unsigned label; default: `false`)
+- `--no-readme` (skip editing `README.md`)
+- `--dependabot` (explicitly opt into `.github/dependabot.yml` for weekly `github-actions` updates)
+
+> `gitreceipt init` is idempotent: re-running updates `.github/workflows/gitreceipt.yml` and replaces only the `<!-- GITRECEIPT:START --> ... <!-- GITRECEIPT:END -->` block in `README.md` without duplicating markers.
+
+---
+
+## 4. Installation — Path B (Fallback: Node.js Unavailable)
+
+If Node.js >= 22.22.2 is not installed, create/update the two files below verbatim.
+
+### 4.1 `.github/workflows/gitreceipt.yml`
+
+Replace `<MINUTE>` with a random integer from `0` to `59` (do NOT hardcode `0` to avoid thundering-herd load). Once the official `v0.1.0` release tag is published, replace `<PINNED_40_CHAR_RELEASE_SHA_OR_v0.1.0>` with the audited 40-character `C_release` commit SHA from `https://github.com/gitreceipt/gitreceipt/releases/tag/v0.1.0` while keeping `# v0.1.0`.
+
+```yaml
+name: GitReceipt Sync
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/gitreceipt.yml'
+  schedule:
+    - cron: '<MINUTE> 2 * * *' # Randomized minute to avoid thundering herd
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  sync:
+    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<PINNED_40_CHAR_RELEASE_SHA_OR_v0.1.0> # v0.1.0
+    with:
+      theme: github
+      min_stars: 0
+      top_repos: 5
+      exclude_self_merged: true
+      show_stats: false
+```
+
+### 4.2 `README.md` Card Block
+
+Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-- GITRECEIPT:START -->` and `<!-- GITRECEIPT:END -->` already exist in `README.md`, replace only the text between them (inclusive); otherwise insert this block at the top of `README.md`:
+
+```html
+<!-- GITRECEIPT:START -->
+<a href="https://github.com/<owner>/<repo>/tree/gitreceipt-data">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-light.svg" />
+    <img alt="GitReceipt external merged PRs summary for <owner>" src="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-light.svg" />
+  </picture>
+</a>
+<!-- GITRECEIPT:END -->
+```
+
+---
+
+## 5. Commit, Push & Post-Push Verification
+
+1. **Audit changed files before committing:**
+   ```bash
+   git status --short
+   git diff
+   ```
+   - Verify ONLY `.github/workflows/gitreceipt.yml` and `README.md` (plus `.github/dependabot.yml` ONLY if `--dependabot` was requested) appear in `git status`.
+   - Confirm ZERO `cards/` or `ledger/` files exist on `main`/`master`.
+
+2. **Commit and push:**
+   ```bash
+   git add .github/workflows/gitreceipt.yml README.md
+   git commit -m "chore: configure GitReceipt profile card"
+   git push
+   ```
+   - Pushing `.github/workflows/gitreceipt.yml` to `main`/`master` immediately triggers the first `GitReceipt Sync` workflow run via the `push.paths` filter (no manual dispatch needed).
+
+3. **Verify the first run & generated SVGs:**
+   - If `gh` CLI is installed and authenticated:
+     ```bash
+     gh run list --workflow=gitreceipt.yml --limit=1
+     gh run watch
+     ```
+   - Verify the orphan branch `gitreceipt-data` now exists on `origin`:
+     ```bash
+     git ls-remote --heads origin gitreceipt-data
+     ```
+   - Verify both light and dark static SVG cards are served with valid `<svg` output:
+     ```bash
+     curl -fsSL "https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-light.svg" | head -c 200
+     curl -fsSL "https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-dark.svg" | head -c 200
+     ```
+   - If Node.js is installed, run the built-in health check:
+     ```bash
+     npx gitreceipt@0.1.0 doctor
+     ```
+
+---
+
+## 6. Mandatory Disclosures to Communicate to the User
+
+After setup completes, ALWAYS inform the user of these three operational realities:
+
+1. **Minute-level caching (not real-time):** `raw.githubusercontent.com` and GitHub's camo image proxy cache SVGs for several minutes. Do NOT claim the profile card updates in real time.
+2. **60-day schedule inactivity recovery:** GitHub may pause scheduled workflows (`state: disabled_inactivity`) on repositories with no activity for 60 days. Running `npx gitreceipt@0.1.0 doctor` detects this and prints `gh workflow enable gitreceipt.yml` to resume.
+3. **External backup reminder (single failure domain):** By default, `gitreceipt-data` lives inside the user's own GitHub repository — the same failure domain as their GitHub account. Do NOT describe GitHub-only storage as "backed up." Remind the user to periodically save offline snapshots / archives outside GitHub (downloadable `ledger/snapshot-bundle.json`, `gitreceipt archive`, and `gitreceipt export` ship in P1).

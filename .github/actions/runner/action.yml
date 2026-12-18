@@ -1,0 +1,5 @@
+name: 'GitReceipt Collector Runner'
+description: 'Deterministic GitReceipt external PR collector and static SVG card renderer'
+runs:
+  using: 'node24'
+  main: 'dist/index.js'

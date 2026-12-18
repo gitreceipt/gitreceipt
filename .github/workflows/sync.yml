@@ -1,0 +1,70 @@
+name: GitReceipt Sync
+
+on:
+  workflow_call:
+    inputs:
+      theme:
+        description: 'SVG card theme (github | swiss | terminal)'
+        required: false
+        type: string
+        default: 'github'
+      min_stars:
+        description: 'Minimum repository stars for card display filtering (does not affect ledger collection)'
+        required: false
+        type: number
+        default: 0
+      top_repos:
+        description: 'Number of top external repositories displayed on the card (1-20)'
+        required: false
+        type: number
+        default: 5
+      exclude_self_merged:
+        description: 'Exclude self-merged external PRs from card display (default true)'
+        required: false
+        type: boolean
+        default: true
+      exclude_repo_ids:
+        description: 'Comma-separated numeric repository IDs to hide from card display'
+        required: false
+        type: string
+        default: ''
+      include_stats_only:
+        description: 'Collect external OPEN/CLOSED PR metadata into unsigned ledger/stats-only.json'
+        required: false
+        type: boolean
+        default: true
+      show_stats:
+        description: 'Display unsigned merge-rate and median-merge-time stats on the SVG card'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: gitreceipt-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      # In the P1 release pipeline (C_release), this ref is SHA-pinned
+      # to `gitreceipt/gitreceipt/.github/actions/runner@<C_bundle_sha>`.
+      - name: Run GitReceipt Collector
+        uses: gitreceipt/gitreceipt/.github/actions/runner@main
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY_OWNER_ID: ${{ github.repository_owner_id }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+          GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          INPUT_THEME: ${{ inputs.theme }}
+          INPUT_MIN_STARS: ${{ inputs.min_stars }}
+          INPUT_TOP_REPOS: ${{ inputs.top_repos }}
+          INPUT_EXCLUDE_SELF_MERGED: ${{ inputs.exclude_self_merged }}
+          INPUT_EXCLUDE_REPO_IDS: ${{ inputs.exclude_repo_ids }}
+          INPUT_INCLUDE_STATS_ONLY: ${{ inputs.include_stats_only }}
+          INPUT_SHOW_STATS: ${{ inputs.show_stats }}

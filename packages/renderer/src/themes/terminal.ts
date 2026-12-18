@@ -1,0 +1,73 @@
+import type { ThemeDefinition } from './types.js';
+
+const TERMINAL_MONO =
+  "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+
+/**
+ * Terminal theme — refined monospace engineering instrument aesthetic with crisp chrome bar,
+ * high legibility, and restrained phosphor-emerald / slate tones.
+ */
+export const TERMINAL_THEME: ThemeDefinition = {
+  name: 'terminal',
+  cardRadius: 8,
+  innerRadius: 4,
+  pillRadius: 4,
+  sansFont: TERMINAL_MONO,
+  monoFont: TERMINAL_MONO,
+  primaryFont: 'mono',
+  headerStyle: 'terminal',
+  palettes: {
+    light: {
+      bg: '#f8fafc',
+      surface: '#f1f5f9',
+      surfaceSubtle: '#eef2f6',
+      chromeBg: '#e2e8f0',
+      border: '#cbd5e1',
+      divider: '#e2e8f0',
+      textPrimary: '#0f172a',
+      textSecondary: '#334155',
+      textMuted: '#64748b',
+      accent: '#047857',
+      accentSoft: '#ecfdf5',
+      barTrack: '#dbe4ee',
+      barFill: '#059669',
+      statusOk: '#047857',
+      statusOkBg: '#d1fae5',
+      statusWarn: '#b45309',
+      statusWarnBg: '#fef3c7',
+      statusGone: '#be123c',
+      statusGoneBg: '#ffe4e6',
+      badgeBg: '#e2e8f0',
+      badgeBorder: '#cbd5e1',
+      badgeText: '#1e293b',
+      disclosureBg: '#eef2f6',
+      disclosureText: '#475569',
+    },
+    dark: {
+      bg: '#0b1016',
+      surface: '#111822',
+      surfaceSubtle: '#0e151f',
+      chromeBg: '#151e2b',
+      border: '#1f2c3d',
+      divider: '#1a2535',
+      textPrimary: '#e2e8f0',
+      textSecondary: '#94a3b8',
+      textMuted: '#64748b',
+      accent: '#34d399',
+      accentSoft: '#0c261f',
+      barTrack: '#1a2535',
+      barFill: '#34d399',
+      statusOk: '#34d399',
+      statusOkBg: '#0c261f',
+      statusWarn: '#fbbf24',
+      statusWarnBg: '#271e0d',
+      statusGone: '#fb7185',
+      statusGoneBg: '#2a121b',
+      badgeBg: '#151e2b',
+      badgeBorder: '#26364a',
+      badgeText: '#cbd5e1',
+      disclosureBg: '#111822',
+      disclosureText: '#94a3b8',
+    },
+  },
+};
