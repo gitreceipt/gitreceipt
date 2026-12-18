@@ -11,25 +11,23 @@ describe('gitreceipt CLI router', () => {
     expect(result.stdout).toContain('protocol v0.1');
   });
 
-  it('prints help with commands and supported themes', async () => {
+  it('prints help with all 6 P0+P1 commands and supported themes', async () => {
     const result = await runCli(['--help']);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('init');
     expect(result.stdout).toContain('doctor');
-    expect(result.stdout).toContain('github, swiss, terminal');
     expect(result.stdout).toContain('verify');
     expect(result.stdout).toContain('export');
     expect(result.stdout).toContain('archive');
     expect(result.stdout).toContain('retract');
+    expect(result.stdout).toContain('github, swiss, terminal');
   });
 
-  it('prints helpful P1 roadmap messages for verify, export, archive, and retract', async () => {
-    for (const cmd of ['verify', 'export', 'archive', 'retract']) {
-      const result = await runCli([cmd]);
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain(`gitreceipt ${cmd}`);
-      expect(result.stderr).toContain('P1');
-      expect(result.stderr).toContain('Stage 2');
+  it('supports --help on every subcommand (init, doctor, verify, export, archive, retract)', async () => {
+    for (const cmd of ['init', 'doctor', 'verify', 'export', 'archive', 'retract']) {
+      const result = await runCli([cmd, '--help']);
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(`Usage: gitreceipt ${cmd}`);
     }
   });
 

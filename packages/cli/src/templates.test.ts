@@ -1,9 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_ALGORITHM_POLICY,
+  OFFICIAL_WORKFLOW_REF_PREFIX,
   README_MARKER_END,
   README_MARKER_START,
   WORKFLOW_PATH,
+  evaluateCollectorTrust,
 } from '@gitreceipt/protocol';
 
 import {
@@ -12,6 +18,7 @@ import {
   generateDependabotYaml,
   generateReadmeSnippet,
   generateWorkflowYaml,
+  getCliAlgorithmPolicy,
   inspectWorkflowYaml,
   parseGitHubRemoteUrl,
   pickRandomCronMinute,
@@ -83,6 +90,10 @@ describe('templates and workflow parser', () => {
     expect(snippet).toContain(
       'media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/alice/alice/gitreceipt-data/cards/summary-light.svg"',
     );
+    expect(snippet).toContain(
+      'href="https://raw.githubusercontent.com/alice/alice/gitreceipt-data/ledger/snapshot-bundle.json">Download offline snapshot</a>',
+    );
+    expect(snippet.toLowerCase()).not.toContain('backed up');
 
     const first = upsertReadmeSnippet('# Hello World\n\nBio text.\n', snippet);
     expect(first.action).toBe('inserted');
@@ -161,5 +172,68 @@ describe('templates and workflow parser', () => {
     expect(inlinePerm.permissions['contents']).toBe('write');
     expect(inlinePerm.permissions['id-token']).toBe('write');
     expect(inlinePerm.usesRefs[0]?.ref).toBe('main');
+  });
+
+  it('merges embedded collectorRelease into getCliAlgorithmPolicy without overriding existing policy entries', () => {
+    const releaseSha = 'a'.repeat(40);
+    const bundleSha = 'b'.repeat(40);
+    const merged = getCliAlgorithmPolicy(DEFAULT_ALGORITHM_POLICY, {
+      version: 'v0.1.0',
+      commitSha: releaseSha,
+      bundleCommitSha: bundleSha,
+      status: 'active',
+      untrustedFromBitcoinHeight: null,
+    });
+
+    const evalRes = evaluateCollectorTrust({
+      policy: merged,
+      workflowRef: `${OFFICIAL_WORKFLOW_REF_PREFIX}${releaseSha}`,
+      workflowSha: releaseSha,
+    });
+    expect(evalRes.status).toBe('pass');
+    expect(evalRes.collectorStatus).toBe('active');
+
+    // Existing revoked entry in base policy MUST NOT be overridden back to active
+    const revokedBase = {
+      ...DEFAULT_ALGORITHM_POLICY,
+      trustedCollectors: [
+        {
+          workflowRefPrefix: OFFICIAL_WORKFLOW_REF_PREFIX,
+          releases: [
+            {
+              version: 'v0.1.0',
+              commitSha: releaseSha,
+              bundleCommitSha: bundleSha,
+              status: 'revoked' as const,
+              untrustedFromBitcoinHeight: 900_000,
+            },
+          ],
+        },
+      ],
+    };
+    const mergedWithRevoked = getCliAlgorithmPolicy(revokedBase, {
+      version: 'v0.1.0',
+      commitSha: releaseSha,
+      bundleCommitSha: bundleSha,
+      status: 'active',
+      untrustedFromBitcoinHeight: null,
+    });
+    const evalRevoked = evaluateCollectorTrust({
+      policy: mergedWithRevoked,
+      workflowRef: `${OFFICIAL_WORKFLOW_REF_PREFIX}${releaseSha}`,
+      workflowSha: releaseSha,
+    });
+    expect(evalRevoked.status).toBe('fail');
+    expect(evalRevoked.collectorStatus).toBe('revoked');
+
+    // Verify embedded-release.ts matches scripts/release.mjs `inject-cli` in-place constant pattern
+    const embeddedSource = readFileSync(
+      fileURLToPath(new URL('./embedded-release.ts', import.meta.url)),
+      'utf8',
+    );
+    expect(embeddedSource).toMatch(/^const RELEASE_VERSION\s*=\s*'[^']+';$/m);
+    expect(embeddedSource).toMatch(/^const EMBEDDED_WORKFLOW_COMMIT_SHA:\s*string\s*\|\s*null\s*=/m);
+    expect(embeddedSource).toMatch(/^const EMBEDDED_BUNDLE_COMMIT_SHA:\s*string\s*\|\s*null\s*=/m);
+    expect(embeddedSource).toMatch(/^const EMBEDDED_RELEASED_AT:\s*string\s*\|\s*null\s*=/m);
   });
 });

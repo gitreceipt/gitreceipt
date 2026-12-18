@@ -6,17 +6,32 @@ import {
   SUPPORTED_THEMES,
 } from '@gitreceipt/protocol';
 
+import { runArchiveCommand } from './commands/archive.js';
 import { runDoctorCommand } from './commands/doctor.js';
+import { runExportCommand } from './commands/export.js';
 import { runInitCommand } from './commands/init.js';
+import { runRetractCommand } from './commands/retract.js';
+import { runVerifyCommand } from './commands/verify.js';
 import { EMBEDDED_RELEASE } from './embedded-release.js';
 import type { CliDeps, CliOutput } from './git-utils.js';
 
-export { EMBEDDED_RELEASE, type EmbeddedReleaseMetadata } from './embedded-release.js';
+export {
+  EMBEDDED_BUNDLE_COMMIT_SHA,
+  EMBEDDED_RELEASE,
+  EMBEDDED_RELEASED_AT,
+  EMBEDDED_WORKFLOW_COMMIT_SHA,
+  RELEASE_TAG,
+  RELEASE_VERSION,
+  collectorRelease,
+  getCliAlgorithmPolicy,
+  type EmbeddedReleaseMetadata,
+} from './embedded-release.js';
 export {
   checkGhAvailability,
   defaultExecCommand,
   getOriginRemoteUrl,
   isInsideGitRepo,
+  isSafeRecordId,
   parseGitHubRemoteUrl,
   type CliDeps,
   type CliOutput,
@@ -50,17 +65,18 @@ export {
   type DoctorCheckStatus,
   type DoctorReport,
 } from './commands/doctor.js';
-
-const P1_COMMANDS: Readonly<Record<string, string>> = {
-  verify:
-    'Offline & remote cryptographic verification of signed Ledger Heads, snapshot bundles, and single-record exports',
-  export:
-    'Export a self-contained single-record proof JSON with computed RFC 6962 Merkle audit path',
-  archive:
-    'Download and triple-hash-verify PR .diff files locally (~/.gitreceipt/archive/<userId>/)',
-  retract:
-    'Remove a record and write a pending tombstone so subsequent syncs drop it cleanly',
-};
+export {
+  SNAPSHOT_CLAIM_SCOPE_NOTICE,
+  runVerifyCommand,
+} from './commands/verify.js';
+export { runExportCommand } from './commands/export.js';
+export {
+  runArchiveCommand,
+  type ArchiveRecordOutcome,
+  type ArchiveRecordStatus,
+  type ArchiveReport,
+} from './commands/archive.js';
+export { runRetractCommand } from './commands/retract.js';
 
 function formatMainHelp(): string {
   return [
@@ -68,15 +84,13 @@ function formatMainHelp(): string {
     '',
     `Usage: ${CLI_COMMAND} <command> [options]`,
     '',
-    'Commands (Stage 1 / P0):',
+    'Commands:',
     '  init       Configure .github/workflows/gitreceipt.yml and inject README.md card snippet',
     '  doctor     Inspect workflow permissions, collector pinning, data branch, manifest freshness, and Actions state',
-    '',
-    'Planned Commands (P1 / v0.1-lite Stage 2):',
-    '  verify     Verify signed Ledger Head, offline snapshot-bundle.json, or single-record export',
-    '  export     Export a single contribution record with RFC 6962 Merkle audit path',
-    '  archive    Archive and triple-hash-verify PR .diff files locally outside GitHub',
-    '  retract    Retract a record with a tombstone entry',
+    '  verify     Verify a ledger directory, offline snapshot-bundle.json, single-record export, or GitHub username',
+    '  export     Export a single contribution record with freshly computed RFC 6962 Merkle audit path',
+    '  archive    Download and triple-hash-verify PR .diff files locally outside GitHub',
+    '  retract    Retract a record and write a pending tombstone without altering signed head/leaves/index/manifest',
     '',
     'Global Options:',
     '  -v, --version    Print CLI and protocol version information',
@@ -110,31 +124,24 @@ export async function runCli(
     };
   }
 
-  if (command === 'init') {
-    return runInitCommand(rest, deps);
+  switch (command) {
+    case 'init':
+      return runInitCommand(rest, deps);
+    case 'doctor':
+      return runDoctorCommand(rest, deps);
+    case 'verify':
+      return runVerifyCommand(rest, deps);
+    case 'export':
+      return runExportCommand(rest, deps);
+    case 'archive':
+      return runArchiveCommand(rest, deps);
+    case 'retract':
+      return runRetractCommand(rest, deps);
+    default:
+      return {
+        stdout: '',
+        stderr: `${CLI_COMMAND}: unknown command "${command}". Run "${CLI_COMMAND} --help" for usage.\n`,
+        exitCode: 1,
+      };
   }
-
-  if (command === 'doctor') {
-    return runDoctorCommand(rest, deps);
-  }
-
-  const p1Summary = P1_COMMANDS[command];
-  if (p1Summary !== undefined) {
-    return {
-      stdout: '',
-      stderr: [
-        `${CLI_COMMAND} ${command}: scheduled for P1 (${PROTOCOL_PROFILE} Stage 2) and not yet available in this P0 build.`,
-        `Planned capability: ${p1Summary}.`,
-        `Available now: "${CLI_COMMAND} init" and "${CLI_COMMAND} doctor". Run "${CLI_COMMAND} --help" for details.`,
-        '',
-      ].join('\n'),
-      exitCode: 1,
-    };
-  }
-
-  return {
-    stdout: '',
-    stderr: `${CLI_COMMAND}: unknown command "${command}". Run "${CLI_COMMAND} --help" for usage.\n`,
-    exitCode: 1,
-  };
 }

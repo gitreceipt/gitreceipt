@@ -171,9 +171,10 @@ export function generateReadmeSnippet(options: ReadmeSnippetOptions): string {
   }
 
   const branchUrl = `https://github.com/${owner}/${repo}/tree/${DATA_BRANCH_NAME}`;
-  const rawBaseUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${DATA_BRANCH_NAME}/cards`;
-  const darkUrl = `${rawBaseUrl}/summary-dark.svg`;
-  const lightUrl = `${rawBaseUrl}/summary-light.svg`;
+  const rawBaseUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${DATA_BRANCH_NAME}`;
+  const darkUrl = `${rawBaseUrl}/cards/summary-dark.svg`;
+  const lightUrl = `${rawBaseUrl}/cards/summary-light.svg`;
+  const snapshotUrl = `${rawBaseUrl}/ledger/snapshot-bundle.json`;
 
   return [
     README_MARKER_START,
@@ -184,6 +185,7 @@ export function generateReadmeSnippet(options: ReadmeSnippetOptions): string {
     `    <img alt="GitReceipt external merged PRs summary for ${owner}" src="${lightUrl}" />`,
     '  </picture>',
     '</a>',
+    `<p><sub><a href="${snapshotUrl}">Download offline snapshot</a></sub></p>`,
     README_MARKER_END,
   ].join('\n');
 }

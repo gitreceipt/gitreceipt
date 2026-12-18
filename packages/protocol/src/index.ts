@@ -9,6 +9,7 @@ export * from './constants.js';
 export * from './canonicalize.js';
 export * from './hash.js';
 export * from './merkle.js';
+export * from './ledger-head.js';
 export * from './schemas/inputs.js';
 export * from './schemas/statement.js';
 export * from './schemas/ledger.js';

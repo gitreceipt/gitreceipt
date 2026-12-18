@@ -1,0 +1,474 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to verify (dry-run; npm publish & GitHub Release run only on pushed v*.*.* tags)'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-reproducible:
+    name: Verify Reproducible Bundle & Release Integrity
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      release_version: ${{ steps.meta.outputs.release_version }}
+      release_sha: ${{ steps.meta.outputs.release_sha }}
+      bundle_sha: ${{ steps.meta.outputs.bundle_sha }}
+      bundle_dist_sha256: ${{ steps.repro.outputs.bundle_dist_sha256 }}
+      llms_file_sha256: ${{ steps.llms.outputs.llms_file_sha256 }}
+      llms_body_sha256: ${{ steps.llms.outputs.llms_body_sha256 }}
+    steps:
+      - name: Checkout tagged C_release
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack and pnpm 12
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install -g corepack
+          fi
+          corepack enable
+          corepack prepare pnpm@12.30.1 --activate
+
+      - name: Resolve release metadata & extract pinned C_bundle SHA
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RELEASE_TAG="$DISPATCH_TAG"
+          else
+            RELEASE_TAG="$REF_NAME"
+          fi
+
+          if ! [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::Invalid release tag '$RELEASE_TAG' (expected vX.Y.Z)"
+            exit 1
+          fi
+          RELEASE_VERSION="${BASH_REMATCH[1]}"
+
+          RELEASE_SHA="$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")"
+          if [ "$EVENT_NAME" = "push" ] && [ "$RELEASE_SHA" != "$EVENT_SHA" ]; then
+            echo "::error::Tag $RELEASE_TAG resolved to $RELEASE_SHA, expected github.sha=$EVENT_SHA"
+            exit 1
+          fi
+
+          BUNDLE_SHA="$(node scripts/release.mjs extract-bundle-sha)"
+          node scripts/release.mjs pin-sync --bundle-sha "$BUNDLE_SHA" --version "$RELEASE_TAG" --check
+
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "release_version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "bundle_sha=$BUNDLE_SHA" >> "$GITHUB_OUTPUT"
+
+          echo "Resolved release:"
+          echo "  tag:          $RELEASE_TAG ($RELEASE_VERSION)"
+          echo "  C_release:    $RELEASE_SHA"
+          echo "  C_bundle:     $BUNDLE_SHA"
+
+      - name: Verify docs/llms-install.md canonical SHA-256 & pinned CLI version
+        id: llms
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          LLMS_JSON="$(node scripts/release.mjs stamp-llms --version "$RELEASE_TAG" --check --json)"
+          echo "$LLMS_JSON"
+
+          BODY_SHA="$(node --input-type=module -e 'const d = JSON.parse(process.argv[1]); console.log(d.bodySha256);' "$LLMS_JSON")"
+          FILE_SHA="$(node --input-type=module -e 'const d = JSON.parse(process.argv[1]); console.log(d.fileSha256);' "$LLMS_JSON")"
+
+          echo "llms_body_sha256=$BODY_SHA" >> "$GITHUB_OUTPUT"
+          echo "llms_file_sha256=$FILE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout pinned C_bundle in clean directory
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.meta.outputs.bundle_sha }}
+          path: clean-bundle
+          clean: true
+          persist-credentials: false
+
+      - name: Rebuild & assert byte-for-byte reproducible action bundle
+        id: repro
+        run: |
+          set -euo pipefail
+          COMMITTED_COPY="$(mktemp)"
+          trap 'rm -f "$COMMITTED_COPY"' EXIT
+
+          cp clean-bundle/.github/actions/runner/dist/index.js "$COMMITTED_COPY"
+
+          (
+            cd clean-bundle
+            corepack pnpm install --frozen-lockfile
+            corepack pnpm build
+            corepack pnpm verify:action
+            rm -f .github/actions/runner/dist/index.js
+            corepack pnpm build:action
+          )
+
+          if ! cmp -s "$COMMITTED_COPY" clean-bundle/.github/actions/runner/dist/index.js; then
+            echo "::error::Clean-room rebuild of .github/actions/runner/dist/index.js differs from committed C_bundle!"
+            exit 1
+          fi
+
+          if [ -f .github/actions/runner/dist/index.js ]; then
+            if ! cmp -s .github/actions/runner/dist/index.js clean-bundle/.github/actions/runner/dist/index.js; then
+              echo "::error::C_release dist/index.js diverges from pinned C_bundle dist/index.js!"
+              exit 1
+            fi
+          fi
+
+          DIST_SHA="$(sha256sum clean-bundle/.github/actions/runner/dist/index.js | awk '{print $1}')"
+          echo "bundle_dist_sha256=$DIST_SHA" >> "$GITHUB_OUTPUT"
+          echo "[verify-reproducible] Byte-for-byte match confirmed: sha256=$DIST_SHA"
+
+      - name: Run full C_release workspace typecheck, build, and tests
+        run: |
+          set -euo pipefail
+          rm -rf clean-bundle
+          corepack pnpm install --frozen-lockfile
+          corepack pnpm typecheck
+          corepack pnpm build
+          corepack pnpm test
+
+  attest-bundle:
+    name: Attest Reproducible Action Bundle (SLSA Provenance)
+    needs:
+      - verify-reproducible
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    steps:
+      - name: Checkout pinned C_bundle
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify-reproducible.outputs.bundle_sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack and pnpm 12
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install -g corepack
+          fi
+          corepack enable
+          corepack prepare pnpm@12.30.1 --activate
+
+      - name: Rebuild & verify action bundle digest before attestation
+        env:
+          EXPECTED_DIST_SHA: ${{ needs.verify-reproducible.outputs.bundle_dist_sha256 }}
+        run: |
+          set -euo pipefail
+          corepack pnpm install --frozen-lockfile
+          corepack pnpm build
+          corepack pnpm verify:action
+          ACTUAL_SHA="$(sha256sum .github/actions/runner/dist/index.js | awk '{print $1}')"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_DIST_SHA" ]; then
+            echo "::error::Bundle SHA-256 mismatch before attestation: expected=$EXPECTED_DIST_SHA actual=$ACTUAL_SHA"
+            exit 1
+          fi
+
+      - name: Generate SLSA build provenance attestation
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: '.github/actions/runner/dist/index.js'
+
+  publish-cli:
+    name: Inject Release Metadata, Publish CLI & Create GitHub Release
+    needs:
+      - verify-reproducible
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - name: Checkout tagged C_release
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify-reproducible.outputs.release_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Enable Corepack and pnpm 12
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install -g corepack
+          fi
+          corepack enable
+          corepack prepare pnpm@12.30.1 --activate
+
+      - name: Install workspace dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Inject C_release & C_bundle SHAs into packages/cli/src/embedded-release.ts
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ needs.verify-reproducible.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.verify-reproducible.outputs.release_sha }}
+          BUNDLE_SHA: ${{ needs.verify-reproducible.outputs.bundle_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ] && [ "$RELEASE_SHA" != "$EVENT_SHA" ]; then
+            echo "::error::RELEASE_SHA ($RELEASE_SHA) does not match github.sha ($EVENT_SHA)"
+            exit 1
+          fi
+
+          RELEASED_AT="$(git show -s --format=%cI "$RELEASE_SHA")"
+          node scripts/release.mjs inject-cli \
+            --release-sha "$RELEASE_SHA" \
+            --bundle-sha "$BUNDLE_SHA" \
+            --version "$RELEASE_TAG" \
+            --released-at "$RELEASED_AT"
+          node scripts/release.mjs inject-cli \
+            --release-sha "$RELEASE_SHA" \
+            --bundle-sha "$BUNDLE_SHA" \
+            --version "$RELEASE_TAG" \
+            --released-at "$RELEASED_AT" \
+            --check
+
+      - name: Build workspace & test packages/cli with injected release metadata
+        run: |
+          set -euo pipefail
+          corepack pnpm build
+          corepack pnpm --filter gitreceipt typecheck
+          corepack pnpm --filter gitreceipt test
+
+      - name: Verify compiled CLI embedded release SHA & package version
+        env:
+          RELEASE_TAG: ${{ needs.verify-reproducible.outputs.release_tag }}
+          RELEASE_VERSION: ${{ needs.verify-reproducible.outputs.release_version }}
+          RELEASE_SHA: ${{ needs.verify-reproducible.outputs.release_sha }}
+          BUNDLE_SHA: ${{ needs.verify-reproducible.outputs.bundle_sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { EMBEDDED_RELEASE } from "./packages/cli/dist/embedded-release.js";
+
+            const expectedTag = process.env.RELEASE_TAG;
+            const expectedVersion = process.env.RELEASE_VERSION;
+            const expectedReleaseSha = process.env.RELEASE_SHA;
+            const expectedBundleSha = process.env.BUNDLE_SHA;
+
+            const cliPkg = JSON.parse(readFileSync("./packages/cli/package.json", "utf8"));
+            if (cliPkg.version !== expectedVersion) {
+              throw new Error(`packages/cli/package.json version (${cliPkg.version}) !== release tag version (${expectedVersion})`);
+            }
+            if (EMBEDDED_RELEASE.tag !== expectedTag || EMBEDDED_RELEASE.version !== expectedVersion) {
+              throw new Error(`EMBEDDED_RELEASE version mismatch: ${JSON.stringify(EMBEDDED_RELEASE)}`);
+            }
+            if (EMBEDDED_RELEASE.workflowCommitSha !== expectedReleaseSha) {
+              throw new Error(`EMBEDDED_RELEASE.workflowCommitSha (${EMBEDDED_RELEASE.workflowCommitSha}) !== ${expectedReleaseSha}`);
+            }
+            if (EMBEDDED_RELEASE.defaultWorkflowRef !== expectedReleaseSha) {
+              throw new Error(`EMBEDDED_RELEASE.defaultWorkflowRef (${EMBEDDED_RELEASE.defaultWorkflowRef}) !== ${expectedReleaseSha}`);
+            }
+            if (EMBEDDED_RELEASE.bundleCommitSha !== expectedBundleSha) {
+              throw new Error(`EMBEDDED_RELEASE.bundleCommitSha (${EMBEDDED_RELEASE.bundleCommitSha}) !== ${expectedBundleSha}`);
+            }
+            if (
+              EMBEDDED_RELEASE.collectorRelease === null ||
+              EMBEDDED_RELEASE.collectorRelease.commitSha !== expectedReleaseSha ||
+              EMBEDDED_RELEASE.collectorRelease.bundleCommitSha !== expectedBundleSha
+            ) {
+              throw new Error(`EMBEDDED_RELEASE.collectorRelease mismatch: ${JSON.stringify(EMBEDDED_RELEASE.collectorRelease)}`);
+            }
+            console.log("[verify-embedded] OK", JSON.stringify(EMBEDDED_RELEASE, null, 2));
+          '
+
+      - name: Pack CLI tarball (resolving workspace:* deps)
+        id: pack
+        env:
+          RELEASE_VERSION: ${{ needs.verify-reproducible.outputs.release_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/npm-pack
+          corepack pnpm --filter gitreceipt pack --pack-destination /tmp/npm-pack
+          TARBALL="/tmp/npm-pack/gitreceipt-${RELEASE_VERSION}.tgz"
+          if [ ! -f "$TARBALL" ]; then
+            echo "::error::Expected CLI tarball at $TARBALL"
+            exit 1
+          fi
+          TARBALL_SHA="$(sha256sum "$TARBALL" | awk '{print $1}')"
+          echo "tarball_path=$TARBALL" >> "$GITHUB_OUTPUT"
+          echo "tarball_sha256=$TARBALL_SHA" >> "$GITHUB_OUTPUT"
+          echo "[pack] Packed $TARBALL (sha256=$TARBALL_SHA)"
+
+      - name: Publish gitreceipt CLI to npm with provenance
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          TARBALL_PATH: ${{ steps.pack.outputs.tarball_path }}
+          NPM_TOKEN_SECRET: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          IS_PRIVATE="$(node --input-type=module -e 'import { readFileSync } from "node:fs"; console.log(Boolean(JSON.parse(readFileSync("./packages/cli/package.json", "utf8")).private));')"
+          if [ "$IS_PRIVATE" = "true" ]; then
+            echo "::notice::Skipping npm publish because packages/cli/package.json has private: true."
+            exit 0
+          fi
+
+          if [ -n "$NPM_TOKEN_SECRET" ]; then
+            export NODE_AUTH_TOKEN="$NPM_TOKEN_SECRET"
+            npm publish "$TARBALL_PATH" --provenance --access public
+          else
+            # Support npm OIDC Trusted Publishing when NPM_TOKEN is unset.
+            # Remove setup-node's empty _authToken placeholder so npm uses GitHub OIDC cleanly.
+            rm -f "${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
+            npm publish "$TARBALL_PATH" --provenance --access public --registry https://registry.npmjs.org
+          fi
+
+      - name: Create GitHub Release with SHA-256 verification manifest
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify-reproducible.outputs.release_tag }}
+          RELEASE_VERSION: ${{ needs.verify-reproducible.outputs.release_version }}
+          RELEASE_SHA: ${{ needs.verify-reproducible.outputs.release_sha }}
+          BUNDLE_SHA: ${{ needs.verify-reproducible.outputs.bundle_sha }}
+          BUNDLE_DIST_SHA: ${{ needs.verify-reproducible.outputs.bundle_dist_sha256 }}
+          LLMS_FILE_SHA: ${{ needs.verify-reproducible.outputs.llms_file_sha256 }}
+          LLMS_BODY_SHA: ${{ needs.verify-reproducible.outputs.llms_body_sha256 }}
+          TARBALL_SHA: ${{ steps.pack.outputs.tarball_sha256 }}
+        run: |
+          set -euo pipefail
+          MANIFEST_DIR="$(mktemp -d)"
+          trap 'rm -rf "$MANIFEST_DIR"' EXIT
+
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            import path from "node:path";
+
+            const outDir = process.argv[1];
+            const tag = process.env.RELEASE_TAG;
+            const version = process.env.RELEASE_VERSION;
+            const releaseSha = process.env.RELEASE_SHA;
+            const bundleSha = process.env.BUNDLE_SHA;
+            const bundleDistSha = process.env.BUNDLE_DIST_SHA;
+            const llmsFileSha = process.env.LLMS_FILE_SHA;
+            const llmsBodySha = process.env.LLMS_BODY_SHA;
+            const tarballSha = process.env.TARBALL_SHA;
+            const tarballName = `gitreceipt-${version}.tgz`;
+
+            const checksums = [
+              `${bundleDistSha}  .github/actions/runner/dist/index.js`,
+              `${llmsFileSha}  docs/llms-install.md`,
+              `${tarballSha}  ${tarballName}`,
+              "",
+            ].join("\n");
+            writeFileSync(path.join(outDir, "SHA256SUMS.txt"), checksums, "utf8");
+
+            const manifest = {
+              schema: "https://gitreceipt.dev/release-manifest/v0.1",
+              version,
+              tag,
+              releaseCommitSha: releaseSha,
+              bundleCommitSha: bundleSha,
+              artifacts: {
+                runnerBundleDist: {
+                  path: ".github/actions/runner/dist/index.js",
+                  sha256: bundleDistSha,
+                },
+                llmsInstall: {
+                  path: "docs/llms-install.md",
+                  fileSha256: llmsFileSha,
+                  canonicalBodySha256: llmsBodySha,
+                },
+                cliTarball: {
+                  filename: tarballName,
+                  sha256: tarballSha,
+                },
+              },
+            };
+            writeFileSync(
+              path.join(outDir, "release-manifest.json"),
+              `${JSON.stringify(manifest, null, 2)}\n`,
+              "utf8",
+            );
+
+            const notes = [
+              `## GitReceipt ${tag}`,
+              "",
+              "### Supply-Chain Verification Manifest (SHA-256)",
+              "",
+              "| Artifact / Commit | Value |",
+              "|---|---|",
+              `| Release Tag | \`${tag}\` |`,
+              `| \`C_release\` Commit SHA | \`${releaseSha}\` |`,
+              `| \`C_bundle\` Commit SHA | \`${bundleSha}\` |`,
+              `| \`.github/actions/runner/dist/index.js\` SHA-256 | \`${bundleDistSha}\` |`,
+              `| \`docs/llms-install.md\` Full-File SHA-256 | \`${llmsFileSha}\` |`,
+              `| \`docs/llms-install.md\` Canonical Body \`Document-SHA256\` | \`${llmsBodySha}\` |`,
+              `| \`${tarballName}\` SHA-256 | \`${tarballSha}\` |`,
+              "",
+              "### Pinned Reusable Workflow Reference",
+              "",
+              "```yaml",
+              `uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@${releaseSha} # ${tag}`,
+              "```",
+              "",
+              "### Maintainer Follow-Up (`C_policy`)",
+              "",
+              "```bash",
+              "node scripts/release.mjs update-policy \\",
+              `  --release-sha ${releaseSha} \\`,
+              `  --bundle-sha ${bundleSha} \\`,
+              `  --version ${tag}`,
+              "```",
+              "",
+            ].join("\n");
+            writeFileSync(path.join(outDir, "RELEASE_NOTES.md"), notes, "utf8");
+          ' "$MANIFEST_DIR"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --notes-file "${MANIFEST_DIR}/RELEASE_NOTES.md"
+            gh release upload "$RELEASE_TAG" \
+              "${MANIFEST_DIR}/SHA256SUMS.txt" \
+              "${MANIFEST_DIR}/release-manifest.json" \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              "${MANIFEST_DIR}/SHA256SUMS.txt" \
+              "${MANIFEST_DIR}/release-manifest.json" \
+              --title "GitReceipt ${RELEASE_TAG}" \
+              --notes-file "${MANIFEST_DIR}/RELEASE_NOTES.md"
+          fi

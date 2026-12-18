@@ -1,11 +1,16 @@
 import {
   AuthorAssociationSchema,
   GRAPHQL_SEARCH_BISECT_THRESHOLD,
+  UPSTREAM_PROBE_BATCH_SIZE,
   type AuthorAssociation,
   type StatsOnlyEntry,
 } from '@gitreceipt/protocol';
 
-import type { GitHubClient, ResolvedContributorAccount } from './github-client.js';
+import {
+  GitHubApiError,
+  type GitHubClient,
+  type ResolvedContributorAccount,
+} from './github-client.js';
 
 const MS_PER_DAY = 86_400_000;
 const OVERLAP_WINDOW_HOURS = 48;
@@ -993,5 +998,252 @@ export async function collectStatsOnlyPullRequests(params: {
     entries: [...byNodeId.values()],
     checkpointed,
     checkpointReason,
+  };
+}
+
+export const REVERIFY_PR_NODES_QUERY = /* GraphQL */ `
+  query ReverifyPullRequestNodes($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      __typename
+      ... on PullRequest {
+        id
+        number
+        title
+        state
+        createdAt
+        mergedAt
+        closedAt
+        baseRefName
+        headRefOid
+        additions
+        deletions
+        changedFiles
+        authorAssociation
+        author {
+          __typename
+          login
+          ... on User {
+            databaseId
+          }
+        }
+        mergedBy {
+          __typename
+          login
+          ... on User {
+            databaseId
+          }
+          ... on Bot {
+            databaseId
+          }
+          ... on Mannequin {
+            databaseId
+          }
+          ... on Organization {
+            databaseId
+          }
+        }
+        mergeCommit {
+          oid
+          tree {
+            oid
+          }
+          parents(first: 10) {
+            nodes {
+              oid
+            }
+          }
+        }
+        repository {
+          databaseId
+          id
+          nameWithOwner
+          createdAt
+          isPrivate
+          isFork
+          isArchived
+          stargazerCount
+          primaryLanguage {
+            name
+          }
+          licenseInfo {
+            spdxId
+          }
+          owner {
+            __typename
+            ... on User {
+              databaseId
+              login
+            }
+            ... on Organization {
+              databaseId
+              login
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export interface P0DiscoveryHint {
+  readonly recordId: string;
+  readonly repoFullName: string;
+  readonly repoId: number;
+  readonly prNumber: number;
+  readonly title: string;
+  readonly mergedAt: string;
+}
+
+export type RetainedUnverifiedReason =
+  | 'upstream_inaccessible'
+  | 'author_mismatch'
+  | 'not_public_external_merged';
+
+export interface ReverifiedHintOutcome {
+  readonly verifiedPullRequests: readonly CollectedMergedPullRequest[];
+  readonly retainedUnverified: readonly {
+    readonly hint: P0DiscoveryHint;
+    readonly reason: RetainedUnverifiedReason;
+  }[];
+  readonly checkpointed: boolean;
+  readonly checkpointReason: CheckpointReason | null;
+}
+
+interface RawNodesResponse {
+  readonly nodes: readonly (RawPullRequestNode | null)[];
+}
+
+/**
+ * Re-verify P0 discovery hint records via live GitHub API (`nodes(ids)` in batches of 50)
+ * during P0 -> P1 migration admission (Addendum IV §1 & IMPLEMENTATION_PLAN §5.2.2).
+ *
+ * Security invariants:
+ * - P0 disk data is treated ONLY as a lookup hint, NEVER as trusted evidence.
+ * - Every admitted PR is reconstructed 100% from the live GitHub API response, verifying
+ *   immutable `author.databaseId === contributor.userId`, public repo, `isExternal`, and `MERGED`.
+ * - Genuinely inaccessible / mismatched / non-qualifying hints are classified for
+ *   `ledger/retained-unverified.json`.
+ * - Transient 5xx / 429 / network / fatal GraphQL errors ALWAYS throw (never misclassified
+ *   as `retained_unverified` and never overwrite previous cards).
+ */
+export async function reverifyP0HintRecords(params: {
+  readonly client: GitHubClient;
+  readonly contributor: ResolvedContributorAccount;
+  readonly hints: readonly P0DiscoveryHint[];
+  readonly budget: CollectionBudget;
+  readonly batchSize?: number;
+}): Promise<ReverifiedHintOutcome> {
+  const { client, contributor, hints, budget } = params;
+  const batchSize = params.batchSize ?? UPSTREAM_PROBE_BATCH_SIZE;
+
+  const verifiedPullRequests: CollectedMergedPullRequest[] = [];
+  const retainedUnverified: {
+    readonly hint: P0DiscoveryHint;
+    readonly reason: RetainedUnverifiedReason;
+  }[] = [];
+
+  if (hints.length === 0) {
+    return {
+      verifiedPullRequests,
+      retainedUnverified,
+      checkpointed: false,
+      checkpointReason: null,
+    };
+  }
+
+  for (let offset = 0; offset < hints.length; offset += batchSize) {
+    const budgetHit = checkCollectionBudget(client, budget, 'graphql');
+    if (budgetHit !== null) {
+      return {
+        verifiedPullRequests,
+        retainedUnverified,
+        checkpointed: true,
+        checkpointReason: budgetHit,
+      };
+    }
+
+    const chunk = hints.slice(offset, offset + batchSize);
+    const ids = chunk.map((h) => h.recordId);
+
+    const response = await client.graphql<RawNodesResponse>(REVERIFY_PR_NODES_QUERY, {
+      ids,
+    });
+
+    if (!Array.isArray(response.nodes) || response.nodes.length !== ids.length) {
+      throw new GitHubApiError(
+        `P0 re-verification nodes(ids) returned ${Array.isArray(response.nodes) ? response.nodes.length : 'non-array'} entries, expected ${ids.length}`,
+        { status: 200, endpoint: '/graphql', retryable: false },
+      );
+    }
+
+    for (let i = 0; i < chunk.length; i += 1) {
+      const hint = chunk[i];
+      if (hint === undefined) {
+        continue;
+      }
+      const rawNode = response.nodes[i] ?? null;
+
+      if (rawNode === null) {
+        // Confirm via lightweight REST repo probe that upstream isn't experiencing a transient 5xx outage.
+        const parts = hint.repoFullName.split('/');
+        if (parts.length === 2 && parts[0] && parts[1]) {
+          const restPath = `/repos/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`;
+          const restRes = await client.requestRaw(restPath, {
+            method: 'GET',
+            accept: 'application/vnd.github+json',
+          });
+          try {
+            await restRes.body?.cancel();
+          } catch {
+            // Ignore cancel errors.
+          }
+          if (restRes.status === 429 || restRes.status >= 500) {
+            throw new GitHubApiError(
+              `Transient GitHub error HTTP ${restRes.status} while confirming inaccessible P0 hint "${hint.recordId}" (${hint.repoFullName})`,
+              { status: restRes.status, endpoint: restPath, retryable: true },
+            );
+          }
+        }
+        retainedUnverified.push({ hint, reason: 'upstream_inaccessible' });
+        continue;
+      }
+
+      if (rawNode.__typename !== 'PullRequest') {
+        retainedUnverified.push({ hint, reason: 'not_public_external_merged' });
+        continue;
+      }
+
+      // Strictly require immutable author databaseId === contributor.userId for P1 admission!
+      if (
+        rawNode.author === null ||
+        rawNode.author === undefined ||
+        rawNode.author.__typename !== 'User' ||
+        typeof rawNode.author.databaseId !== 'number' ||
+        rawNode.author.databaseId !== contributor.userId
+      ) {
+        retainedUnverified.push({ hint, reason: 'author_mismatch' });
+        continue;
+      }
+
+      if (rawNode.repository === null || rawNode.repository === undefined || rawNode.repository.isPrivate !== false) {
+        retainedUnverified.push({ hint, reason: 'upstream_inaccessible' });
+        continue;
+      }
+
+      const normalized = normalizeExternalMergedPrNode(rawNode, contributor);
+      if (normalized === null) {
+        retainedUnverified.push({ hint, reason: 'not_public_external_merged' });
+        continue;
+      }
+
+      verifiedPullRequests.push(normalized);
+    }
+  }
+
+  return {
+    verifiedPullRequests,
+    retainedUnverified,
+    checkpointed: false,
+    checkpointReason: null,
   };
 }

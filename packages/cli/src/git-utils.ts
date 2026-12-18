@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 import type { AlgorithmPolicy } from '@gitreceipt/protocol';
+import type { BundleVerifierFn, LoadedTrustedRoot } from '@gitreceipt/verifier-node';
 
 const execFileAsync = promisify(execFile);
 
@@ -47,6 +48,8 @@ export interface PromptAdapter {
 
 export interface CliDeps {
   readonly cwd?: string;
+  readonly homeDir?: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
   readonly now?: () => Date;
   readonly randomInt?: (min: number, maxExclusive: number) => number;
   readonly isInteractive?: boolean;
@@ -58,6 +61,8 @@ export interface CliDeps {
   ) => Promise<CommandExecResult>;
   readonly fetchFn?: typeof fetch;
   readonly policy?: AlgorithmPolicy;
+  readonly trustedRoot?: LoadedTrustedRoot;
+  readonly bundleVerifier?: BundleVerifierFn;
   readonly checkDataBranch?: (cwd: string) => Promise<DataBranchCheckResult>;
   readonly readManifest?: (
     cwd: string,
@@ -70,6 +75,22 @@ export interface CliDeps {
 }
 
 const GITHUB_OWNER_REPO_SEGMENT = /^[A-Za-z0-9._-]+$/;
+const SAFE_RECORD_ID_REGEX = /^[A-Za-z0-9._+=-]+$/;
+
+/**
+ * Validate a GitHub GraphQL PR node ID (both next-gen `PR_kwDO...` and classic
+ * base64 `MDExOlB1bGxSZXF1ZXN0MTIzNDU=` IDs containing `+` / `=`) while blocking
+ * path separators (`/`, `\`), `..`, `.`, null bytes, and whitespace.
+ */
+export function isSafeRecordId(recordId: string): boolean {
+  return (
+    recordId.length > 0 &&
+    recordId !== '.' &&
+    recordId !== '..' &&
+    !recordId.includes('..') &&
+    SAFE_RECORD_ID_REGEX.test(recordId)
+  );
+}
 
 /**
  * Parse a GitHub `owner/repo` pair from common HTTPS or SSH remote URL formats.

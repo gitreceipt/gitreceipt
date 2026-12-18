@@ -84,7 +84,8 @@ describe('gitreceipt init', () => {
     expect(result.stdout).toContain('minute-level caching');
     expect(result.stdout).toContain('Zero PAT required');
     expect(result.stdout).toContain('gitreceipt-data');
-    expect(result.stdout).toContain('offline snapshots outside GitHub');
+    expect(result.stdout).toContain('offline snapshot');
+    expect(result.stdout).toContain('outside GitHub');
     expect(result.stdout).toContain('gh run watch');
 
     const workflow = await readFile(path.join(dir, WORKFLOW_PATH), 'utf8');
@@ -106,6 +107,11 @@ describe('gitreceipt init', () => {
     expect(readme).toContain('https://raw.githubusercontent.com/Alice/alice/gitreceipt-data/cards/summary-dark.svg');
     expect(readme).toContain('https://raw.githubusercontent.com/Alice/alice/gitreceipt-data/cards/summary-light.svg');
     expect(readme).toContain('https://github.com/Alice/alice/tree/gitreceipt-data');
+    expect(readme).toContain(
+      'https://raw.githubusercontent.com/Alice/alice/gitreceipt-data/ledger/snapshot-bundle.json',
+    );
+    expect(readme).toContain('Download offline snapshot');
+    expect(readme.toLowerCase()).not.toContain('backed up');
     expect(readme).toContain('# Hi there, I am Alice');
 
     expect(await fileExists(path.join(dir, '.github/dependabot.yml'))).toBe(false);

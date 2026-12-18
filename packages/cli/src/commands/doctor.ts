@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import {
   DATA_BRANCH_NAME,
-  DEFAULT_ALGORITHM_POLICY,
   ManifestSchema,
   STALE_WARNING_DAYS,
   WORKFLOW_FILENAME,
@@ -13,7 +12,7 @@ import {
   type AlgorithmPolicy,
 } from '@gitreceipt/protocol';
 
-import { EMBEDDED_RELEASE } from '../embedded-release.js';
+import { EMBEDDED_RELEASE, getCliAlgorithmPolicy } from '../embedded-release.js';
 import {
   defaultExecCommand,
   getOriginRemoteUrl,
@@ -420,7 +419,7 @@ export async function runDoctorCommand(
   const execCommand = deps.execCommand ?? defaultExecCommand;
   const fetchFn = deps.fetchFn ?? fetch;
   const now = (deps.now ?? (() => new Date()))();
-  const policy = deps.policy ?? DEFAULT_ALGORITHM_POLICY;
+  const policy = deps.policy ?? getCliAlgorithmPolicy();
 
   const remoteUrl = await getOriginRemoteUrl(targetCwd, execCommand);
   const repo = remoteUrl !== null ? parseGitHubRemoteUrl(remoteUrl) : null;

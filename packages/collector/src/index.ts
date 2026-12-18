@@ -17,6 +17,7 @@ export * from './github-client.js';
 export * from './github-graphql.js';
 export * from './diff-fetcher.js';
 export * from './upstream-probe.js';
+export * from './signer.js';
 export * from './git-orphan.js';
 export * from './pipeline.js';
 export * from './main.js';

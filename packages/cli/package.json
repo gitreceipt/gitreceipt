@@ -24,7 +24,8 @@
   },
   "dependencies": {
     "@gitreceipt/protocol": "workspace:*",
-    "@gitreceipt/renderer": "workspace:*"
+    "@gitreceipt/renderer": "workspace:*",
+    "@gitreceipt/verifier-node": "workspace:*"
   },
   "scripts": {
     "build": "tsc -b",

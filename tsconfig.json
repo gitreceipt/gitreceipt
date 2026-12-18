@@ -2,8 +2,9 @@
   "files": [],
   "references": [
     { "path": "./packages/protocol" },
-    { "path": "./packages/collector" },
     { "path": "./packages/renderer" },
+    { "path": "./packages/verifier-node" },
+    { "path": "./packages/collector" },
     { "path": "./packages/cli" }
   ]
 }

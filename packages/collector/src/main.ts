@@ -12,11 +12,16 @@ export async function runMain(
 
   const summary = [
     `[gitreceipt] user=${result.contributor.login}(${result.contributor.userId})`,
+    `attestation=${result.attestationMode}`,
     `mode=${result.mode}`,
     `reason=${result.reason}`,
+    `headSeq=${result.headSeq ?? 'none'}`,
+    `signatures=${result.signatureCalls}`,
     `total=${result.totalRecords}`,
     `shown=${result.shownRecords}`,
     `added=${result.addedRecords}`,
+    `retainedUnverified=${result.retainedUnverifiedCount}`,
+    `appliedTombstones=${result.appliedPendingTombstones}`,
     `probeChanged=${result.probeChangedRecords}`,
     `heartbeat=${result.heartbeatTriggered}`,
     `checkpointed=${result.checkpointed}${result.checkpointReason !== null ? `(${result.checkpointReason})` : ''}`,

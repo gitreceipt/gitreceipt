@@ -569,7 +569,7 @@ export async function runInitCommand(
     '  - Caching delay: raw.githubusercontent.com and GitHub camo proxy apply minute-level caching (card updates are not real-time).',
   );
   stdoutLines.push(
-    `  - Offline backup reminder: "${DATA_BRANCH_NAME}" lives inside your GitHub account (same failure domain). Plan to archive offline snapshots outside GitHub once P1 snapshot/archive commands ship.`,
+    `  - Offline backup reminder: "${DATA_BRANCH_NAME}" lives inside your GitHub account (same failure domain, not an external backup). Save the downloadable offline snapshot (ledger/snapshot-bundle.json) or run "gitreceipt archive" outside GitHub for independent offline retention.`,
   );
 
   stdoutLines.push('');

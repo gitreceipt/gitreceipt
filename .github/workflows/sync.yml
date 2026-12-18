@@ -39,6 +39,9 @@ on:
         type: boolean
         default: false
 
+# Required minimal permissions (zero PAT, zero actions:write):
+# - `contents: write`: atomic orphan-branch updates on `gitreceipt-data` only
+# - `id-token: write`: GitHub Actions OIDC JWT for single-signature Sigstore Ledger Head
 permissions:
   contents: write
   id-token: write

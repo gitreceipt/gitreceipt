@@ -14,24 +14,35 @@ import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import {
   BOT_GIT_AUTHOR,
   DATA_BRANCH_NAME,
+  LedgerHeadEnvelopeSchema,
+  LeavesFileSchema,
   ManifestSchema,
   ProofIndexSchema,
   RecordEnvelopeSchema,
+  RetainedUnverifiedLedgerSchema,
   StatsOnlyLedgerSchema,
   TombstoneSchema,
+  type LedgerHeadEnvelope,
+  type LeavesFile,
   type Manifest,
   type ProofIndex,
   type RecordEnvelope,
+  type RetainedUnverifiedLedger,
   type StatsOnlyLedger,
   type Tombstone,
 } from '@gitreceipt/protocol';
 
 export interface LoadedOrphanStoreState {
   readonly branchExisted: boolean;
+  readonly hasHeadFile: boolean;
+  readonly head: LedgerHeadEnvelope | null;
+  readonly leaves: LeavesFile | null;
   readonly manifest: Manifest | null;
   readonly index: ProofIndex;
   readonly records: ReadonlyMap<string, RecordEnvelope>;
+  readonly existingRecordPaths: readonly string[];
   readonly statsOnly: StatsOnlyLedger | null;
+  readonly retainedUnverified: RetainedUnverifiedLedger | null;
   readonly tombstones: ReadonlyMap<string, Tombstone>;
   readonly existingLightSvg: string | null;
   readonly existingDarkSvg: string | null;
@@ -93,6 +104,7 @@ function runGit(
     cwd,
     env,
     encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
@@ -131,11 +143,13 @@ function readJsonFileIfExists(filePath: string): unknown | null {
 /**
  * Isolated orphan-branch Git store operating in a dedicated temporary directory.
  *
- * Hard invariants (RFC §1.2 & §5.3, IMPLEMENTATION_PLAN §5.1.3):
+ * Hard invariants (RFC §1.2 & §5.3, IMPLEMENTATION_PLAN §5.1.3 & §5.2.2):
  * - Uses `execFileSync('git', ...)` exclusively (zero shell interpolation).
  * - Never fetches or checks out `main` — new branches are created via `git checkout --orphan`,
  *   guaranteeing ZERO common ancestor with `main`.
  * - Fixed author/committer: `github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>`.
+ * - Supports pre-apply / pre-push staging verification (`beforeApply(stagingDir)`) so any
+ *   self-check failure aborts BEFORE modifying workDir or pushing to the remote branch.
  * - Commits and pushes ONLY when staged managed files produce a real content diff.
  */
 export class OrphanBranchWorkspace {
@@ -212,7 +226,204 @@ export class OrphanBranchWorkspace {
     }
   }
 
+  /**
+   * Returns true if `ledger/head.json` exists on disk (even if corrupted),
+   * allowing P1 incremental verification to fail closed before parsing state.
+   */
+  hasHeadFile(): boolean {
+    return existsSync(join(this.workDir, 'ledger', 'head.json'));
+  }
+
+  /**
+   * Leniently inspect an unsigned P0 branch during P0 -> P1 migration admission.
+   * Extracts discovery hints (recordId + minimal fallback metadata) without trusting
+   * or failing on tampered P0 record payloads, while listing every disk record file path
+   * so unverified files are removed from `ledger/records/` upon P1 admission.
+   */
+  loadUntrustedP0Hints(): {
+    readonly existingRecordPaths: readonly string[];
+    readonly hints: readonly {
+      readonly recordId: string;
+      readonly repoFullName: string;
+      readonly repoId: number;
+      readonly prNumber: number;
+      readonly title: string;
+      readonly mergedAt: string;
+    }[];
+    readonly tombstones: ReadonlyMap<string, Tombstone>;
+    readonly statsOnly: StatsOnlyLedger | null;
+    readonly retainedUnverified: RetainedUnverifiedLedger | null;
+    readonly existingLightSvg: string | null;
+    readonly existingDarkSvg: string | null;
+  } {
+    const hintsById = new Map<
+      string,
+      {
+        readonly recordId: string;
+        readonly repoFullName: string;
+        readonly repoId: number;
+        readonly prNumber: number;
+        readonly title: string;
+        readonly mergedAt: string;
+      }
+    >();
+
+    const indexPath = join(this.workDir, 'ledger', 'index.json');
+    if (existsSync(indexPath)) {
+      try {
+        const raw = JSON.parse(readFileSync(indexPath, 'utf8')) as unknown;
+        if (Array.isArray(raw)) {
+          for (const item of raw) {
+            if (typeof item !== 'object' || item === null) {
+              continue;
+            }
+            const obj = item as Record<string, unknown>;
+            const recordId = typeof obj['recordId'] === 'string' ? obj['recordId'].trim() : '';
+            if (recordId.length === 0) {
+              continue;
+            }
+            hintsById.set(recordId, {
+              recordId,
+              repoFullName:
+                typeof obj['repoFullName'] === 'string' && obj['repoFullName'].trim().length > 0
+                  ? obj['repoFullName'].trim()
+                  : 'unknown/unknown',
+              repoId:
+                typeof obj['repoId'] === 'number' && Number.isSafeInteger(obj['repoId']) && obj['repoId'] > 0
+                  ? obj['repoId']
+                  : 1,
+              prNumber:
+                typeof obj['prNumber'] === 'number' && Number.isSafeInteger(obj['prNumber']) && obj['prNumber'] > 0
+                  ? obj['prNumber']
+                  : 1,
+              title: typeof obj['title'] === 'string' ? obj['title'] : '',
+              mergedAt:
+                typeof obj['mergedAt'] === 'string' && !Number.isNaN(Date.parse(obj['mergedAt']))
+                  ? obj['mergedAt']
+                  : '1970-01-01T00:00:00Z',
+            });
+          }
+        }
+      } catch {
+        // Ignore corrupted P0 index; live backfill + record files remain hints.
+      }
+    }
+
+    const existingRecordPaths: string[] = [];
+    const recordsDir = join(this.workDir, 'ledger', 'records');
+    if (existsSync(recordsDir)) {
+      for (const fileName of readdirSync(recordsDir).sort()) {
+        if (!fileName.endsWith('.json')) {
+          continue;
+        }
+        existingRecordPaths.push(`ledger/records/${fileName}`);
+        try {
+          const raw = JSON.parse(readFileSync(join(recordsDir, fileName), 'utf8')) as unknown;
+          if (typeof raw !== 'object' || raw === null) {
+            continue;
+          }
+          const envObj = raw as Record<string, unknown>;
+          const fallbackId = fileName.slice(0, -'.json'.length);
+          const recordId =
+            typeof envObj['recordId'] === 'string' && envObj['recordId'].trim().length > 0
+              ? envObj['recordId'].trim()
+              : fallbackId;
+          if (recordId.length === 0 || hintsById.has(recordId)) {
+            continue;
+          }
+          const stmt = envObj['statement'] as Record<string, unknown> | undefined;
+          const pred = stmt?.['predicate'] as Record<string, unknown> | undefined;
+          const repo = pred?.['repository'] as Record<string, unknown> | undefined;
+          const pr = pred?.['pullRequest'] as Record<string, unknown> | undefined;
+          const obs = envObj['latestObservation'] as Record<string, unknown> | undefined;
+
+          const repoFullName =
+            (typeof obs?.['lastKnownRepoFullName'] === 'string' && obs['lastKnownRepoFullName'].trim()) ||
+            (typeof repo?.['fullNameAtCapture'] === 'string' && repo['fullNameAtCapture'].trim()) ||
+            'unknown/unknown';
+          const repoId =
+            typeof repo?.['repoId'] === 'number' && Number.isSafeInteger(repo['repoId']) && repo['repoId'] > 0
+              ? repo['repoId']
+              : 1;
+          const prNumber =
+            typeof pr?.['number'] === 'number' && Number.isSafeInteger(pr['number']) && pr['number'] > 0
+              ? pr['number']
+              : 1;
+          const title = typeof pr?.['title'] === 'string' ? pr['title'] : '';
+          const mergedAt =
+            typeof pr?.['mergedAt'] === 'string' && !Number.isNaN(Date.parse(pr['mergedAt']))
+              ? pr['mergedAt']
+              : '1970-01-01T00:00:00Z';
+
+          hintsById.set(recordId, {
+            recordId,
+            repoFullName,
+            repoId,
+            prNumber,
+            title,
+            mergedAt,
+          });
+        } catch {
+          // Ignore malformed P0 record file; filename is still tracked for cleanup.
+        }
+      }
+    }
+
+    const tombstones = new Map<string, Tombstone>();
+    const tombstonesDir = join(this.workDir, 'ledger', 'tombstones');
+    if (existsSync(tombstonesDir)) {
+      for (const fileName of readdirSync(tombstonesDir).sort()) {
+        if (!fileName.endsWith('.json')) {
+          continue;
+        }
+        const parsed = TombstoneSchema.parse(
+          JSON.parse(readFileSync(join(tombstonesDir, fileName), 'utf8')) as unknown,
+        );
+        tombstones.set(parsed.recordId, parsed);
+      }
+    }
+
+    let statsOnly: StatsOnlyLedger | null = null;
+    try {
+      const statsOnlyRaw = readJsonFileIfExists(join(this.workDir, 'ledger', 'stats-only.json'));
+      statsOnly = statsOnlyRaw !== null ? StatsOnlyLedgerSchema.parse(statsOnlyRaw) : null;
+    } catch {
+      statsOnly = null;
+    }
+
+    let retainedUnverified: RetainedUnverifiedLedger | null = null;
+    try {
+      const retainedRaw = readJsonFileIfExists(
+        join(this.workDir, 'ledger', 'retained-unverified.json'),
+      );
+      retainedUnverified =
+        retainedRaw !== null ? RetainedUnverifiedLedgerSchema.parse(retainedRaw) : null;
+    } catch {
+      retainedUnverified = null;
+    }
+
+    const lightSvgPath = join(this.workDir, 'cards', 'summary-light.svg');
+    const darkSvgPath = join(this.workDir, 'cards', 'summary-dark.svg');
+
+    return {
+      existingRecordPaths,
+      hints: [...hintsById.values()],
+      tombstones,
+      statsOnly,
+      retainedUnverified,
+      existingLightSvg: existsSync(lightSvgPath) ? readFileSync(lightSvgPath, 'utf8') : null,
+      existingDarkSvg: existsSync(darkSvgPath) ? readFileSync(darkSvgPath, 'utf8') : null,
+    };
+  }
+
   loadState(): LoadedOrphanStoreState {
+    const headFileExists = this.hasHeadFile();
+    const headRaw = readJsonFileIfExists(join(this.workDir, 'ledger', 'head.json'));
+    const head = headRaw !== null ? LedgerHeadEnvelopeSchema.parse(headRaw) : null;
+
+    const leavesRaw = readJsonFileIfExists(join(this.workDir, 'ledger', 'leaves.json'));
+    const leaves = leavesRaw !== null ? LeavesFileSchema.parse(leavesRaw) : null;
+
     const manifestRaw = readJsonFileIfExists(join(this.workDir, 'ledger', 'manifest.json'));
     const manifest = manifestRaw !== null ? ManifestSchema.parse(manifestRaw) : null;
 
@@ -222,13 +433,21 @@ export class OrphanBranchWorkspace {
     const statsOnlyRaw = readJsonFileIfExists(join(this.workDir, 'ledger', 'stats-only.json'));
     const statsOnly = statsOnlyRaw !== null ? StatsOnlyLedgerSchema.parse(statsOnlyRaw) : null;
 
+    const retainedRaw = readJsonFileIfExists(
+      join(this.workDir, 'ledger', 'retained-unverified.json'),
+    );
+    const retainedUnverified =
+      retainedRaw !== null ? RetainedUnverifiedLedgerSchema.parse(retainedRaw) : null;
+
     const records = new Map<string, RecordEnvelope>();
+    const existingRecordPaths: string[] = [];
     const recordsDir = join(this.workDir, 'ledger', 'records');
     if (existsSync(recordsDir)) {
       for (const fileName of readdirSync(recordsDir).sort()) {
         if (!fileName.endsWith('.json')) {
           continue;
         }
+        existingRecordPaths.push(`ledger/records/${fileName}`);
         const parsed = RecordEnvelopeSchema.parse(
           JSON.parse(readFileSync(join(recordsDir, fileName), 'utf8')) as unknown,
         );
@@ -257,10 +476,15 @@ export class OrphanBranchWorkspace {
 
     return {
       branchExisted: this.branchExisted,
+      hasHeadFile: headFileExists,
+      head,
+      leaves,
       manifest,
       index,
       records,
+      existingRecordPaths,
       statsOnly,
+      retainedUnverified,
       tombstones,
       existingLightSvg,
       existingDarkSvg,
@@ -268,16 +492,18 @@ export class OrphanBranchWorkspace {
   }
 
   /**
-   * Atomically stage the validated file set into the orphan branch working tree,
-   * detect real content changes, and commit + push ONLY if changed.
+   * Atomically stage the validated file set into an isolated staging directory,
+   * optionally execute `beforeApply(stagingDir)` (used for P1 pre-push self-verification),
+   * copy staged files into `workDir`, detect real content changes, and commit + push ONLY if changed.
    */
   commitAndPush(params: {
     readonly files: ReadonlyMap<string, string>;
     readonly managedRemoveIfAbsent?: readonly string[];
     readonly commitMessage: string;
     readonly commitDateIso?: string;
+    readonly beforeApply?: (stagingDir: string) => void;
   }): OrphanCommitResult {
-    // Stage into an isolated sibling directory first so any write error leaves workDir clean.
+    // Stage into an isolated sibling directory first so any write or self-check error leaves workDir untouched.
     const stagingDir = mkdtempSync(join(tmpdir(), 'gitreceipt-stage-'));
     try {
       for (const [relPath, content] of params.files) {
@@ -287,7 +513,12 @@ export class OrphanBranchWorkspace {
         writeFileSync(stagedTarget, content, 'utf8');
       }
 
-      // Apply staged files to workDir only after all staged writes succeeded.
+      // Run pre-push verification on the exact serialized staging tree BEFORE mutating workDir.
+      if (params.beforeApply !== undefined) {
+        params.beforeApply(stagingDir);
+      }
+
+      // Apply staged files to workDir only after staging and self-verification succeeded.
       for (const [relPath, content] of params.files) {
         const target = assertSafeRelativePath(this.workDir, relPath);
         mkdirSync(dirname(target), { recursive: true });
@@ -300,7 +531,7 @@ export class OrphanBranchWorkspace {
         writeFileSync(target, content, 'utf8');
       }
 
-      // Remove obsolete managed files explicitly flagged (e.g. removed records or disabled stats-only).
+      // Remove obsolete managed files explicitly flagged (e.g. retracted/unverified records or disabled stats-only).
       if (params.managedRemoveIfAbsent !== undefined) {
         for (const relPath of params.managedRemoveIfAbsent) {
           if (params.files.has(relPath)) {
