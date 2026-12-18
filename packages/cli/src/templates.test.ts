@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_ALGORITHM_POLICY,
+  DEFAULT_THEME,
   OFFICIAL_WORKFLOW_REF_PREFIX,
   README_MARKER_END,
   README_MARKER_START,
+  SUPPORTED_THEMES,
   WORKFLOW_PATH,
   evaluateCollectorTrust,
 } from '@gitreceipt/protocol';
@@ -27,9 +29,18 @@ import {
 
 describe('templates and workflow parser', () => {
   it('generates RFC §9.2 workflow YAML with instant push trigger, randomized cron, minimal permissions, and version comment', () => {
+    const defaultYaml = generateWorkflowYaml({ cronMinute: 17 });
+    expect(defaultYaml).toContain(`theme: ${DEFAULT_THEME}`);
+    expect(defaultYaml).toContain('theme: receipt');
+
+    for (const theme of SUPPORTED_THEMES) {
+      const themedYaml = generateWorkflowYaml({ theme, cronMinute: 17 });
+      expect(themedYaml).toContain(`theme: ${theme}`);
+    }
+
     const sha = 'a'.repeat(40);
     const yaml = generateWorkflowYaml({
-      theme: 'swiss',
+      theme: 'emission',
       minStars: 25,
       topRepos: 8,
       excludeSelfMerged: true,
@@ -51,7 +62,7 @@ describe('templates and workflow parser', () => {
     expect(yaml).toContain(
       `uses: ${EMBEDDED_RELEASE.workflowUsesPrefix}${sha} # ${EMBEDDED_RELEASE.tag}`,
     );
-    expect(yaml).toContain('theme: swiss');
+    expect(yaml).toContain('theme: emission');
     expect(yaml).toContain('min_stars: 25');
     expect(yaml).toContain('top_repos: 8');
     expect(yaml).toContain('exclude_self_merged: true');

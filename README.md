@@ -6,7 +6,7 @@ Static, zero-PAT, zero-main-branch-pollution GitHub external PR profile cards ba
 
 ## Scope (`v0.1-lite`)
 
-- **P0 (Active):** External merged PR collection, orphan branch (`gitreceipt-data`) atomic publishing, static light/dark SVG cards (`github` / `swiss` / `terminal`), `node24` Reusable Workflow (`sync.yml`), `init` & `doctor` CLI, stats-only view, upstream liveness probing, and deterministic action bundling.
+- **P0 (Active):** External merged PR collection, orphan branch (`gitreceipt-data`) atomic publishing, static light/dark SVG cards (`receipt` (default) / `github` / `emission` / `rail`), `node24` Reusable Workflow (`sync.yml`), `init` & `doctor` CLI, stats-only view, upstream liveness probing, and deterministic action bundling.
 - **P1 (Next):** Per-record in-toto Statements, single-signature Sigstore Ledger Head, `leaves.json`, shared `packages/verifier-node`, `verify` / `archive` / `export` / `retract` CLI, downloadable offline `ledger/snapshot-bundle.json`, and reproducible release builds.
 - **P2 (Frozen for v0.2):** OpenTimestamps Bitcoin anchoring, static browser verification site (`apps/verifier`) with WebCrypto verifier, GitHub `web-flow` GPG receipts (`rsa-2048-pgp` + `rsa-4096-pgp`), per-record bundles, and algorithm sunset / time-aware revocation.
 

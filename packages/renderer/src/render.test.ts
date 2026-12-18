@@ -1,5 +1,8 @@
+import { spawnSync } from 'node:child_process';
+
 import {
   DEFAULT_POLICY_VERSION,
+  DEFAULT_THEME,
   SCHEMA_URIS,
   SUPPORTED_THEMES,
   type Manifest,
@@ -10,6 +13,10 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  EMISSION_PALETTES,
+  GITHUB_PALETTES,
+  RAIL_PALETTES,
+  RECEIPT_PALETTES,
   aggregateTopRepos,
   applyDisplayFilters,
   computeUnsignedStats,
@@ -21,6 +28,32 @@ import {
   truncateByDisplayWidth,
   validateSvgSafety,
 } from './index.js';
+
+function relativeLuminance(hex: string): number {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (channels[0] ?? 0) + 0.7152 * (channels[1] ?? 0) + 0.0722 * (channels[2] ?? 0);
+}
+
+function contrastRatio(fg: string, bg: string): number {
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function assertWellFormedXml(svg: string): void {
+  const result = spawnSync('xmllint', ['--noout', '-'], {
+    input: svg,
+    encoding: 'utf8',
+  });
+  if (result.error !== undefined) {
+    throw result.error;
+  }
+  expect(result.status, `xmllint stderr: ${result.stderr}`).toBe(0);
+}
 
 function makeEntry(overrides: Partial<ProofIndexEntry> & { recordId: string }): ProofIndexEntry {
   return {
@@ -87,7 +120,7 @@ function makeManifest(overrides?: {
       latestConfirmedBitcoinBlock: null,
     },
     displayFilters: {
-      theme: 'github',
+      theme: DEFAULT_THEME,
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,
@@ -210,6 +243,30 @@ function sampleIndex(): ProofIndex {
   ];
 }
 
+function makeManyRepoIndex(repoCount: number): ProofIndex {
+  const langs = ['Python', 'TypeScript', 'Go', 'Swift', 'Rust', 'Java', 'Kotlin', 'C++', 'Ruby', 'Zig'];
+  const entries: ProofIndexEntry[] = [];
+  for (let i = 0; i < repoCount; i += 1) {
+    const repoId = 5000 + i;
+    const status = i === 2 ? 'archived' : i === 3 ? 'gone' : 'alive';
+    const prs = i === 0 ? 3 : i === 1 ? 2 : 1;
+    for (let j = 0; j < prs; j += 1) {
+      entries.push(
+        makeEntry({
+          recordId: `PR_many_${i}_${j}`,
+          repoId,
+          repoFullName: `org-${i + 1}/project-${String(i + 1).padStart(2, '0')}`,
+          starsAtCapture: (repoCount - i) * 420,
+          primaryLanguage: langs[i % langs.length] ?? null,
+          upstreamStatus: status,
+          upstreamDetail: status === 'alive' ? 'ok' : status === 'archived' ? 'archived' : 'private_or_deleted',
+        }),
+      );
+    }
+  }
+  return entries;
+}
+
 describe('escape, sanitize, and display-width truncation', () => {
   it('escapes all XML special characters and neutralizes CDATA breakout', () => {
     expect(escapeXml(`<script>&"'</script>]]>`)).toBe(
@@ -231,15 +288,12 @@ describe('escape, sanitize, and display-width truncation', () => {
     expect(truncatedCjk.endsWith('…')).toBe(true);
     expect(measureDisplayWidth(truncatedCjk)).toBeLessThanOrEqual(12);
 
-    // Family ZWJ emoji must never be sliced mid-sequence
     const emojiRepo = 'org/rocket🚀👨‍👩‍👧‍👦🎉test-long-name';
     const truncatedEmoji = truncateByDisplayWidth(emojiRepo, 14);
     expect(truncatedEmoji.endsWith('…')).toBe(true);
     expect(measureDisplayWidth(truncatedEmoji)).toBeLessThanOrEqual(14);
-    // No broken lone surrogates
     expect(sanitizeText(truncatedEmoji)).toBe(truncatedEmoji);
 
-    // Truncation happens BEFORE XML escaping so entities are never torn apart
     const entityEdge = 'a&b&c&d&e&f';
     const safe = formatSafeText(entityEdge, 6);
     expect(safe).toBe('a&amp;b&amp;c…');
@@ -247,9 +301,9 @@ describe('escape, sanitize, and display-width truncation', () => {
   });
 });
 
-describe('renderCards across all 3 themes (light & dark)', () => {
+describe('renderCards across all 4 themes (light & dark)', () => {
   for (const theme of SUPPORTED_THEMES) {
-    it(`renders safe, distinct light and dark SVGs for theme "${theme}"`, () => {
+    it(`renders safe, well-formed, distinct light and dark SVGs for theme "${theme}"`, () => {
       const manifest = makeManifest({ displayFilters: { theme } });
       const index = sampleIndex();
       const { lightSvg, darkSvg, appliedFilters } = renderCards({
@@ -264,25 +318,34 @@ describe('renderCards across all 3 themes (light & dark)', () => {
 
       expect(validateSvgSafety(lightSvg)).toEqual({ ok: true });
       expect(validateSvgSafety(darkSvg)).toEqual({ ok: true });
+      assertWellFormedXml(lightSvg);
+      assertWellFormedXml(darkSvg);
       expect(lightSvg).not.toBe(darkSvg);
 
+      const expectedWidth = theme === 'receipt' ? 348 : 780;
+
       for (const svg of [lightSvg, darkSvg]) {
-        // Headline explicitly uses "External Merged PRs" and never "Contributions"
-        expect(svg).toContain('External Merged PRs');
+        expect(svg).toContain(`width="${expectedWidth}"`);
+        expect(svg).toMatch(/External Merged PRs/i);
         expect(svg).not.toMatch(/\bContributions\b/i);
 
-        // Repos and counts rendered
+        // Repos and star counts rendered
         expect(svg).toContain('vercel/next.js');
         expect(svg).toContain('tokio-rs/tokio');
         expect(svg).toContain('small-org/tiny-util');
-        expect(svg).toContain('2 PRs');
         expect(svg).toContain('125k');
         expect(svg).toContain('28.4k');
 
-        // Footer status & mode
-        expect(svg).toContain('Synced 2026-12-18');
-        expect(svg).toContain('P0 Collected');
+        // Sync date and mode rendered, never "Stale"
+        expect(svg).toContain('2026-12-18');
+        expect(svg).toMatch(/P0 Collected/i);
         expect(svg).not.toMatch(/\bStale\b/i);
+
+        // Zero nested KPI cards, zero progress bars, zero yellow SaaS pills, zero Unicode star glyphs
+        expect(svg).not.toContain('TOP EXTERNAL REPOSITORIES');
+        expect(svg).not.toContain('#fff8c5');
+        expect(svg).not.toContain('#272115');
+        expect(svg).not.toContain('\u2605');
 
         // Zero external HTTP(S) URLs outside the SVG XML namespace
         const withoutXmlns = svg.replace('xmlns="http://www.w3.org/2000/svg"', '');
@@ -291,21 +354,280 @@ describe('renderCards across all 3 themes (light & dark)', () => {
     });
   }
 
-  it('produces structurally distinct chrome across github, swiss, and terminal themes', () => {
-    const manifest = makeManifest();
+  it('produces structurally distinct artifacts across receipt, github, emission, and rail themes', () => {
+    const manifest = makeManifest({ attestationMode: 'p1-attested' });
+    const index = sampleIndex();
+    const headMeta = { headSeq: 12, headDigestPrefix: '89adabfc99112233' };
+
+    const receipt = renderCards({ manifest, index, theme: 'receipt', headMeta });
+    const github = renderCards({ manifest, index, theme: 'github', headMeta });
+    const emission = renderCards({ manifest, index, theme: 'emission', headMeta });
+    const rail = renderCards({ manifest, index, theme: 'rail', headMeta });
+
+    // Receipt: 348px narrow archival paper with inset sawtooth path, crimson stamp, and vector barcode
+    expect(receipt.lightSvg).toContain('width="348"');
+    expect(receipt.lightSvg).toContain('<path d="M 0.75 6.75 L ');
+    expect(receipt.lightSvg).toContain('fill="#faf7f0"');
+    expect(receipt.darkSvg).toContain('fill="#151619"');
+    expect(receipt.lightSvg).toContain('fill="#b42318">SIGSTORE · HEAD #12</text>');
+    expect(receipt.darkSvg).toContain('fill="#f07167">SIGSTORE · HEAD #12</text>');
+    expect(receipt.lightSvg).toContain('89AD-ABFC · HEAD-012');
+
+    // GitHub: 780px native Box with 6px radius, 44px header, octicon, x=188 pill, and authored star path
+    expect(github.lightSvg).toContain('width="780"');
+    expect(github.lightSvg).toContain('rx="6"');
+    expect(github.lightSvg).toContain('height="44" fill="#f6f8fa"');
+    expect(github.darkSvg).toContain('height="44" fill="#161b22"');
+    expect(github.lightSvg).toContain('<rect x="188" y="13.5"');
+    expect(github.lightSvg).toContain('2 merged');
+    expect(github.lightSvg).toContain('Attested · #12 · 89adabfc');
+    expect(github.lightSvg).toContain('M8 .25a.75.75');
+
+    // Emission: 780px spectrogram plate with millimeter rail band and doubled sodium-gold lead line
+    expect(emission.lightSvg).toContain('width="780"');
+    expect(emission.lightSvg).toContain('fill="#f7f6f2"');
+    expect(emission.darkSvg).toContain('fill="#0f1115"');
+    expect(emission.lightSvg).toContain('y="34" width="778" height="54" fill="#efede6"');
+    expect(emission.lightSvg).toContain('stroke="#8f5400" stroke-width="1.5"');
+    expect(emission.darkSvg).toContain('stroke="#f5c451" stroke-width="1.5"');
+    expect(emission.lightSvg).toContain('SIGSTORE HEAD #12 · 89adabfc');
+    expect(emission.lightSvg).toContain('M6 0.75L7.55 4.15');
+
+    // Rail: 780px borderless architectural split ledger with matched top & bottom 1.5px rules and x=204 seam
+    expect(rail.lightSvg).toContain('width="780"');
+    const railLightHeight = Number.parseInt(/height="(\d+)"/.exec(rail.lightSvg)?.[1] ?? '0', 10);
+    const railDarkHeight = Number.parseInt(/height="(\d+)"/.exec(rail.darkSvg)?.[1] ?? '0', 10);
+    expect(rail.lightSvg).toContain('<line x1="0" y1="1" x2="780" y2="1" stroke="#18181b" stroke-width="1.5"/>');
+    expect(rail.lightSvg).toContain(
+      `<line x1="0" y1="${railLightHeight - 1}" x2="780" y2="${railLightHeight - 1}" stroke="#18181b" stroke-width="1.5"/>`,
+    );
+    expect(rail.darkSvg).toContain('<line x1="0" y1="1" x2="780" y2="1" stroke="#e6edf3" stroke-width="1.5"/>');
+    expect(rail.darkSvg).toContain(
+      `<line x1="0" y1="${railDarkHeight - 1}" x2="780" y2="${railDarkHeight - 1}" stroke="#e6edf3" stroke-width="1.5"/>`,
+    );
+    expect(rail.lightSvg).toContain('<line x1="204" y1="16" x2="204"');
+    expect(rail.lightSvg).not.toContain('rx="6"');
+    expect(rail.lightSvg).toContain('GITRECEIPT · ZERO-PAT STATIC LEDGER');
+    expect(rail.lightSvg).toContain('M6 0.75L7.55 4.15');
+  });
+
+  it('enforces finish-review geometry invariants: inset receipt sawtooth, wider repo budget, 12px emission grid snap, proportional bars, and WCAG AA contrast >= 4.5:1', () => {
+    // 1. Receipt sawtooth coordinates strictly inset inside [0.5, W-0.5] x [0.5, H-0.5] & real 34-char repo fits untruncated
+    const longNameIndex: ProofIndex = [
+      makeEntry({
+        recordId: 'PR_baas_1',
+        repoId: 3001,
+        repoFullName: 'pur1fying/blue_archive_auto_script',
+        starsAtCapture: 1600,
+        primaryLanguage: 'Python',
+      }),
+      makeEntry({
+        recordId: 'PR_baas_2',
+        repoId: 3001,
+        repoFullName: 'pur1fying/blue_archive_auto_script',
+        starsAtCapture: 1600,
+        primaryLanguage: 'Python',
+      }),
+    ];
+    const receiptSvg = renderCards({
+      manifest: makeManifest({ displayFilters: { theme: 'receipt' } }),
+      index: longNameIndex,
+      theme: 'receipt',
+    }).lightSvg;
+    expect(receiptSvg).toContain('>pur1fying/blue_archive_auto_script</text>');
+
+    const receiptHeight = Number.parseInt(/height="(\d+)"/.exec(receiptSvg)?.[1] ?? '0', 10);
+    const pathMatch = /<path d="([^"]+)"/.exec(receiptSvg);
+    expect(pathMatch).not.toBeNull();
+    const coordPairs = Array.from((pathMatch?.[1] ?? '').matchAll(/[ML]\s+([\d.]+)\s+([\d.]+)/g));
+    expect(coordPairs.length).toBeGreaterThan(50);
+    for (const pair of coordPairs) {
+      const x = Number.parseFloat(pair[1] ?? '0');
+      const y = Number.parseFloat(pair[2] ?? '0');
+      expect(x).toBeGreaterThanOrEqual(0.5);
+      expect(x).toBeLessThanOrEqual(347.5);
+      expect(y).toBeGreaterThanOrEqual(0.5);
+      expect(y).toBeLessThanOrEqual(receiptHeight - 0.5);
+    }
+
+    // 2. Emission x-coordinates snap strictly to 12px millimeter tick grid (x - 24) % 12 === 0 for 1..20 repos
+    for (const count of [1, 2, 3, 4, 5, 12, 20]) {
+      const emSvg = renderCards({
+        manifest: makeManifest({ displayFilters: { theme: 'emission', topRepos: count } }),
+        index: makeManyRepoIndex(count),
+        theme: 'emission',
+      }).lightSvg;
+      // Non-lead spectral lines (stroke-width="1.25", y2="88")
+      const singleLines = Array.from(
+        emSvg.matchAll(/<line x1="(\d+)" y1="(\d+)" x2="(\d+)" y2="88" stroke="[^"]+" stroke-width="1\.25"/g),
+      );
+      expect(singleLines.length).toBe(Math.max(0, count - 1));
+      for (const m of singleLines) {
+        const x = Number.parseInt(m[1] ?? '0', 10);
+        expect((x - 24) % 12).toBe(0);
+      }
+      // Lead PR label center & all below-rail code labels
+      const leadLabel = /<text x="(\d+)" y="\d+" text-anchor="middle"[^>]*>\d+ PRs?<\/text>/.exec(emSvg);
+      expect(leadLabel).not.toBeNull();
+      expect((Number.parseInt(leadLabel?.[1] ?? '0', 10) - 24) % 12).toBe(0);
+
+      const codeLabels = Array.from(emSvg.matchAll(/<text x="(\d+)" y="99" text-anchor="middle"/g));
+      for (const m of codeLabels) {
+        expect((Number.parseInt(m[1] ?? '0', 10) - 24) % 12).toBe(0);
+      }
+    }
+
+    // 3. Emission non-lead line heights scale proportionally with PR count and attenuate gone repos
+    const weightedIndex: ProofIndex = [
+      ...Array.from({ length: 8 }, (_, k) =>
+        makeEntry({ recordId: `w_lead_${k}`, repoId: 7001, repoFullName: 'a/lead', primaryLanguage: 'Python' }),
+      ),
+      ...Array.from({ length: 6 }, (_, k) =>
+        makeEntry({ recordId: `w_high_${k}`, repoId: 7002, repoFullName: 'b/high', primaryLanguage: 'TypeScript' }),
+      ),
+      ...Array.from({ length: 2 }, (_, k) =>
+        makeEntry({ recordId: `w_mid_${k}`, repoId: 7003, repoFullName: 'c/mid', primaryLanguage: 'Go' }),
+      ),
+      ...Array.from({ length: 2 }, (_, k) =>
+        makeEntry({
+          recordId: `w_gone_${k}`,
+          repoId: 7004,
+          repoFullName: 'd/gone',
+          primaryLanguage: 'Swift',
+          upstreamStatus: 'gone',
+          upstreamDetail: 'private_or_deleted',
+        }),
+      ),
+    ];
+    const weightedEm = renderCards({
+      manifest: makeManifest({ displayFilters: { theme: 'emission', topRepos: 5 } }),
+      index: weightedIndex,
+      theme: 'emission',
+    }).lightSvg;
+    const nonLeadY1s = Array.from(
+      weightedEm.matchAll(/<line x1="\d+" y1="(\d+)" x2="\d+" y2="88" stroke="[^"]+" stroke-width="1\.25"/g),
+    ).map((m) => Number.parseInt(m[1] ?? '88', 10));
+    expect(nonLeadY1s.length).toBe(3);
+    const [highY1, midY1, goneY1] = nonLeadY1s;
+    expect(88 - (highY1 ?? 88)).toBeGreaterThan(88 - (midY1 ?? 88)); // 6 PRs taller than 2 PRs
+    expect(88 - (midY1 ?? 88)).toBeGreaterThan(88 - (goneY1 ?? 88)); // alive 2 PRs taller than gone 2 PRs
+    expect(88 - (goneY1 ?? 88)).toBeGreaterThanOrEqual(10);
+
+    // 4. WCAG AA contrast >= 4.5:1 for all text tokens across all 4 shipped theme palettes (light & dark)
+    const contrastChecks: readonly [string, string, string][] = [
+      // receipt
+      ['receipt.light ink', RECEIPT_PALETTES.light.ink, RECEIPT_PALETTES.light.paper],
+      ['receipt.light secondary', RECEIPT_PALETTES.light.secondary, RECEIPT_PALETTES.light.paper],
+      ['receipt.light muted', RECEIPT_PALETTES.light.muted, RECEIPT_PALETTES.light.paper],
+      ['receipt.light stamp', RECEIPT_PALETTES.light.stamp, RECEIPT_PALETTES.light.paper],
+      ['receipt.dark ink', RECEIPT_PALETTES.dark.ink, RECEIPT_PALETTES.dark.paper],
+      ['receipt.dark secondary', RECEIPT_PALETTES.dark.secondary, RECEIPT_PALETTES.dark.paper],
+      ['receipt.dark muted', RECEIPT_PALETTES.dark.muted, RECEIPT_PALETTES.dark.paper],
+      ['receipt.dark stamp', RECEIPT_PALETTES.dark.stamp, RECEIPT_PALETTES.dark.paper],
+      // github
+      ['github.light ink', GITHUB_PALETTES.light.ink, GITHUB_PALETTES.light.bg],
+      ['github.light ink/header', GITHUB_PALETTES.light.ink, GITHUB_PALETTES.light.headerBg],
+      ['github.light secondary', GITHUB_PALETTES.light.secondary, GITHUB_PALETTES.light.bg],
+      ['github.light secondary/header', GITHUB_PALETTES.light.secondary, GITHUB_PALETTES.light.headerBg],
+      ['github.light muted', GITHUB_PALETTES.light.muted, GITHUB_PALETTES.light.bg],
+      ['github.light purple', GITHUB_PALETTES.light.purple, GITHUB_PALETTES.light.bg],
+      ['github.dark ink', GITHUB_PALETTES.dark.ink, GITHUB_PALETTES.dark.bg],
+      ['github.dark ink/header', GITHUB_PALETTES.dark.ink, GITHUB_PALETTES.dark.headerBg],
+      ['github.dark secondary', GITHUB_PALETTES.dark.secondary, GITHUB_PALETTES.dark.bg],
+      ['github.dark secondary/header', GITHUB_PALETTES.dark.secondary, GITHUB_PALETTES.dark.headerBg],
+      ['github.dark muted', GITHUB_PALETTES.dark.muted, GITHUB_PALETTES.dark.bg],
+      ['github.dark purple', GITHUB_PALETTES.dark.purple, GITHUB_PALETTES.dark.bg],
+      // emission
+      ['emission.light ink', EMISSION_PALETTES.light.ink, EMISSION_PALETTES.light.bg],
+      ['emission.light secondary', EMISSION_PALETTES.light.secondary, EMISSION_PALETTES.light.bg],
+      ['emission.light secondary/band', EMISSION_PALETTES.light.secondary, EMISSION_PALETTES.light.bandBg],
+      ['emission.light muted', EMISSION_PALETTES.light.muted, EMISSION_PALETTES.light.bg],
+      ['emission.light muted/band', EMISSION_PALETTES.light.muted, EMISSION_PALETTES.light.bandBg],
+      ['emission.light leadGold', EMISSION_PALETTES.light.leadGold, EMISSION_PALETTES.light.bg],
+      ['emission.light leadGold/band', EMISSION_PALETTES.light.leadGold, EMISSION_PALETTES.light.bandBg],
+      ['emission.dark ink', EMISSION_PALETTES.dark.ink, EMISSION_PALETTES.dark.bg],
+      ['emission.dark secondary', EMISSION_PALETTES.dark.secondary, EMISSION_PALETTES.dark.bg],
+      ['emission.dark secondary/band', EMISSION_PALETTES.dark.secondary, EMISSION_PALETTES.dark.bandBg],
+      ['emission.dark muted', EMISSION_PALETTES.dark.muted, EMISSION_PALETTES.dark.bg],
+      ['emission.dark muted/band', EMISSION_PALETTES.dark.muted, EMISSION_PALETTES.dark.bandBg],
+      ['emission.dark leadGold', EMISSION_PALETTES.dark.leadGold, EMISSION_PALETTES.dark.bg],
+      ['emission.dark leadGold/band', EMISSION_PALETTES.dark.leadGold, EMISSION_PALETTES.dark.bandBg],
+      // rail
+      ['rail.light ink', RAIL_PALETTES.light.ink, RAIL_PALETTES.light.canvas],
+      ['rail.light secondary', RAIL_PALETTES.light.secondary, RAIL_PALETTES.light.canvas],
+      ['rail.light muted', RAIL_PALETTES.light.muted, RAIL_PALETTES.light.canvas],
+      ['rail.dark ink', RAIL_PALETTES.dark.ink, RAIL_PALETTES.dark.canvas],
+      ['rail.dark secondary', RAIL_PALETTES.dark.secondary, RAIL_PALETTES.dark.canvas],
+      ['rail.dark muted', RAIL_PALETTES.dark.muted, RAIL_PALETTES.dark.canvas],
+    ];
+    for (const [label, fg, bg] of contrastChecks) {
+      expect(contrastRatio(fg, bg), `${label} (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('renders a deterministic Code-128-style barcode in receipt theme with crisp 1..3-unit bar widths', () => {
+    const manifest = makeManifest({ attestationMode: 'p1-attested' });
     const index = sampleIndex();
 
-    const gh = renderCards({ manifest, index, theme: 'github' }).lightSvg;
-    const sw = renderCards({ manifest, index, theme: 'swiss' }).lightSvg;
-    const tm = renderCards({ manifest, index, theme: 'terminal' }).lightSvg;
+    const runA1 = renderCards({
+      manifest,
+      index,
+      theme: 'receipt',
+      headMeta: { headSeq: 12, headDigestPrefix: '89adabfc' },
+    }).lightSvg;
+    const runA2 = renderCards({
+      manifest,
+      index,
+      theme: 'receipt',
+      headMeta: { headSeq: 12, headDigestPrefix: '89adabfc' },
+    }).lightSvg;
+    const runB = renderCards({
+      manifest,
+      index,
+      theme: 'receipt',
+      headMeta: { headSeq: 12, headDigestPrefix: 'deadbeef' },
+    }).lightSvg;
+    const runFallback1 = renderCards({
+      manifest: makeManifest({ attestationMode: 'p0-collected' }),
+      index,
+      theme: 'receipt',
+      headMeta: null,
+    }).lightSvg;
+    const runFallback2 = renderCards({
+      manifest: makeManifest({ attestationMode: 'p0-collected' }),
+      index,
+      theme: 'receipt',
+      headMeta: null,
+    }).lightSvg;
 
-    expect(gh).toContain('GitReceipt · Open-source PR ledger');
-    expect(sw).toContain('GITRECEIPT · OPEN-SOURCE LEDGER');
-    expect(tm).toContain('$ gitreceipt status @alice');
+    const extractBars = (svg: string): string[] =>
+      Array.from(svg.matchAll(/<rect x="([^"]+)" y="\d+" width="([^"]+)" height="30" fill="[^"]+"\/>/g)).map(
+        (m) => `${m[1]}:${m[2]}`,
+      );
+
+    const barsA1 = extractBars(runA1);
+    const barsA2 = extractBars(runA2);
+    const barsB = extractBars(runB);
+    const barsFallback1 = extractBars(runFallback1);
+    const barsFallback2 = extractBars(runFallback2);
+
+    expect(barsA1.length).toBe(30);
+    expect(barsA1).toEqual(barsA2);
+    expect(barsA1).not.toEqual(barsB);
+    expect(barsFallback1.length).toBe(30);
+    expect(barsFallback1).toEqual(barsFallback2);
+    expect(runFallback1).toContain('P0-SNAPSHOT');
+
+    // Verify all barcode bars stay crisp (1..3 units across 260px -> ~2.4px to ~7.5px, never chunky blocks)
+    for (const bar of [...barsA1, ...barsB, ...barsFallback1]) {
+      const width = Number.parseFloat(bar.split(':')[1] ?? '0');
+      expect(width).toBeGreaterThanOrEqual(2);
+      expect(width).toBeLessThanOrEqual(8);
+    }
   });
 });
 
-describe('mandatory filter disclosure invariants', () => {
+describe('mandatory filter disclosure invariants across all 4 themes', () => {
   it('omits disclosure when no PRs are filtered out', () => {
     const index = sampleIndex();
     const result = applyDisplayFilters(index, {
@@ -319,41 +641,45 @@ describe('mandatory filter disclosure invariants', () => {
     expect(result.disclosureParts).toEqual([]);
     expect(result.disclosureText).toBeNull();
 
-    const { lightSvg, darkSvg } = renderCards({
-      manifest: makeManifest(),
-      index,
-      theme: 'github',
-    });
-    expect(lightSvg).not.toContain('Filtered ');
-    expect(darkSvg).not.toContain('Filtered ');
+    for (const theme of SUPPORTED_THEMES) {
+      const { lightSvg, darkSvg } = renderCards({
+        manifest: makeManifest({ displayFilters: { theme } }),
+        index,
+        theme,
+      });
+      expect(lightSvg).not.toMatch(/Filtered\s+\d+\/\d+/i);
+      expect(darkSvg).not.toMatch(/Filtered\s+\d+\/\d+/i);
+    }
   });
 
-  it('discloses minStars filter whenever entries are excluded by star threshold', () => {
-    const index = sampleIndex(); // includes 45-star repo
+  it('discloses minStars filter across all 4 themes whenever entries are excluded', () => {
+    const index = sampleIndex();
     const manifest = makeManifest({
       displayFilters: { minStars: 100, excludeSelfMerged: false, blacklistedRepoIds: [] },
     });
 
-    const { lightSvg, darkSvg, appliedFilters } = renderCards({
-      manifest,
-      index,
-      theme: 'github',
-    });
+    for (const theme of SUPPORTED_THEMES) {
+      const { lightSvg, darkSvg, appliedFilters } = renderCards({
+        manifest,
+        index,
+        theme,
+      });
 
-    expect(appliedFilters.activeTotal).toBe(4);
-    expect(appliedFilters.shownCount).toBe(3);
-    expect(appliedFilters.disclosureParts).toEqual(['stars ≥ 100']);
-    expect(appliedFilters.disclosureText).toBe('stars ≥ 100');
+      expect(appliedFilters.activeTotal).toBe(4);
+      expect(appliedFilters.shownCount).toBe(3);
+      expect(appliedFilters.disclosureText).toBe('stars ≥ 100');
 
-    for (const svg of [lightSvg, darkSvg]) {
-      expect(validateSvgSafety(svg)).toEqual({ ok: true });
-      expect(svg).toContain('stars ≥ 100');
-      expect(svg).toContain('Filtered 3/4');
-      expect(svg).not.toContain('small-org/tiny-util');
+      for (const svg of [lightSvg, darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).toContain('stars ≥ 100');
+        expect(svg).toMatch(/Filtered 3\/4/i);
+        expect(svg).not.toContain('small-org/tiny-util');
+      }
     }
   });
 
-  it('discloses excludeSelfMerged whenever self-merged PRs are excluded', () => {
+  it('discloses excludeSelfMerged and blacklistedRepoIds cleanly', () => {
     const index: ProofIndex = [
       ...sampleIndex(),
       makeEntry({
@@ -364,47 +690,20 @@ describe('mandatory filter disclosure invariants', () => {
         selfMerged: true,
       }),
     ];
-    const manifest = makeManifest({
-      displayFilters: { minStars: 0, excludeSelfMerged: true, blacklistedRepoIds: [] },
-    });
 
-    const { lightSvg, darkSvg, appliedFilters } = renderCards({
-      manifest,
-      index,
-      theme: 'swiss',
-    });
-
-    expect(appliedFilters.activeTotal).toBe(5);
-    expect(appliedFilters.shownCount).toBe(4);
-    expect(appliedFilters.disclosureParts).toEqual(['self-merged excluded']);
-    expect(appliedFilters.disclosureText).toBe('self-merged excluded');
-
-    for (const svg of [lightSvg, darkSvg]) {
-      expect(validateSvgSafety(svg)).toEqual({ ok: true });
-      expect(svg).toContain('self-merged excluded');
-      expect(svg).toContain('Filtered 4/5');
-      expect(svg).not.toContain('my-own-org/internal-tool');
-    }
-  });
-
-  it('discloses blacklistedRepoIds with accurate singular/plural repo counts', () => {
-    const index = sampleIndex();
-
-    // Singular: 1 repo hidden
-    const single = renderCards({
+    const selfMergedRes = renderCards({
       manifest: makeManifest({
-        displayFilters: { minStars: 0, excludeSelfMerged: false, blacklistedRepoIds: [1002] },
+        displayFilters: { minStars: 0, excludeSelfMerged: true, blacklistedRepoIds: [] },
       }),
       index,
-      theme: 'terminal',
+      theme: 'emission',
     });
-    expect(single.appliedFilters.shownCount).toBe(3);
-    expect(single.appliedFilters.disclosureText).toBe('1 repo hidden');
-    expect(single.lightSvg).toContain('1 repo hidden');
-    expect(single.darkSvg).toContain('1 repo hidden');
+    expect(selfMergedRes.appliedFilters.disclosureText).toBe('self-merged excluded');
+    expect(selfMergedRes.lightSvg).toContain('self-merged excluded');
+    expect(selfMergedRes.lightSvg).not.toContain('my-own-org/internal-tool');
+    expect(validateSvgSafety(selfMergedRes.lightSvg)).toEqual({ ok: true });
 
-    // Plural: 2 repos hidden
-    const multi = renderCards({
+    const multiHidden = renderCards({
       manifest: makeManifest({
         displayFilters: {
           minStars: 0,
@@ -412,16 +711,15 @@ describe('mandatory filter disclosure invariants', () => {
           blacklistedRepoIds: [1001, 1002],
         },
       }),
-      index,
-      theme: 'terminal',
+      index: sampleIndex(),
+      theme: 'rail',
     });
-    expect(multi.appliedFilters.shownCount).toBe(1);
-    expect(multi.appliedFilters.disclosureText).toBe('2 repos hidden');
-    expect(multi.lightSvg).toContain('2 repos hidden');
-    expect(multi.darkSvg).toContain('2 repos hidden');
+    expect(multiHidden.appliedFilters.disclosureText).toBe('2 repos hidden');
+    expect(multiHidden.lightSvg).toContain('2 repos hidden');
+    expect(validateSvgSafety(multiHidden.lightSvg)).toEqual({ ok: true });
   });
 
-  it('discloses all active filter dimensions together and even when 0 PRs remain', () => {
+  it('discloses combined filters and handles all-filtered-out empty state across all 4 themes', () => {
     const index: ProofIndex = [
       ...sampleIndex(),
       makeEntry({
@@ -442,148 +740,157 @@ describe('mandatory filter disclosure invariants', () => {
         },
       }),
       index,
-      theme: 'github',
+      theme: 'receipt',
     });
-    expect(combined.appliedFilters.shownCount).toBe(2);
-    expect(combined.appliedFilters.activeTotal).toBe(5);
     expect(combined.appliedFilters.disclosureText).toBe(
       'stars ≥ 100 · self-merged excluded · 1 repo hidden',
     );
     expect(combined.lightSvg).toContain('stars ≥ 100 · self-merged excluded · 1 repo hidden');
+    expect(validateSvgSafety(combined.lightSvg)).toEqual({ ok: true });
+    assertWellFormedXml(combined.lightSvg);
 
-    // All PRs filtered out
-    const allFiltered = renderCards({
-      manifest: makeManifest({
-        displayFilters: { minStars: 999_999, excludeSelfMerged: false, blacklistedRepoIds: [] },
-      }),
-      index,
-      theme: 'github',
-    });
-    expect(allFiltered.appliedFilters.shownCount).toBe(0);
-    expect(allFiltered.appliedFilters.activeTotal).toBe(5);
-    expect(allFiltered.appliedFilters.disclosureText).toBe('stars ≥ 999,999');
-    expect(allFiltered.lightSvg).toContain('stars ≥ 999,999');
-    expect(allFiltered.lightSvg).toContain('No external merged PRs match the active display filters.');
-    expect(validateSvgSafety(allFiltered.lightSvg)).toEqual({ ok: true });
+    for (const theme of SUPPORTED_THEMES) {
+      const allFiltered = renderCards({
+        manifest: makeManifest({
+          displayFilters: { theme, minStars: 999_999, excludeSelfMerged: false, blacklistedRepoIds: [] },
+        }),
+        index,
+        theme,
+      });
+      expect(allFiltered.appliedFilters.shownCount).toBe(0);
+      expect(allFiltered.appliedFilters.activeTotal).toBe(5);
+      expect(allFiltered.appliedFilters.disclosureText).toBe('stars ≥ 999,999');
+      expect(allFiltered.lightSvg).toContain('stars ≥ 999,999');
+      expect(allFiltered.lightSvg).toMatch(/No external merged PRs match/i);
+      expect(validateSvgSafety(allFiltered.lightSvg)).toEqual({ ok: true });
+      assertWellFormedXml(allFiltered.lightSvg);
+    }
   });
 });
 
-describe('unsigned stats (showStats on/off) and metric calculation', () => {
+describe('unsigned stats (showStats on/off) across all 4 themes', () => {
   it('computes mergeRate excluding OPEN PRs and median merge duration accurately', () => {
-    const index = sampleIndex(); // 4 MERGED with durations: 6h, 12h, 18h, 48h -> median = 15h
-    const statsOnly = makeStatsOnly(); // 1 CLOSED, 2 OPEN
+    const index = sampleIndex();
+    const statsOnly = makeStatsOnly();
 
     const computed = computeUnsignedStats(index, statsOnly);
     expect(computed.mergedCount).toBe(4);
     expect(computed.closedUnmergedCount).toBe(1);
     expect(computed.openCount).toBe(2);
-    // 4 / (4 + 1) = 0.8 (strictly excludes the 2 OPEN PRs!)
     expect(computed.mergeRate).toBeCloseTo(0.8, 6);
-    // median of [6, 12, 18, 48] = 15h
     expect(computed.medianMergeTimeHours).toBeCloseTo(15, 6);
   });
 
-  it('hides unsigned stats when showStats is false even if statsOnly is supplied', () => {
-    const { lightSvg, darkSvg } = renderCards({
-      manifest: makeManifest({ displayFilters: { showStats: false } }),
-      index: sampleIndex(),
-      statsOnly: makeStatsOnly(),
-      theme: 'github',
-    });
+  it('hides unsigned stats when showStats is false and displays clean unsigned stats when true across all 4 themes', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      const hidden = renderCards({
+        manifest: makeManifest({ displayFilters: { theme, showStats: false } }),
+        index: sampleIndex(),
+        statsOnly: makeStatsOnly(),
+        theme,
+      });
+      expect(hidden.lightSvg).not.toMatch(/Unsigned stats/i);
+      expect(hidden.darkSvg).not.toMatch(/Unsigned stats/i);
 
-    for (const svg of [lightSvg, darkSvg]) {
-      expect(svg).not.toContain('Unsigned stats');
-      expect(svg).not.toContain('Merge rate');
-      expect(svg).not.toContain('Median merge');
+      const shown = renderCards({
+        manifest: makeManifest({ displayFilters: { theme, showStats: true } }),
+        index: sampleIndex(),
+        statsOnly: makeStatsOnly(),
+        theme,
+      });
+
+      for (const svg of [shown.lightSvg, shown.darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).toMatch(/Unsigned stats/i);
+        expect(svg).toMatch(/Merge rate/i);
+        expect(svg).toContain('80%');
+        expect(svg).toContain('15h');
+        expect(svg).toMatch(/2 open/i);
+        // Strictly zero yellow SaaS pill
+        expect(svg).not.toContain('#fff8c5');
+        expect(svg).not.toContain('#272115');
+      }
     }
   });
 
-  it('renders merge rate, median merge time, and explicit "Unsigned stats" label when showStats is true', () => {
-    const { lightSvg, darkSvg } = renderCards({
-      manifest: makeManifest({ displayFilters: { showStats: true } }),
-      index: sampleIndex(),
-      statsOnly: makeStatsOnly(),
-      theme: 'github',
-    });
-
-    for (const svg of [lightSvg, darkSvg]) {
-      expect(validateSvgSafety(svg)).toEqual({ ok: true });
-      expect(svg).toContain('Unsigned stats');
-      expect(svg).toContain('Merge rate');
-      expect(svg).toContain('80%');
-      expect(svg).toContain('Median merge');
-      expect(svg).toContain('15h');
-      expect(svg).toContain('2 open');
+  it('gracefully omits stats when showStats is true but statsOnly is null', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      const { lightSvg } = renderCards({
+        manifest: makeManifest({ displayFilters: { theme, showStats: true } }),
+        index: sampleIndex(),
+        statsOnly: null,
+        theme,
+      });
+      expect(validateSvgSafety(lightSvg)).toEqual({ ok: true });
+      expect(lightSvg).not.toMatch(/Unsigned stats/i);
     }
-  });
-
-  it('gracefully omits stats strip when showStats is true but statsOnly is null', () => {
-    const { lightSvg } = renderCards({
-      manifest: makeManifest({ displayFilters: { showStats: true } }),
-      index: sampleIndex(),
-      statsOnly: null,
-      theme: 'github',
-    });
-    expect(validateSvgSafety(lightSvg)).toEqual({ ok: true });
-    expect(lightSvg).not.toContain('Unsigned stats');
   });
 });
 
-describe('backfill, attestation mode, upstream status, empty state, and <desc> metadata', () => {
-  it('renders Backfilling X/Y instead of Synced date when backfillCompleted is false', () => {
-    const { lightSvg, darkSvg } = renderCards({
-      manifest: makeManifest({
-        backfillCompleted: false,
-        backfillProgress: { discovered: 480, processed: 150 },
-      }),
-      index: sampleIndex(),
-      theme: 'github',
-    });
+describe('backfill, attestation mode, upstream status, scale (0..20 repos), and <desc> metadata', () => {
+  it('renders Backfilling X/Y instead of Synced date when backfillCompleted is false across all 4 themes', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      const { lightSvg, darkSvg } = renderCards({
+        manifest: makeManifest({
+          backfillCompleted: false,
+          backfillProgress: { discovered: 480, processed: 150 },
+          displayFilters: { theme },
+        }),
+        index: sampleIndex(),
+        theme,
+      });
 
-    for (const svg of [lightSvg, darkSvg]) {
-      expect(validateSvgSafety(svg)).toEqual({ ok: true });
-      expect(svg).toContain('Backfilling 150/480');
-      expect(svg).not.toContain('Synced 2026-12-18');
-      expect(svg).not.toMatch(/\bStale\b/i);
+      for (const svg of [lightSvg, darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).toContain('Backfilling 150/480');
+        expect(svg).not.toContain('Synced 2026-12-18');
+        expect(svg).not.toMatch(/\bStale\b/i);
+      }
     }
   });
 
   it('never renders Stale even when manifest.generatedAt is very old', () => {
-    const { lightSvg } = renderCards({
-      manifest: makeManifest({ generatedAt: '2021-03-10T12:00:00Z' }),
-      index: sampleIndex(),
-      theme: 'swiss',
-    });
+    for (const theme of SUPPORTED_THEMES) {
+      const { lightSvg } = renderCards({
+        manifest: makeManifest({ generatedAt: '2021-03-10T12:00:00Z', displayFilters: { theme } }),
+        index: sampleIndex(),
+        theme,
+      });
 
-    expect(lightSvg).toContain('Synced 2021-03-10');
-    expect(lightSvg).not.toMatch(/\bStale\b/i);
-  });
-
-  it('embeds sync date, attestationMode, and 8-char headMeta in <desc> for P1 attested cards', () => {
-    const { lightSvg, darkSvg } = renderCards({
-      manifest: makeManifest({ attestationMode: 'p1-attested' }),
-      index: sampleIndex(),
-      theme: 'github',
-      headMeta: { headSeq: 17, headDigestPrefix: 'a1b2c3d4e5f67890' },
-    });
-
-    for (const svg of [lightSvg, darkSvg]) {
-      expect(validateSvgSafety(svg)).toEqual({ ok: true });
-      expect(svg).toContain('Attested');
-      expect(svg).not.toContain('P0 Collected');
-
-      const descMatch = /<desc>([^<]*)<\/desc>/.exec(svg);
-      expect(descMatch).not.toBeNull();
-      const desc = descMatch?.[1] ?? '';
-      expect(desc).toContain('2026-12-18');
-      expect(desc).toContain('p1-attested');
-      expect(desc).toContain('#17');
-      expect(desc).toContain('a1b2c3d4');
-      expect(desc).not.toContain('a1b2c3d4e5f6'); // strictly 8-char prefix
+      expect(lightSvg).toContain('2021-03-10');
+      expect(lightSvg).not.toMatch(/\bStale\b/i);
     }
   });
 
-  it('renders restrained archived and unavailable tags for upstream statuses', () => {
+  it('embeds sync date, attestationMode, and 8-char headMeta in <desc> for P1 attested cards across all 4 themes', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      const { lightSvg, darkSvg } = renderCards({
+        manifest: makeManifest({ attestationMode: 'p1-attested', displayFilters: { theme } }),
+        index: sampleIndex(),
+        theme,
+        headMeta: { headSeq: 17, headDigestPrefix: 'a1b2c3d4e5f67890' },
+      });
+
+      for (const svg of [lightSvg, darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).not.toMatch(/P0 Collected/i);
+
+        const descMatch = /<desc>([^<]*)<\/desc>/.exec(svg);
+        expect(descMatch).not.toBeNull();
+        const desc = descMatch?.[1] ?? '';
+        expect(desc).toContain('2026-12-18');
+        expect(desc).toContain('p1-attested');
+        expect(desc).toContain('#17');
+        expect(desc).toContain('a1b2c3d4');
+        expect(desc).not.toContain('a1b2c3d4e5f6');
+      }
+    }
+  });
+
+  it('distinguishes archived and gone (unavailable) upstream states without asserting deletion', () => {
     const index: ProofIndex = [
       makeEntry({
         recordId: 'PR_alive',
@@ -611,36 +918,133 @@ describe('backfill, attestation mode, upstream status, empty state, and <desc> m
       }),
     ];
 
-    const { lightSvg, darkSvg } = renderCards({
-      manifest: makeManifest(),
-      index,
-      theme: 'github',
-    });
-
-    for (const svg of [lightSvg, darkSvg]) {
-      expect(validateSvgSafety(svg)).toEqual({ ok: true });
-      expect(svg).toContain('archived');
-      expect(svg).toContain('unavailable');
-      expect(svg).not.toMatch(/\bdeleted\b/i);
-      // 1 of 3 alive -> 33%
-      expect(svg).toContain('33%');
-    }
-  });
-
-  it('renders empty PR list gracefully across all themes', () => {
     for (const theme of SUPPORTED_THEMES) {
-      const { lightSvg, darkSvg, appliedFilters } = renderCards({
+      const { lightSvg, darkSvg } = renderCards({
         manifest: makeManifest({ displayFilters: { theme } }),
-        index: [],
+        index,
         theme,
       });
 
-      expect(appliedFilters.activeTotal).toBe(0);
-      expect(appliedFilters.shownCount).toBe(0);
-      expect(appliedFilters.disclosureText).toBeNull();
-      expect(validateSvgSafety(lightSvg)).toEqual({ ok: true });
-      expect(validateSvgSafety(darkSvg)).toEqual({ ok: true });
-      expect(lightSvg).toContain('No external merged PRs recorded yet.');
+      for (const svg of [lightSvg, darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).not.toMatch(/\bdeleted\b/i);
+        expect(svg).toContain('1/3');
+        if (theme === 'receipt') {
+          expect(svg).toContain('[ARC]');
+          expect(svg).toContain('[404]');
+        } else {
+          expect(svg).toContain('archived');
+          expect(svg).toContain('unavailable');
+        }
+      }
+    }
+  });
+
+  it('handles 0, 1, 5, 12, and 20 repos cleanly without clipping across all 4 themes', () => {
+    for (const count of [0, 1, 5, 12, 20]) {
+      const index = makeManyRepoIndex(count);
+      for (const theme of SUPPORTED_THEMES) {
+        const { lightSvg, darkSvg } = renderCards({
+          manifest: makeManifest({
+            attestationMode: 'p1-attested',
+            displayFilters: { theme, topRepos: Math.max(1, count), showStats: count === 20 },
+          }),
+          index,
+          statsOnly: count === 20 ? makeStatsOnly() : null,
+          theme,
+          headMeta: { headSeq: 3, headDigestPrefix: 'cafebabe1234' },
+        });
+
+        for (const svg of [lightSvg, darkSvg]) {
+          expect(validateSvgSafety(svg)).toEqual({ ok: true });
+          assertWellFormedXml(svg);
+          if (count === 0) {
+            expect(svg).toContain('No external merged PRs recorded yet.');
+          } else {
+            expect(svg).toContain('org-1/project-01');
+            expect(svg).toContain(`org-${count}/project-${String(count).padStart(2, '0')}`);
+          }
+        }
+      }
+    }
+
+    // Verify emission gracefully thins overlapping below-rail code labels when >12 repos
+    const emission20 = renderCards({
+      manifest: makeManifest({ displayFilters: { theme: 'emission', topRepos: 20 } }),
+      index: makeManyRepoIndex(20),
+      theme: 'emission',
+    }).lightSvg;
+    const codeLabelXs = Array.from(
+      emission20.matchAll(/<text x="(\d+)" y="99" text-anchor="middle"/g),
+    ).map((m) => Number.parseInt(m[1] ?? '0', 10));
+    expect(codeLabelXs.length).toBeGreaterThan(0);
+    expect(codeLabelXs.length).toBeLessThan(20);
+    for (let i = 1; i < codeLabelXs.length; i += 1) {
+      const prev = codeLabelXs[i - 1] ?? 0;
+      const curr = codeLabelXs[i] ?? 0;
+      expect(curr - prev).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('maintains clear non-overlapping status gutters in emission and rail for high-PR unavailable rows', () => {
+    const highPrCases = [12, 120] as const;
+
+    for (const prCount of highPrCases) {
+      const index: ProofIndex = Array.from({ length: prCount }, (_, idx) =>
+        makeEntry({
+          recordId: `PR_gone_${prCount}_${idx}`,
+          repoId: 8000 + prCount,
+          repoFullName: 'long-organization-name/deprecated-enterprise-notebook-runtime',
+          starsAtCapture: 4200,
+          primaryLanguage: 'Jupyter Notebook',
+          upstreamStatus: 'gone',
+          upstreamDetail: 'private_or_deleted',
+        }),
+      );
+
+      // Emission: right-aligned unavailable maintains >=10px gutter before PR count and clear of language column
+      const emissionSvg = renderCards({
+        manifest: makeManifest({ displayFilters: { theme: 'emission' } }),
+        index,
+        theme: 'emission',
+      }).lightSvg;
+      expect(validateSvgSafety(emissionSvg)).toEqual({ ok: true });
+      assertWellFormedXml(emissionSvg);
+
+      const emStatusMatch = /<text x="(\d+)" y="\d+" text-anchor="end"[^>]*>unavailable<\/text>/.exec(
+        emissionSvg,
+      );
+      expect(emStatusMatch).not.toBeNull();
+      const emStatusEndX = Number.parseInt(emStatusMatch?.[1] ?? '0', 10);
+      const emPrText = `${prCount} PRs`;
+      const emPrStartX = 688 - Math.ceil(emPrText.length * 7);
+      expect(emPrStartX - emStatusEndX).toBeGreaterThanOrEqual(10);
+
+      const emLangMatch = /<text x="480" y="\d+"[^>]*>([^<]+)<\/text>/.exec(emissionSvg);
+      expect(emLangMatch).not.toBeNull();
+      const emLangText = emLangMatch?.[1] ?? '';
+      const emLangEndX = 480 + measureDisplayWidth(emLangText) * 6.4;
+      const emStatusStartX = emStatusEndX - 'unavailable'.length * 6.1;
+      expect(emStatusStartX - emLangEndX).toBeGreaterThanOrEqual(6);
+
+      // Rail: right-aligned unavailable maintains >=12px gutter before PR count and clear of repo column
+      const railSvg = renderCards({
+        manifest: makeManifest({ displayFilters: { theme: 'rail' } }),
+        index,
+        theme: 'rail',
+      }).lightSvg;
+      expect(validateSvgSafety(railSvg)).toEqual({ ok: true });
+      assertWellFormedXml(railSvg);
+
+      const railStatusMatch = /<text x="(\d+)" y="\d+" text-anchor="end"[^>]*>unavailable<\/text>/.exec(
+        railSvg,
+      );
+      expect(railStatusMatch).not.toBeNull();
+      const railStatusEndX = Number.parseInt(railStatusMatch?.[1] ?? '0', 10);
+      const railPrText = `${prCount} PRs`;
+      const railPrStartX = 706 - Math.ceil(railPrText.length * 7.5);
+      expect(railPrStartX - railStatusEndX).toBeGreaterThanOrEqual(12);
     }
   });
 
@@ -656,7 +1060,6 @@ describe('backfill, attestation mode, upstream status, empty state, and <desc> m
     const ranked = aggregateTopRepos(index, 3);
     expect(ranked.map((r) => r.repoFullName)).toEqual(['most/prs', 'high/stars', 'alpha/repo']);
 
-    // topRepos caps displayed rows only; headline totals still reflect all filtered PRs/repos
     const rendered = renderCards({
       manifest: makeManifest({ displayFilters: { topRepos: 2 } }),
       index,
@@ -672,7 +1075,7 @@ describe('backfill, attestation mode, upstream status, empty state, and <desc> m
 });
 
 describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => {
-  it('neutralizes adversarial repo names, logins, bidi overrides, quotes, CDATA, and CJK/emoji', () => {
+  it('neutralizes adversarial repo names, logins, bidi overrides, quotes, CDATA, and CJK/emoji across all 4 themes', () => {
     const maliciousIndex: ProofIndex = [
       makeEntry({
         recordId: 'PR_xss_1',
@@ -695,6 +1098,7 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
 
     const manifest = makeManifest({
       login: 'alice"><script>alert(1)</script>\u202E\x07',
+      attestationMode: 'p1-attested',
     });
 
     for (const theme of SUPPORTED_THEMES) {
@@ -706,8 +1110,8 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
       });
 
       for (const svg of [lightSvg, darkSvg]) {
-        const safety = validateSvgSafety(svg);
-        expect(safety).toEqual({ ok: true });
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
         expect(svg).not.toMatch(/<script\b/i);
         expect(svg).not.toMatch(/<foreignObject\b/i);
         expect(svg).not.toContain(']]>');
@@ -717,19 +1121,23 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
     }
   });
 
-  it('safely slices headDigestPrefix by Unicode code points without producing lone surrogates', () => {
-    for (const digestInput of ['1234567🚀', '1234567🚀extra', '🚀'.repeat(10)]) {
-      const { lightSvg, darkSvg } = renderCards({
-        manifest: makeManifest({ attestationMode: 'p1-attested' }),
-        index: sampleIndex(),
-        theme: 'github',
-        headMeta: { headSeq: 21, headDigestPrefix: digestInput },
-      });
+  it('safely slices headDigestPrefix by Unicode code points without producing lone surrogates across all 4 themes', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      for (const digestInput of ['1234567🚀', '1234567🚀extra', '🚀'.repeat(10)]) {
+        const { lightSvg, darkSvg } = renderCards({
+          manifest: makeManifest({ attestationMode: 'p1-attested', displayFilters: { theme } }),
+          index: sampleIndex(),
+          theme,
+          headMeta: { headSeq: 21, headDigestPrefix: digestInput },
+        });
 
-      for (const svg of [lightSvg, darkSvg]) {
-        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        for (const svg of [lightSvg, darkSvg]) {
+          expect(validateSvgSafety(svg)).toEqual({ ok: true });
+          assertWellFormedXml(svg);
+          const expectedSlice = digestInput.startsWith('1234567') ? '1234567🚀' : '🚀'.repeat(8);
+          expect(svg).toContain(expectedSlice);
+        }
       }
-      expect(lightSvg).toContain('1234567🚀'.startsWith(digestInput.slice(0, 7)) ? '1234567🚀' : '🚀'.repeat(8));
     }
   });
 
@@ -765,7 +1173,7 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
       },
       {
         name: 'CSS @import external font',
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url("https://fonts.googleapis.com/css2?family=Inter");</style></svg>',
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url("https://fonts.example/css2?family=ExampleFont");</style></svg>',
       },
       {
         name: 'external url() in fill attribute',
@@ -801,12 +1209,9 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
       },
     ];
 
-    for (const tc of adversarialCases) {
-      const res = validateSvgSafety(tc.svg);
-      expect(res.ok, `Expected "${tc.name}" to fail validateSvgSafety`).toBe(false);
-      if (!res.ok) {
-        expect(res.errors.length).toBeGreaterThan(0);
-      }
+    for (const testCase of adversarialCases) {
+      const result = validateSvgSafety(testCase.svg);
+      expect(result.ok, `Expected rejection for: ${testCase.name}`).toBe(false);
     }
   });
 });

@@ -3,7 +3,7 @@
 > **Document-Version:** `0.1.0` (`v0.1-lite`, Stage 2 / P1)
 > **Canonical-Repository:** `https://github.com/gitreceipt/gitreceipt`
 > **Release-Tag:** `v0.1.0`
-> **Document-SHA256:** `26f6cae6c8e3742620363727e8e26a9845441b616ae73a1ac72b5682ee606577`
+> **Document-SHA256:** `705bd5a5430bdcd7cb96885c9f228644a6d7ae4645b5c8506d206e925604771c`
 > **Integrity Note:** `Document-SHA256` is the SHA-256 hex digest of the canonical body below this metadata header block, stamped and verified via `node scripts/release.mjs stamp-llms --version v0.1.0 --check`. The copy hosted at `https://gitreceipt.dev/llms-install.md` MUST match the exact SHA-256 of `docs/llms-install.md` in signed git tag `v0.1.0`.
 
 This document is a deterministic, zero-ambiguity installation protocol for AI coding assistants (Claude Code, Cursor, Codex, etc.) configuring **GitReceipt** in a user's GitHub profile repository.
@@ -71,11 +71,11 @@ You MUST obey every guardrail below without exception:
 Run the exact version-pinned non-interactive CLI command:
 
 ```bash
-npx gitreceipt@0.1.0 init --yes --theme=github
+npx gitreceipt@0.1.0 init --yes --theme=receipt
 ```
 
 Optional user-requested flags (only include if requested by the user):
-- `--theme=github` | `--theme=swiss` | `--theme=terminal` (default: `github`)
+- `--theme=receipt` | `--theme=github` | `--theme=emission` | `--theme=rail` (default: `receipt`)
 - `--min-stars=<n>` (integer >= 0, default: `0`)
 - `--top-repos=<1-20>` (default: `5`)
 - `--no-exclude-self-merged` (default excludes self-merged PRs from card display)
@@ -116,7 +116,7 @@ jobs:
   sync:
     uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<PINNED_40_CHAR_RELEASE_SHA_OR_v0.1.0> # v0.1.0
     with:
-      theme: github
+      theme: receipt
       min_stars: 0
       top_repos: 5
       exclude_self_merged: true

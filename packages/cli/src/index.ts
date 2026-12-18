@@ -1,6 +1,7 @@
 import {
   BRAND_NAME,
   CLI_COMMAND,
+  DEFAULT_THEME,
   PROTOCOL_PROFILE,
   PROTOCOL_VERSION,
   SUPPORTED_THEMES,
@@ -96,7 +97,7 @@ function formatMainHelp(): string {
     '  -v, --version    Print CLI and protocol version information',
     '  -h, --help       Show this help message',
     '',
-    `Supported themes: ${SUPPORTED_THEMES.join(', ')}`,
+    `Supported themes: ${SUPPORTED_THEMES.join(', ')} (default: ${DEFAULT_THEME})`,
     `Run "${CLI_COMMAND} <command> --help" for command-specific options.`,
     '',
   ].join('\n');

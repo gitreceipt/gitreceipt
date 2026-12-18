@@ -18,6 +18,9 @@ coverage/
 
 # Temporary & scratch files
 .gitreceipt-tmp/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/config.local.json
 tmp/
 *.log
 pnpm-debug.log*

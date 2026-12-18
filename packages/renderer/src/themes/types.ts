@@ -1,42 +1,44 @@
-import type { ThemeName } from '@gitreceipt/protocol';
+import type { Manifest, ThemeName } from '@gitreceipt/protocol';
 
-import type { ColorMode } from '../types.js';
+import type {
+  AppliedFilterResult,
+  ColorMode,
+  RepoAggregate,
+  RepoHealthSummary,
+  UnsignedStatsMetrics,
+} from '../types.js';
 
-export interface ThemePalette {
-  readonly bg: string;
-  readonly surface: string;
-  readonly surfaceSubtle: string;
-  readonly chromeBg: string;
-  readonly border: string;
-  readonly divider: string;
-  readonly textPrimary: string;
-  readonly textSecondary: string;
-  readonly textMuted: string;
-  readonly accent: string;
-  readonly accentSoft: string;
-  readonly barTrack: string;
-  readonly barFill: string;
-  readonly statusOk: string;
-  readonly statusOkBg: string;
-  readonly statusWarn: string;
-  readonly statusWarnBg: string;
-  readonly statusGone: string;
-  readonly statusGoneBg: string;
-  readonly badgeBg: string;
-  readonly badgeBorder: string;
-  readonly badgeText: string;
-  readonly disclosureBg: string;
-  readonly disclosureText: string;
+export const SYSTEM_SANS =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif";
+
+export const SYSTEM_MONO =
+  "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+
+export interface PreparedRenderContext {
+  readonly mode: ColorMode;
+  readonly loginRaw: string;
+  readonly generatedAt: string;
+  readonly syncDate: string;
+  readonly isBackfilling: boolean;
+  readonly backfillProcessed: number;
+  readonly backfillDiscovered: number;
+  readonly syncStatusText: string;
+  readonly attestationMode: Manifest['attestationMode'];
+  readonly isAttested: boolean;
+  readonly headSeq: number | null;
+  readonly headDigestPrefix: string | null;
+  readonly appliedFilters: AppliedFilterResult;
+  readonly health: RepoHealthSummary;
+  readonly topRepos: readonly RepoAggregate[];
+  readonly unsignedStats: UnsignedStatsMetrics | null;
+  readonly titleText: string;
+  readonly descText: string;
 }
+
+export type ThemeRenderer = (ctx: PreparedRenderContext) => string;
 
 export interface ThemeDefinition {
   readonly name: ThemeName;
-  readonly cardRadius: number;
-  readonly innerRadius: number;
-  readonly pillRadius: number;
-  readonly sansFont: string;
-  readonly monoFont: string;
-  readonly primaryFont: 'sans' | 'mono';
-  readonly headerStyle: 'native' | 'swiss' | 'terminal';
-  readonly palettes: Readonly<Record<ColorMode, ThemePalette>>;
+  readonly width: number;
+  readonly render: ThemeRenderer;
 }

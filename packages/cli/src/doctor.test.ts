@@ -97,7 +97,7 @@ function makeManifest(overrides: Partial<Manifest> = {}): Manifest {
       latestConfirmedBitcoinBlock: null,
     },
     displayFilters: {
-      theme: 'github',
+      theme: 'receipt',
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,

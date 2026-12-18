@@ -1,75 +1,242 @@
-import type { ThemeDefinition } from './types.js';
+import { escapeXml, formatSafeText } from '../escape.js';
+import {
+  formatCompactCount,
+  formatDurationHours,
+  formatInt,
+  formatMergeRate,
+} from '../metrics.js';
+import type { ColorMode } from '../types.js';
+import { renderGithubStarIcon } from './icons.js';
+import { resolveLanguageColor } from './languages.js';
+import {
+  SYSTEM_MONO,
+  SYSTEM_SANS,
+  type PreparedRenderContext,
+  type ThemeDefinition,
+} from './types.js';
 
-const SYSTEM_SANS =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif";
-const SYSTEM_MONO =
-  "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+const GITHUB_WIDTH = 780;
+const HEADER_HEIGHT = 44;
 
-/**
- * GitHub Native theme — designed to sit seamlessly inside a GitHub profile README
- * in both light and dark modes with Primer-inspired contrast and PR-merged purple accents.
- */
+export interface GithubPalette {
+  readonly bg: string;
+  readonly headerBg: string;
+  readonly border: string;
+  readonly divider: string;
+  readonly ink: string;
+  readonly secondary: string;
+  readonly muted: string;
+  readonly purple: string;
+  readonly pillFill: string;
+  readonly pillOpacity: string;
+}
+
+export const GITHUB_PALETTES: Readonly<Record<ColorMode, GithubPalette>> = {
+  light: {
+    bg: '#ffffff',
+    headerBg: '#f6f8fa',
+    border: '#d0d7de',
+    divider: '#d8dee4',
+    ink: '#1f2328',
+    secondary: '#59636e',
+    muted: '#6e7781',
+    purple: '#8250df',
+    pillFill: '#afb8c1',
+    pillOpacity: '0.28',
+  },
+  dark: {
+    bg: '#0d1117',
+    headerBg: '#161b22',
+    border: '#30363d',
+    divider: '#21262d',
+    ink: '#e6edf3',
+    secondary: '#8b949e',
+    muted: '#7d8590',
+    purple: '#a371f7',
+    pillFill: '#6e7681',
+    pillOpacity: '0.4',
+  },
+};
+
+function renderMergeOcticon(color: string): string {
+  return [
+    `<g transform="translate(16, 14)" fill="${color}">`,
+    `<path fill-rule="evenodd" d="M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z"/>`,
+    `</g>`,
+  ].join('');
+}
+
+function renderGithub(ctx: PreparedRenderContext): string {
+  const p = GITHUB_PALETTES[ctx.mode];
+  const parts: string[] = [];
+
+  // Native Box header bar (44px)
+  const countStr = formatInt(ctx.appliedFilters.shownCount);
+  const pillW = Math.max(24, Math.ceil(countStr.length * 7.5 + 14));
+  const pillX = 188;
+
+  const safeLogin = formatSafeText(ctx.loginRaw, 26);
+  const repoCountWord = ctx.health.uniqueRepos === 1 ? 'repo' : 'repos';
+  const aliveClause =
+    ctx.health.uniqueRepos > 0
+      ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} alive`
+      : '';
+  const headerRight = `@${safeLogin} · ${formatInt(ctx.health.uniqueRepos)} ${repoCountWord}${escapeXml(aliveClause)}`;
+
+  parts.push(`<rect x="0" y="0" width="${GITHUB_WIDTH}" height="${HEADER_HEIGHT}" fill="${p.headerBg}"/>`);
+  parts.push(
+    `<line x1="0" y1="${HEADER_HEIGHT}" x2="${GITHUB_WIDTH}" y2="${HEADER_HEIGHT}" stroke="${p.border}" stroke-width="1"/>`,
+  );
+  parts.push(renderMergeOcticon(p.purple));
+  parts.push(
+    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">External Merged PRs</text>`,
+  );
+  parts.push(
+    `<rect x="${pillX}" y="13.5" width="${pillW}" height="18" rx="9" fill="${p.pillFill}" fill-opacity="${p.pillOpacity}"/>`,
+  );
+  parts.push(
+    `<text x="${pillX + pillW / 2}" y="26" text-anchor="middle" font-family="${SYSTEM_SANS}" font-size="11.5" font-weight="600" fill="${p.ink}">${escapeXml(countStr)}</text>`,
+  );
+  parts.push(
+    `<text x="762" y="26" text-anchor="end" font-family="${SYSTEM_SANS}" font-size="12" fill="${p.secondary}">${headerRight}</text>`,
+  );
+
+  let cursorY: number;
+
+  if (ctx.topRepos.length === 0) {
+    const emptyMsg =
+      ctx.appliedFilters.activeTotal > 0
+        ? 'No external merged PRs match the active display filters.'
+        : 'No external merged PRs recorded yet.';
+    parts.push(
+      `<text x="${GITHUB_WIDTH / 2}" y="75" text-anchor="middle" font-family="${SYSTEM_SANS}" font-size="12.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`,
+    );
+    cursorY = 96;
+  } else {
+    const firstCenterY = 70;
+    const rowStep = 30;
+    const starIconSize = 11;
+
+    for (let i = 0; i < ctx.topRepos.length; i += 1) {
+      const repo = ctx.topRepos[i];
+      if (repo === undefined) {
+        continue;
+      }
+      const cy = firstCenterY + i * rowStep;
+      if (i > 0) {
+        parts.push(
+          `<line x1="1" y1="${cy - 15}" x2="${GITHUB_WIDTH - 1}" y2="${cy - 15}" stroke="${p.divider}" stroke-width="1"/>`,
+        );
+      }
+
+      const langColor = resolveLanguageColor(repo.primaryLanguage, p.purple);
+      const safeRepo = formatSafeText(repo.repoFullName, 40);
+      const langText =
+        repo.primaryLanguage !== null && repo.primaryLanguage.trim().length > 0
+          ? formatSafeText(repo.primaryLanguage, 14)
+          : '—';
+      const statusText =
+        repo.upstreamStatus === 'archived'
+          ? 'archived'
+          : repo.upstreamStatus === 'gone'
+            ? 'unavailable'
+            : null;
+      const mergedText = `${formatInt(repo.prCount)} merged`;
+      const starsCount = formatCompactCount(repo.stars);
+      const starTextW = Math.ceil(starsCount.length * 7.25);
+      const starIconX = 762 - starTextW - 4 - starIconSize;
+
+      parts.push(`<circle cx="22" cy="${cy}" r="4.5" fill="${langColor}"/>`);
+      parts.push(
+        `<text x="36" y="${cy + 4}" font-family="${SYSTEM_SANS}" font-size="13" font-weight="600" fill="${p.ink}">${safeRepo}</text>`,
+      );
+      parts.push(
+        `<text x="390" y="${cy + 4}" font-family="${SYSTEM_SANS}" font-size="12" fill="${p.secondary}">${langText}</text>`,
+      );
+      if (statusText !== null) {
+        parts.push(
+          `<text x="510" y="${cy + 4}" font-family="${SYSTEM_MONO}" font-size="11" fill="${p.muted}">${statusText}</text>`,
+        );
+      }
+      parts.push(
+        `<text x="688" y="${cy + 4}" text-anchor="end" font-family="${SYSTEM_SANS}" font-size="12" font-weight="600" fill="${p.purple}">${escapeXml(mergedText)}</text>`,
+      );
+      parts.push(renderGithubStarIcon(starIconX, cy - 5.5, starIconSize, p.secondary));
+      parts.push(
+        `<text x="762" y="${cy + 4}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="12" fill="${p.secondary}">${escapeXml(starsCount)}</text>`,
+      );
+    }
+    cursorY = firstCenterY + (ctx.topRepos.length - 1) * rowStep + 24;
+  }
+
+  // Optional unsigned stats hairline strip (zero yellow pill)
+  if (ctx.unsignedStats !== null) {
+    parts.push(
+      `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`,
+    );
+    const mergeRateStr = escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate));
+    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours));
+    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} open`);
+
+    parts.push(
+      `<text x="18" y="${cursorY + 20}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">Merge rate <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · Median merge <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`,
+    );
+    parts.push(
+      `<text x="762" y="${cursorY + 20}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">Unsigned stats</text>`,
+    );
+    cursorY += 32;
+  }
+
+  // Mandatory filter disclosure hairline row
+  if (ctx.appliedFilters.disclosureText !== null) {
+    parts.push(
+      `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`,
+    );
+    const prefix = `Filtered ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    parts.push(
+      `<text x="18" y="${cursorY + 18}" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${escapeXml(prefix)}${formatSafeText(ctx.appliedFilters.disclosureText, 84)}</text>`,
+    );
+    cursorY += 28;
+  }
+
+  // Quiet footer
+  const footerY = cursorY;
+  const totalHeight = footerY + 36;
+  const footerLeft = `${ctx.syncStatusText} · gitreceipt-data`;
+  const modeLabel = ctx.isAttested ? 'Attested' : 'P0 Collected';
+  const footerRight =
+    ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
+      ? `${modeLabel} · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
+      : modeLabel;
+
+  parts.push(
+    `<line x1="0" y1="${footerY}" x2="${GITHUB_WIDTH}" y2="${footerY}" stroke="${p.divider}" stroke-width="1"/>`,
+  );
+  parts.push(
+    `<text x="18" y="${footerY + 22}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">${escapeXml(footerLeft)}</text>`,
+  );
+  parts.push(
+    `<text x="762" y="${footerY + 22}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="11" fill="${p.muted}">${escapeXml(footerRight)}</text>`,
+  );
+
+  const clipId = `gr-clip-github-${ctx.mode}`;
+
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${GITHUB_WIDTH}" height="${totalHeight}" viewBox="0 0 ${GITHUB_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<title>${ctx.titleText}</title>`,
+    `<desc>${ctx.descText}</desc>`,
+    `<defs><clipPath id="${clipId}"><rect x="0.5" y="0.5" width="${GITHUB_WIDTH - 1}" height="${totalHeight - 1}" rx="6"/></clipPath></defs>`,
+    `<g clip-path="url(#${clipId})">`,
+    `<rect x="0" y="0" width="${GITHUB_WIDTH}" height="${totalHeight}" fill="${p.bg}"/>`,
+    ...parts,
+    `</g>`,
+    `<rect x="0.5" y="0.5" width="${GITHUB_WIDTH - 1}" height="${totalHeight - 1}" rx="6" fill="none" stroke="${p.border}" stroke-width="1"/>`,
+    `</svg>`,
+  ].join('');
+}
+
 export const GITHUB_THEME: ThemeDefinition = {
   name: 'github',
-  cardRadius: 12,
-  innerRadius: 8,
-  pillRadius: 10,
-  sansFont: SYSTEM_SANS,
-  monoFont: SYSTEM_MONO,
-  primaryFont: 'sans',
-  headerStyle: 'native',
-  palettes: {
-    light: {
-      bg: '#ffffff',
-      surface: '#f6f8fa',
-      surfaceSubtle: '#f9fafb',
-      chromeBg: '#f6f8fa',
-      border: '#d0d7de',
-      divider: '#e6ebf1',
-      textPrimary: '#1f2328',
-      textSecondary: '#59636e',
-      textMuted: '#656d76',
-      accent: '#8250df',
-      accentSoft: '#fbefff',
-      barTrack: '#eaeef2',
-      barFill: '#8250df',
-      statusOk: '#1a7f37',
-      statusOkBg: '#dafbe1',
-      statusWarn: '#9a6700',
-      statusWarnBg: '#fff8c5',
-      statusGone: '#cf222e',
-      statusGoneBg: '#ffebe9',
-      badgeBg: '#f6f8fa',
-      badgeBorder: '#d0d7de',
-      badgeText: '#59636e',
-      disclosureBg: '#f6f8fa',
-      disclosureText: '#59636e',
-    },
-    dark: {
-      bg: '#0d1117',
-      surface: '#161b22',
-      surfaceSubtle: '#131820',
-      chromeBg: '#161b22',
-      border: '#30363d',
-      divider: '#21262d',
-      textPrimary: '#e6edf3',
-      textSecondary: '#9198a1',
-      textMuted: '#7d8590',
-      accent: '#a371f7',
-      accentSoft: '#241b35',
-      barTrack: '#21262d',
-      barFill: '#a371f7',
-      statusOk: '#3fb950',
-      statusOkBg: '#12261e',
-      statusWarn: '#d29922',
-      statusWarnBg: '#272115',
-      statusGone: '#f85149',
-      statusGoneBg: '#2d1619',
-      badgeBg: '#161b22',
-      badgeBorder: '#30363d',
-      badgeText: '#9198a1',
-      disclosureBg: '#161b22',
-      disclosureText: '#8b949e',
-    },
-  },
+  width: GITHUB_WIDTH,
+  render: renderGithub,
 };

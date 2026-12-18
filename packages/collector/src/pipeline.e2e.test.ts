@@ -521,7 +521,14 @@ afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop();
     if (dir !== undefined) {
-      rmSync(dir, { recursive: true, force: true });
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        try {
+          rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 25 });
+          break;
+        } catch {
+          // Retry fresh traversal on macOS APFS ENOTEMPTY for dense .git/objects dirs.
+        }
+      }
     }
   }
 });
@@ -759,9 +766,9 @@ describe('Collector Stage 1 (P0) E2E pipeline with real bare git repository', ()
     });
     expect(run0.committed).toBe(true);
     const shaDay0 = git(bareDir, ['rev-parse', 'refs/heads/gitreceipt-data']);
-    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg')).toContain(
-      'Synced 2026-01-01',
-    );
+    const lightDay0 = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg');
+    expect(lightDay0).toContain('Synced: 2026-01-01');
+    expect(lightDay0).toContain('>2026-01-01<');
 
     const day15 = day0 + 15 * DAY;
     const run15 = await runCollectorPipeline({
@@ -806,12 +813,12 @@ describe('Collector Stage 1 (P0) E2E pipeline with real bare git repository', ()
     expect(manifestDay30.generatedAt).toBe('2026-01-31T02:00:00.000Z');
     expect(manifestDay30.syncState.lastHeartbeatAt).toBe('2026-01-31T02:00:00.000Z');
 
-    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg')).toContain(
-      'Synced 2026-01-31',
-    );
-    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-dark.svg')).toContain(
-      'Synced 2026-01-31',
-    );
+    const lightDay30 = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg');
+    const darkDay30 = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-dark.svg');
+    expect(lightDay30).toContain('Synced: 2026-01-31');
+    expect(lightDay30).toContain('>2026-01-31<');
+    expect(darkDay30).toContain('Synced: 2026-01-31');
+    expect(darkDay30).toContain('>2026-01-31<');
 
     const day50 = day0 + 50 * DAY;
     const run50 = await runCollectorPipeline({
@@ -1348,7 +1355,8 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     expect(manifest.stats.retainedUnverifiedCount).toBe(2);
 
     const lightSvg = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg');
-    expect(lightSvg).toContain('Attested');
+    expect(lightSvg).toContain('SIGSTORE · HEAD #1');
+    expect(lightSvg).toContain('Mode: p1-attested');
     expect(lightSvg).toContain(result.headDigest!.slice(0, 8));
   });
 
@@ -1989,5 +1997,63 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     expect(dirReport.ledger.headStatus).toBe('consistent');
     expect(dirReport.ledger.headSeq).toBe(1);
     expect(dirReport.ledger.verifiedRecordCount).toBe(1);
+  });
+
+  it('renders all 4 supported themes (receipt, github, emission, rail) end-to-end with valid safe SVGs', async () => {
+    const { bareDir } = createBareRepoWithMain();
+    let clock = Date.parse('2026-03-10T02:00:00Z');
+    const crypto = createDeterministicP1CryptoHarness({ nowFn: () => clock });
+
+    const pr = makePrNode({
+      id: 'PR_kwDOTheme1',
+      number: 1,
+      repoId: 9601,
+      repoFullName: 'oss/theme-showcase',
+      ownerId: 8601,
+      createdAt: '2025-11-01T00:00:00Z',
+      mergedAt: '2025-11-02T00:00:00Z',
+    });
+
+    const expectedWidths: Record<'receipt' | 'github' | 'emission' | 'rail', string> = {
+      receipt: 'width="348"',
+      github: 'width="780"',
+      emission: 'width="780"',
+      rail: 'width="780"',
+    };
+
+    for (const theme of ['receipt', 'github', 'emission', 'rail'] as const) {
+      const config = loadCollectorConfig({
+        GITHUB_REPOSITORY_OWNER_ID: '1001',
+        GITHUB_REPOSITORY: 'alice/alice',
+        GITHUB_TOKEN: 'ghs_e2e_token',
+        INPUT_THEME: theme,
+        INPUT_INCLUDE_STATS_ONLY: 'false',
+      });
+
+      const res = await runCollectorPipeline({
+        config,
+        client: createMockClient({ mergedPrs: [pr] }, () => clock),
+        remoteUrl: bareDir,
+        nowFn: () => clock,
+        signHeadStatementFn: crypto.signHeadStatementFn,
+        getCurrentRunnerOidcFn: crypto.getCurrentRunnerOidcFn,
+        bundleVerifier: crypto.bundleVerifier,
+      });
+
+      expect(res.committed).toBe(true);
+      const manifest = ManifestSchema.parse(
+        JSON.parse(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/manifest.json')),
+      );
+      expect(manifest.displayFilters.theme).toBe(theme);
+
+      const lightSvg = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg');
+      const darkSvg = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-dark.svg');
+      expect(validateSvgSafety(lightSvg).ok).toBe(true);
+      expect(validateSvgSafety(darkSvg).ok).toBe(true);
+      expect(lightSvg).toContain(expectedWidths[theme]);
+      expect(darkSvg).toContain(expectedWidths[theme]);
+
+      clock += 60_000;
+    }
   });
 });

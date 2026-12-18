@@ -2,15 +2,22 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_POLICY_VERSION,
+  DEFAULT_THEME,
   GITHUB_API_ORIGIN,
   IN_TOTO_STATEMENT_TYPE,
   OFFICIAL_WORKFLOW_REF_PREFIX,
   OFFICIAL_WORKFLOW_USES_PREFIX,
   SCHEMA_URIS,
+  SUPPORTED_THEMES,
 } from './constants.js';
 import { canonicalize } from './canonicalize.js';
 import { computeStatementLeafDigest } from './merkle.js';
-import { parseRepoIdList, parseSyncWorkflowInputsFromEnv } from './schemas/inputs.js';
+import {
+  SyncWorkflowInputsSchema,
+  ThemeNameSchema,
+  parseRepoIdList,
+  parseSyncWorkflowInputsFromEnv,
+} from './schemas/inputs.js';
 import { exportJsonSchemas } from './schemas/json-schema.js';
 import {
   LedgerHeadEnvelopeSchema,
@@ -439,9 +446,12 @@ describe('Ledger domain schemas', () => {
 });
 
 describe('parseSyncWorkflowInputsFromEnv', () => {
-  it('returns spec-compliant defaults for empty env', () => {
+  it('exposes the v2 theme registry and returns spec-compliant defaults for empty env', () => {
+    expect(DEFAULT_THEME).toBe('receipt');
+    expect(SUPPORTED_THEMES).toEqual(['receipt', 'github', 'emission', 'rail']);
+    expect(SyncWorkflowInputsSchema.parse({}).theme).toBe('receipt');
     expect(parseSyncWorkflowInputsFromEnv({})).toEqual({
-      theme: 'github',
+      theme: 'receipt',
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,
@@ -451,10 +461,21 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
     });
   });
 
+  it('parses all supported themes and rejects retired or unknown themes', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      expect(ThemeNameSchema.parse(theme)).toBe(theme);
+      expect(parseSyncWorkflowInputsFromEnv({ INPUT_THEME: ` ${theme} ` }).theme).toBe(theme);
+    }
+    expect(() => ThemeNameSchema.parse('swiss')).toThrow();
+    expect(() => ThemeNameSchema.parse('terminal')).toThrow();
+    expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_THEME: 'swiss' })).toThrow();
+    expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_THEME: 'terminal' })).toThrow();
+  });
+
   it('parses valid explicit inputs, trims whitespace, and deduplicates/sorts exclude_repo_ids', () => {
     expect(
       parseSyncWorkflowInputsFromEnv({
-        INPUT_THEME: ' terminal ',
+        INPUT_THEME: ' emission ',
         INPUT_MIN_STARS: ' 100 ',
         INPUT_TOP_REPOS: '12',
         INPUT_EXCLUDE_SELF_MERGED: 'FALSE',
@@ -463,7 +484,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
         INPUT_SHOW_STATS: 'true',
       }),
     ).toEqual({
-      theme: 'terminal',
+      theme: 'emission',
       minStars: 100,
       topRepos: 12,
       excludeSelfMerged: false,
@@ -474,7 +495,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
   });
 
   it('rejects shell/expression injection attempts and out-of-range values', () => {
-    expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_THEME: 'github; rm -rf /' })).toThrow();
+    expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_THEME: 'receipt; rm -rf /' })).toThrow();
     expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_THEME: 'dark' })).toThrow();
     expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_MIN_STARS: '-5' })).toThrow();
     expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_MIN_STARS: '10; echo pwn' })).toThrow();

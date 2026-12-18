@@ -345,7 +345,7 @@ export function buildSignedLedgerFixture(options: {
       latestConfirmedBitcoinBlock: null,
     },
     displayFilters: {
-      theme: 'github',
+      theme: 'receipt',
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,

@@ -1,6 +1,11 @@
-import { PROTOCOL_VERSION, SUPPORTED_THEMES, type ThemeName } from '@gitreceipt/protocol';
+import {
+  DEFAULT_THEME,
+  PROTOCOL_VERSION,
+  SUPPORTED_THEMES,
+  type ThemeName,
+} from '@gitreceipt/protocol';
 
-export { SUPPORTED_THEMES, type ThemeName };
+export { DEFAULT_THEME, SUPPORTED_THEMES, type ThemeName };
 
 export const RENDERER_PROTOCOL_VERSION = PROTOCOL_VERSION;
 
@@ -41,12 +46,24 @@ export { renderCards } from './render.js';
 export { validateSvgSafety } from './safety.js';
 
 export {
+  EMISSION_PALETTES,
+  EMISSION_THEME,
+  GITHUB_PALETTES,
   GITHUB_THEME,
-  SWISS_THEME,
-  TERMINAL_THEME,
+  RAIL_PALETTES,
+  RAIL_THEME,
+  RECEIPT_PALETTES,
+  RECEIPT_THEME,
   THEMES,
   getTheme,
   resolveLanguageColor,
+  resolveSpectralEmission,
+  type EmissionPalette,
+  type GithubPalette,
+  type PreparedRenderContext,
+  type RailPalette,
+  type ReceiptPalette,
+  type SpectralEmissionStyle,
   type ThemeDefinition,
-  type ThemePalette,
+  type ThemeRenderer,
 } from './themes/index.js';

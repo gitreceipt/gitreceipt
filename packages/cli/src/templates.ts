@@ -2,6 +2,7 @@ import { randomInt as nodeRandomInt } from 'node:crypto';
 
 import {
   DATA_BRANCH_NAME,
+  DEFAULT_THEME,
   README_MARKER_END,
   README_MARKER_START,
   SyncWorkflowInputsSchema,
@@ -79,7 +80,7 @@ export function extractExistingCronMinute(yamlContent: string): number | null {
  */
 export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): string {
   const validatedInputs = SyncWorkflowInputsSchema.parse({
-    theme: options.theme ?? 'github',
+    theme: options.theme ?? DEFAULT_THEME,
     minStars: options.minStars ?? 0,
     topRepos: options.topRepos ?? 5,
     excludeSelfMerged: options.excludeSelfMerged ?? true,

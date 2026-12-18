@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SUPPORTED_THEMES, type ThemeName } from '../constants.js';
+import { DEFAULT_THEME, SUPPORTED_THEMES, type ThemeName } from '../constants.js';
 
 export const ThemeNameSchema = z.enum(SUPPORTED_THEMES);
 
@@ -29,7 +29,7 @@ export function parseRepoIdList(raw: string): number[] {
 
 export const SyncWorkflowInputsSchema = z
   .object({
-    theme: ThemeNameSchema.default('github'),
+    theme: ThemeNameSchema.default(DEFAULT_THEME),
     minStars: z.number().int().min(0).max(10_000_000).default(0),
     topRepos: z.number().int().min(1).max(20).default(5),
     excludeSelfMerged: z.boolean().default(true),
@@ -79,7 +79,7 @@ export function parseSyncWorkflowInputsFromEnv(
 ): SyncWorkflowInputs {
   const rawTheme = env['INPUT_THEME']?.trim();
   const theme: ThemeName =
-    rawTheme === undefined || rawTheme === '' ? 'github' : ThemeNameSchema.parse(rawTheme);
+    rawTheme === undefined || rawTheme === '' ? DEFAULT_THEME : ThemeNameSchema.parse(rawTheme);
 
   return SyncWorkflowInputsSchema.parse({
     theme,

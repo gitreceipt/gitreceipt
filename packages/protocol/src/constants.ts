@@ -54,8 +54,9 @@ export const SCHEMA_URIS = {
   ledgerHeadPredicate: 'https://gitreceipt.dev/schemas/ledger-head/v0.1',
 } as const;
 
-export const SUPPORTED_THEMES = ['github', 'swiss', 'terminal'] as const;
+export const SUPPORTED_THEMES = ['receipt', 'github', 'emission', 'rail'] as const;
 export type ThemeName = (typeof SUPPORTED_THEMES)[number];
+export const DEFAULT_THEME = 'receipt' as const;
 
 export const DEFAULT_POLICY_VERSION = '2026.12' as const;
 export const HEARTBEAT_INTERVAL_DAYS = 30 as const;

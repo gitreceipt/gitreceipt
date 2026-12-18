@@ -100,7 +100,7 @@ function runGit(
   args: readonly string[],
   env: NodeJS.ProcessEnv,
 ): string {
-  return execFileSync('git', [...args], {
+  return execFileSync('git', ['-c', 'gc.auto=0', ...args], {
     cwd,
     env,
     encoding: 'utf8',
@@ -130,6 +130,18 @@ function assertSafeRelativePath(workDir: string, relPath: string): string {
     throw new Error(`Path traversal detected in orphan store: "${relPath}"`);
   }
   return resolved;
+}
+
+function removeDirSafe(dirPath: string): void {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      rmSync(dirPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 25 });
+      return;
+    } catch {
+      // macOS APFS can intermittently return ENOTEMPTY on dense .git/objects trees
+      // during a single rmSync traversal; a fresh traversal cleans remaining entries.
+    }
+  }
 }
 
 function readJsonFileIfExists(filePath: string): unknown | null {
@@ -544,7 +556,7 @@ export class OrphanBranchWorkspace {
         }
       }
     } finally {
-      rmSync(stagingDir, { recursive: true, force: true });
+      removeDirSafe(stagingDir);
     }
 
     const env = this.gitEnv(params.commitDateIso);
@@ -582,7 +594,7 @@ export class OrphanBranchWorkspace {
       return;
     }
     this.closed = true;
-    rmSync(this.workDir, { recursive: true, force: true });
+    removeDirSafe(this.workDir);
   }
 }
 

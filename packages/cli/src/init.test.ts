@@ -98,6 +98,7 @@ describe('gitreceipt init', () => {
     expect(workflow).toContain(
       `uses: ${EMBEDDED_RELEASE.workflowUsesPrefix}${EMBEDDED_RELEASE.defaultWorkflowRef} # ${EMBEDDED_RELEASE.tag}`,
     );
+    expect(workflow).toContain('theme: receipt');
 
     const cronMinute = extractExistingCronMinute(workflow);
     expect(cronMinute).not.toBeNull();
@@ -139,14 +140,14 @@ describe('gitreceipt init', () => {
     const dir = await createTempGitRepo('https://github.com/bob/bob.git');
     await writeFile(path.join(dir, 'README.md'), '# Bob\n\nSome content.\n', 'utf8');
 
-    const first = await runCli(['init', '--yes', '--theme=github', '--cwd', dir], makeDepsWithGh(false));
+    const first = await runCli(['init', '--yes', '--theme=receipt', '--cwd', dir], makeDepsWithGh(false));
     expect(first.exitCode).toBe(0);
 
     const firstWorkflow = await readFile(path.join(dir, WORKFLOW_PATH), 'utf8');
     const firstReadme = await readFile(path.join(dir, 'README.md'), 'utf8');
 
     // Second run with identical args preserves cron minute and makes no duplicate blocks
-    const second = await runCli(['init', '--yes', '--theme=github', '--cwd', dir], makeDepsWithGh(false));
+    const second = await runCli(['init', '--yes', '--theme=receipt', '--cwd', dir], makeDepsWithGh(false));
     expect(second.exitCode).toBe(0);
     expect(second.stdout).toContain('Unchanged .github/workflows/gitreceipt.yml');
     expect(second.stdout).toContain('Unchanged README.md');
@@ -163,7 +164,7 @@ describe('gitreceipt init', () => {
       [
         'init',
         '--yes',
-        '--theme=terminal',
+        '--theme=rail',
         '--min-stars=100',
         '--exclude-self-merged',
         'false',
@@ -176,7 +177,7 @@ describe('gitreceipt init', () => {
     );
     expect(third.exitCode).toBe(0);
     const thirdWorkflow = await readFile(path.join(dir, WORKFLOW_PATH), 'utf8');
-    expect(thirdWorkflow).toContain('theme: terminal');
+    expect(thirdWorkflow).toContain('theme: rail');
     expect(thirdWorkflow).toContain('min_stars: 100');
     expect(thirdWorkflow).toContain('exclude_self_merged: false');
     expect(thirdWorkflow).toContain('show_stats: true');
@@ -207,7 +208,7 @@ describe('gitreceipt init', () => {
 
   it('supports interactive 3-step prompt (theme, min-stars, README injection)', async () => {
     const dir = await createTempGitRepo('https://github.com/dave/dave.git');
-    const answers = ['swiss', '50', 'n'];
+    const answers = ['emission', '50', 'n'];
     const questions: string[] = [];
 
     const result = await runCli(['init', '--cwd', dir], {
@@ -225,7 +226,7 @@ describe('gitreceipt init', () => {
     expect(result.exitCode).toBe(0);
     expect(questions).toHaveLength(3);
     const workflow = await readFile(path.join(dir, WORKFLOW_PATH), 'utf8');
-    expect(workflow).toContain('theme: swiss');
+    expect(workflow).toContain('theme: emission');
     expect(workflow).toContain('min_stars: 50');
     expect(await fileExists(path.join(dir, 'README.md'))).toBe(false);
   });
@@ -235,6 +236,8 @@ describe('gitreceipt init', () => {
     const cases: readonly (readonly string[])[] = [
       ['init', '--unknown-flag', '--cwd', dir],
       ['init', '--yes', '--theme=neon', '--cwd', dir],
+      ['init', '--yes', '--theme=swiss', '--cwd', dir],
+      ['init', '--yes', '--theme=terminal', '--cwd', dir],
       ['init', '--yes', '--min-stars=-1', '--cwd', dir],
       ['init', '--yes', '--top-repos=0', '--cwd', dir],
       ['init', '--yes', '--top-repos=21', '--cwd', dir],

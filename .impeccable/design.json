@@ -1,0 +1,1076 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T00:18:00Z",
+  "title": "Design System: GitReceipt",
+  "extensions": {
+    "colorMeta": {
+      "archival-stamp-crimson": {
+        "role": "primary",
+        "displayName": "Archival Stamp Crimson",
+        "canonical": "#b42318",
+        "tonalRamp": [
+          "#320000",
+          "#650100",
+          "#9f160d",
+          "#cd3e2f",
+          "#f36b59",
+          "#ffa192",
+          "#ffcdc5",
+          "#ffedea"
+        ]
+      },
+      "archival-stamp-coral": {
+        "role": "primary",
+        "displayName": "Archival Stamp Coral",
+        "canonical": "#f07167",
+        "tonalRamp": [
+          "#320002",
+          "#63060a",
+          "#972624",
+          "#c34942",
+          "#e97268",
+          "#ffa096",
+          "#ffcdc7",
+          "#ffedeb"
+        ]
+      },
+      "github-merge-violet": {
+        "role": "primary",
+        "displayName": "GitHub Merge Violet",
+        "canonical": "#8250df",
+        "tonalRamp": [
+          "#1d0042",
+          "#3d0d7a",
+          "#622eb3",
+          "#8452e1",
+          "#a57fff",
+          "#c3afff",
+          "#ddd4ff",
+          "#f2efff"
+        ]
+      },
+      "github-merge-lavender": {
+        "role": "primary",
+        "displayName": "GitHub Merge Lavender",
+        "canonical": "#a371f7",
+        "tonalRamp": [
+          "#1e013e",
+          "#3f1273",
+          "#6531aa",
+          "#8854d8",
+          "#ab7dfb",
+          "#c7adff",
+          "#dfd3ff",
+          "#f3efff"
+        ]
+      },
+      "emission-amber-gold": {
+        "role": "primary",
+        "displayName": "Emission Amber Gold",
+        "canonical": "#f5c451",
+        "tonalRamp": [
+          "#1e1400",
+          "#423000",
+          "#6c5000",
+          "#967100",
+          "#c09420",
+          "#ddb969",
+          "#efd8a8",
+          "#fcf1d9"
+        ]
+      },
+      "emission-ochre-gold": {
+        "role": "primary",
+        "displayName": "Emission Ochre Gold",
+        "canonical": "#8f5400",
+        "tonalRamp": [
+          "#241100",
+          "#4b2a00",
+          "#7b4700",
+          "#a46822",
+          "#c98d50",
+          "#e5b383",
+          "#f5d4b6",
+          "#ffefe0"
+        ]
+      },
+      "rail-cobalt-blue": {
+        "role": "primary",
+        "displayName": "Rail Cobalt Blue",
+        "canonical": "#0969da",
+        "tonalRamp": [
+          "#001436",
+          "#00306c",
+          "#0050ad",
+          "#1a73e4",
+          "#549bff",
+          "#94c0ff",
+          "#c5ddff",
+          "#eaf3ff"
+        ]
+      },
+      "rail-sky-blue": {
+        "role": "primary",
+        "displayName": "Rail Sky Blue",
+        "canonical": "#58a6ff",
+        "tonalRamp": [
+          "#001631",
+          "#003264",
+          "#0055a0",
+          "#2878ce",
+          "#569ef1",
+          "#8ec2ff",
+          "#c2deff",
+          "#e9f3ff"
+        ]
+      },
+      "spectral-cyan": {
+        "role": "secondary",
+        "displayName": "Spectral Cyan",
+        "canonical": "#38bdf8",
+        "tonalRamp": [
+          "#001925",
+          "#00384f",
+          "#005d80",
+          "#0082b1",
+          "#2aa8de",
+          "#72caf7",
+          "#b0e3ff",
+          "#e3f5ff"
+        ]
+      },
+      "spectral-emerald": {
+        "role": "secondary",
+        "displayName": "Spectral Emerald",
+        "canonical": "#34d399",
+        "tonalRamp": [
+          "#001c10",
+          "#003d29",
+          "#006646",
+          "#008d62",
+          "#18b682",
+          "#6fd5a8",
+          "#aeebcd",
+          "#ddfaeb"
+        ]
+      },
+      "spectral-rose": {
+        "role": "secondary",
+        "displayName": "Spectral Rose",
+        "canonical": "#fb7185",
+        "tonalRamp": [
+          "#31000b",
+          "#64001f",
+          "#991c3b",
+          "#c6415a",
+          "#ec6c7e",
+          "#ff9ea8",
+          "#ffcccf",
+          "#ffedee"
+        ]
+      },
+      "spectral-amber": {
+        "role": "secondary",
+        "displayName": "Spectral Amber",
+        "canonical": "#f59e0b",
+        "tonalRamp": [
+          "#221200",
+          "#492b00",
+          "#774a00",
+          "#a56800",
+          "#d58800",
+          "#f1af5d",
+          "#fdd2a2",
+          "#ffefdd"
+        ]
+      },
+      "thermal-paper": {
+        "role": "neutral",
+        "displayName": "Thermal Paper",
+        "canonical": "#faf7f0",
+        "tonalRamp": [
+          "#171613",
+          "#34332e",
+          "#575550",
+          "#7a7771",
+          "#9e9b95",
+          "#c0bdb8",
+          "#dcdad7",
+          "#f2f2f0"
+        ]
+      },
+      "thermal-rule": {
+        "role": "neutral",
+        "displayName": "Thermal Rule",
+        "canonical": "#ddd6c7",
+        "tonalRamp": [
+          "#181610",
+          "#373229",
+          "#5a5549",
+          "#7d7769",
+          "#a19b8d",
+          "#c2bdb2",
+          "#dedad3",
+          "#f3f2ee"
+        ]
+      },
+      "thermal-ink": {
+        "role": "neutral",
+        "displayName": "Thermal Ink",
+        "canonical": "#1b1917",
+        "tonalRamp": [
+          "#171615",
+          "#343231",
+          "#575552",
+          "#797774",
+          "#9d9b98",
+          "#bfbdbb",
+          "#dcdad9",
+          "#f2f2f1"
+        ]
+      },
+      "thermal-secondary": {
+        "role": "neutral",
+        "displayName": "Thermal Secondary",
+        "canonical": "#544f47",
+        "tonalRamp": [
+          "#181612",
+          "#36322c",
+          "#59554d",
+          "#7c776e",
+          "#a09b92",
+          "#c1bdb6",
+          "#dddad6",
+          "#f3f1ef"
+        ]
+      },
+      "thermal-muted": {
+        "role": "neutral",
+        "displayName": "Thermal Muted",
+        "canonical": "#686258",
+        "tonalRamp": [
+          "#181611",
+          "#36322b",
+          "#5a544b",
+          "#7d776c",
+          "#a19a90",
+          "#c2bdb4",
+          "#dddad5",
+          "#f3f1ef"
+        ]
+      },
+      "carbon-paper": {
+        "role": "neutral",
+        "displayName": "Carbon Paper",
+        "canonical": "#151619",
+        "tonalRamp": [
+          "#151618",
+          "#323335",
+          "#545559",
+          "#76777b",
+          "#9a9b9f",
+          "#bcbdc1",
+          "#dadbdd",
+          "#f1f2f3"
+        ]
+      },
+      "carbon-rule": {
+        "role": "neutral",
+        "displayName": "Carbon Rule",
+        "canonical": "#2a2d34",
+        "tonalRamp": [
+          "#141619",
+          "#303338",
+          "#52555d",
+          "#747780",
+          "#989ba3",
+          "#bbbec4",
+          "#d9dbdf",
+          "#f1f2f4"
+        ]
+      },
+      "carbon-ink": {
+        "role": "neutral",
+        "displayName": "Carbon Ink",
+        "canonical": "#eae6dd",
+        "tonalRamp": [
+          "#171612",
+          "#35332d",
+          "#58554e",
+          "#7b776f",
+          "#9e9b93",
+          "#c0bdb7",
+          "#dcdad6",
+          "#f3f2ef"
+        ]
+      },
+      "carbon-secondary": {
+        "role": "neutral",
+        "displayName": "Carbon Secondary",
+        "canonical": "#a5a9b4",
+        "tonalRamp": [
+          "#14161a",
+          "#30333a",
+          "#52555e",
+          "#737781",
+          "#979ba5",
+          "#babdc6",
+          "#d8dbe0",
+          "#f1f2f4"
+        ]
+      },
+      "carbon-muted": {
+        "role": "neutral",
+        "displayName": "Carbon Muted",
+        "canonical": "#8b8f9a",
+        "tonalRamp": [
+          "#14161a",
+          "#30333a",
+          "#52555e",
+          "#737782",
+          "#979ba6",
+          "#babdc6",
+          "#d8dbe0",
+          "#f1f2f5"
+        ]
+      },
+      "github-canvas-light": {
+        "role": "neutral",
+        "displayName": "GitHub Canvas Light",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#161616",
+          "#333333",
+          "#555555",
+          "#777777",
+          "#9b9b9b",
+          "#bebebe",
+          "#dbdbdb",
+          "#f2f2f2"
+        ]
+      },
+      "github-header-light": {
+        "role": "neutral",
+        "displayName": "GitHub Header Light",
+        "canonical": "#f6f8fa",
+        "tonalRamp": [
+          "#151617",
+          "#323334",
+          "#545557",
+          "#767779",
+          "#9a9b9d",
+          "#bcbebf",
+          "#dadbdc",
+          "#f1f2f2"
+        ]
+      },
+      "github-border-light": {
+        "role": "neutral",
+        "displayName": "GitHub Border Light",
+        "canonical": "#d0d7de",
+        "tonalRamp": [
+          "#141619",
+          "#2f3338",
+          "#50565c",
+          "#72787e",
+          "#969ca2",
+          "#b9bec4",
+          "#d8dbde",
+          "#f0f2f4"
+        ]
+      },
+      "github-divider-light": {
+        "role": "neutral",
+        "displayName": "GitHub Divider Light",
+        "canonical": "#d8dee4",
+        "tonalRamp": [
+          "#141619",
+          "#303337",
+          "#51565b",
+          "#73787d",
+          "#979ca1",
+          "#babec3",
+          "#d8dbde",
+          "#f0f2f3"
+        ]
+      },
+      "github-ink-light": {
+        "role": "neutral",
+        "displayName": "GitHub Ink Light",
+        "canonical": "#1f2328",
+        "tonalRamp": [
+          "#141619",
+          "#303337",
+          "#51565b",
+          "#73787e",
+          "#979ca2",
+          "#babec3",
+          "#d8dbde",
+          "#f0f2f3"
+        ]
+      },
+      "github-secondary-light": {
+        "role": "neutral",
+        "displayName": "GitHub Secondary Light",
+        "canonical": "#59636e",
+        "tonalRamp": [
+          "#12171b",
+          "#2d343b",
+          "#4d5660",
+          "#6e7984",
+          "#929da8",
+          "#b6bfc8",
+          "#d6dbe1",
+          "#eff2f5"
+        ]
+      },
+      "github-muted-light": {
+        "role": "neutral",
+        "displayName": "GitHub Muted Light",
+        "canonical": "#6e7781",
+        "tonalRamp": [
+          "#13161b",
+          "#2d343a",
+          "#4e565f",
+          "#6f7882",
+          "#949ca6",
+          "#b7bfc7",
+          "#d6dbe1",
+          "#f0f2f5"
+        ]
+      },
+      "github-counter-fill-light": {
+        "role": "neutral",
+        "displayName": "GitHub Counter Fill Light",
+        "canonical": "#afb8c1",
+        "tonalRamp": [
+          "#13161a",
+          "#2e3439",
+          "#4f565e",
+          "#707881",
+          "#949ca5",
+          "#b8bfc5",
+          "#d7dbe0",
+          "#f0f2f4"
+        ]
+      },
+      "github-canvas-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Canvas Dark",
+        "canonical": "#0d1117",
+        "tonalRamp": [
+          "#14161a",
+          "#2f3339",
+          "#51565d",
+          "#727880",
+          "#969ca4",
+          "#babec5",
+          "#d8dbdf",
+          "#f0f2f4"
+        ]
+      },
+      "github-header-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Header Dark",
+        "canonical": "#161b22",
+        "tonalRamp": [
+          "#14161a",
+          "#2f3339",
+          "#50565e",
+          "#727881",
+          "#969ca5",
+          "#b9bec6",
+          "#d8dbe0",
+          "#f0f2f4"
+        ]
+      },
+      "github-border-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Border Dark",
+        "canonical": "#30363d",
+        "tonalRamp": [
+          "#13161a",
+          "#2f3339",
+          "#50565d",
+          "#717880",
+          "#959ca4",
+          "#b9bec5",
+          "#d7dbdf",
+          "#f0f2f4"
+        ]
+      },
+      "github-divider-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Divider Dark",
+        "canonical": "#21262d",
+        "tonalRamp": [
+          "#14161a",
+          "#2f3339",
+          "#50565d",
+          "#727880",
+          "#969ca4",
+          "#b9bec5",
+          "#d8dbdf",
+          "#f0f2f4"
+        ]
+      },
+      "github-ink-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Ink Dark",
+        "canonical": "#e6edf3",
+        "tonalRamp": [
+          "#141619",
+          "#2f3337",
+          "#51565b",
+          "#72787e",
+          "#969ca1",
+          "#b9bec3",
+          "#d8dbde",
+          "#f0f2f3"
+        ]
+      },
+      "github-secondary-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Secondary Dark",
+        "canonical": "#8b949e",
+        "tonalRamp": [
+          "#13161a",
+          "#2e333a",
+          "#4e565f",
+          "#707882",
+          "#949ca6",
+          "#b7bfc7",
+          "#d7dbe0",
+          "#f0f2f5"
+        ]
+      },
+      "github-muted-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Muted Dark",
+        "canonical": "#7d8590",
+        "tonalRamp": [
+          "#13161b",
+          "#2e333b",
+          "#4f565f",
+          "#707883",
+          "#949ca7",
+          "#b8bec7",
+          "#d7dbe1",
+          "#f0f2f5"
+        ]
+      },
+      "github-counter-fill-dark": {
+        "role": "neutral",
+        "displayName": "GitHub Counter Fill Dark",
+        "canonical": "#6e7681",
+        "tonalRamp": [
+          "#13161b",
+          "#2e333b",
+          "#4f5660",
+          "#707883",
+          "#949ca7",
+          "#b8bec7",
+          "#d7dbe1",
+          "#f0f2f5"
+        ]
+      },
+      "lab-paper-light": {
+        "role": "neutral",
+        "displayName": "Lab Paper Light",
+        "canonical": "#f7f6f2",
+        "tonalRamp": [
+          "#161615",
+          "#333330",
+          "#565552",
+          "#787774",
+          "#9c9b98",
+          "#bebebb",
+          "#dbdbd9",
+          "#f2f2f1"
+        ]
+      },
+      "lab-band-light": {
+        "role": "neutral",
+        "displayName": "Lab Band Light",
+        "canonical": "#efede6",
+        "tonalRamp": [
+          "#171613",
+          "#34332f",
+          "#575550",
+          "#797771",
+          "#9d9b95",
+          "#bfbeb9",
+          "#dcdbd7",
+          "#f2f2f0"
+        ]
+      },
+      "lab-band-inner-light": {
+        "role": "neutral",
+        "displayName": "Lab Band Inner Light",
+        "canonical": "#f9f8f4",
+        "tonalRamp": [
+          "#161615",
+          "#333330",
+          "#565552",
+          "#787774",
+          "#9c9b98",
+          "#bebebb",
+          "#dbdbd9",
+          "#f2f2f1"
+        ]
+      },
+      "lab-border-light": {
+        "role": "neutral",
+        "displayName": "Lab Border Light",
+        "canonical": "#dcd8ce",
+        "tonalRamp": [
+          "#171612",
+          "#35332d",
+          "#58554d",
+          "#7b776e",
+          "#9f9b92",
+          "#c0bdb6",
+          "#dcdad6",
+          "#f3f2ef"
+        ]
+      },
+      "lab-divider-light": {
+        "role": "neutral",
+        "displayName": "Lab Divider Light",
+        "canonical": "#e4e0d5",
+        "tonalRamp": [
+          "#171612",
+          "#35332c",
+          "#58554c",
+          "#7b776d",
+          "#9f9b91",
+          "#c0bdb5",
+          "#dcdbd5",
+          "#f3f2ef"
+        ]
+      },
+      "lab-rail-light": {
+        "role": "neutral",
+        "displayName": "Lab Rail Light",
+        "canonical": "#b4afa2",
+        "tonalRamp": [
+          "#181611",
+          "#36332a",
+          "#59554a",
+          "#7c776b",
+          "#a09b8f",
+          "#c1bdb3",
+          "#dddad4",
+          "#f3f2ee"
+        ]
+      },
+      "lab-ink-light": {
+        "role": "neutral",
+        "displayName": "Lab Ink Light",
+        "canonical": "#18191c",
+        "tonalRamp": [
+          "#151618",
+          "#323335",
+          "#545559",
+          "#76777b",
+          "#9a9b9f",
+          "#bcbdc1",
+          "#dadbdd",
+          "#f1f2f3"
+        ]
+      },
+      "lab-secondary-light": {
+        "role": "neutral",
+        "displayName": "Lab Secondary Light",
+        "canonical": "#4b4942",
+        "tonalRamp": [
+          "#171613",
+          "#34332e",
+          "#57554e",
+          "#7a7770",
+          "#9d9b94",
+          "#bfbeb7",
+          "#dcdbd7",
+          "#f2f2f0"
+        ]
+      },
+      "lab-muted-light": {
+        "role": "neutral",
+        "displayName": "Lab Muted Light",
+        "canonical": "#646159",
+        "tonalRamp": [
+          "#171612",
+          "#35332d",
+          "#58554e",
+          "#7a776f",
+          "#9e9b93",
+          "#c0bdb7",
+          "#dcdbd6",
+          "#f2f2ef"
+        ]
+      },
+      "lab-slate-dark": {
+        "role": "neutral",
+        "displayName": "Lab Slate Dark",
+        "canonical": "#0f1115",
+        "tonalRamp": [
+          "#151618",
+          "#313336",
+          "#53555a",
+          "#75777d",
+          "#999ba1",
+          "#bbbec2",
+          "#d9dbde",
+          "#f1f2f3"
+        ]
+      },
+      "lab-band-dark": {
+        "role": "neutral",
+        "displayName": "Lab Band Dark",
+        "canonical": "#13161c",
+        "tonalRamp": [
+          "#141619",
+          "#303338",
+          "#52555c",
+          "#73777f",
+          "#979ba3",
+          "#babec4",
+          "#d9dbdf",
+          "#f1f2f4"
+        ]
+      },
+      "lab-band-inner-dark": {
+        "role": "neutral",
+        "displayName": "Lab Band Inner Dark",
+        "canonical": "#0b0d11",
+        "tonalRamp": [
+          "#151618",
+          "#313337",
+          "#53555a",
+          "#75777d",
+          "#999ba1",
+          "#bbbec2",
+          "#d9dbde",
+          "#f1f2f3"
+        ]
+      },
+      "lab-border-dark": {
+        "role": "neutral",
+        "displayName": "Lab Border Dark",
+        "canonical": "#252932",
+        "tonalRamp": [
+          "#14161b",
+          "#30333a",
+          "#51555f",
+          "#727782",
+          "#979ba6",
+          "#babec7",
+          "#d8dbe0",
+          "#f0f2f5"
+        ]
+      },
+      "lab-divider-dark": {
+        "role": "neutral",
+        "displayName": "Lab Divider Dark",
+        "canonical": "#1d2129",
+        "tonalRamp": [
+          "#14161a",
+          "#30333a",
+          "#51555e",
+          "#727781",
+          "#969ba5",
+          "#babec6",
+          "#d8dbe0",
+          "#f0f2f4"
+        ]
+      },
+      "lab-rail-dark": {
+        "role": "neutral",
+        "displayName": "Lab Rail Dark",
+        "canonical": "#3c4352",
+        "tonalRamp": [
+          "#13161d",
+          "#2e333e",
+          "#4e5564",
+          "#707788",
+          "#949bac",
+          "#b7becc",
+          "#d6dbe4",
+          "#f0f2f6"
+        ]
+      },
+      "lab-ink-dark": {
+        "role": "neutral",
+        "displayName": "Lab Ink Dark",
+        "canonical": "#e8e4dc",
+        "tonalRamp": [
+          "#171613",
+          "#35332e",
+          "#58554f",
+          "#7a7770",
+          "#9e9b94",
+          "#c0bdb7",
+          "#dcdad7",
+          "#f3f2f0"
+        ]
+      },
+      "lab-secondary-dark": {
+        "role": "neutral",
+        "displayName": "Lab Secondary Dark",
+        "canonical": "#a3aab8",
+        "tonalRamp": [
+          "#13161c",
+          "#2e333c",
+          "#505561",
+          "#717885",
+          "#959ba8",
+          "#b8bec9",
+          "#d7dbe2",
+          "#f0f2f5"
+        ]
+      },
+      "lab-muted-dark": {
+        "role": "neutral",
+        "displayName": "Lab Muted Dark",
+        "canonical": "#868d9b",
+        "tonalRamp": [
+          "#13161c",
+          "#2e333c",
+          "#4f5561",
+          "#717885",
+          "#959ba9",
+          "#b8bec9",
+          "#d7dbe2",
+          "#f0f2f5"
+        ]
+      },
+      "rail-ink-light": {
+        "role": "neutral",
+        "displayName": "Rail Ink Light",
+        "canonical": "#18181b",
+        "tonalRamp": [
+          "#161617",
+          "#323235",
+          "#555558",
+          "#77777b",
+          "#9b9b9f",
+          "#bdbdc0",
+          "#dadadc",
+          "#f2f2f3"
+        ]
+      },
+      "rail-divider-light": {
+        "role": "neutral",
+        "displayName": "Rail Divider Light",
+        "canonical": "#e4e4e7",
+        "tonalRamp": [
+          "#161617",
+          "#333334",
+          "#555557",
+          "#77777a",
+          "#9b9b9e",
+          "#bdbdc0",
+          "#dadadc",
+          "#f2f2f2"
+        ]
+      },
+      "rail-secondary-light": {
+        "role": "neutral",
+        "displayName": "Rail Secondary Light",
+        "canonical": "#52525b",
+        "tonalRamp": [
+          "#16161a",
+          "#323239",
+          "#54545d",
+          "#767680",
+          "#9a9aa4",
+          "#bdbdc5",
+          "#dadadf",
+          "#f1f1f4"
+        ]
+      },
+      "rail-muted-light": {
+        "role": "neutral",
+        "displayName": "Rail Muted Light",
+        "canonical": "#656d76",
+        "tonalRamp": [
+          "#13161a",
+          "#2e333a",
+          "#4f565e",
+          "#707881",
+          "#949ca5",
+          "#b8bec6",
+          "#d7dbe0",
+          "#f0f2f4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Rail left-column hero numeral (External Merged PRs count, stepping down to 36px at 4-5 digits and 28px at 6+ digits)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Receipt masthead (GITRECEIPT with 4px tracking) and bold EXTERNAL MERGED PRS grand total figure."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "GitHub Box header title (External Merged PRs) and Rail primary column label."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary repository names in GitHub Box (600) and Rail split ledger (600 lead row, 400 secondary rows)."
+      },
+      "body-mono": {
+        "displayName": "Body Mono",
+        "purpose": "Tabular rows in Receipt and Emission (repositories, counts, stars) and left-column metadata facts in Rail."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "GitHub Box header summary, language column, merged count badges, and quiet footer sync text."
+      },
+      "label-mono": {
+        "displayName": "Label Mono",
+        "purpose": "Uppercase table headers, subtitles, barcode captions, Emission spectral codes, and quiet filter/unsigned-stats disclosures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "flat-svg",
+        "value": "none",
+        "purpose": "All four GitReceipt SVG themes are strictly flat with zero drop shadows or SVG blur filters; visual planes rely solely on 0.75px-1.5px hairline rules and single-step tonal bands."
+      }
+    ],
+    "motion": [
+      {
+        "name": "static-camo",
+        "value": "none",
+        "purpose": "GitHub camo static SVG profile cards forbid CSS animations and transitions; all rendered card states are 100% static."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "receipt-slip",
+        "value": "348px"
+      },
+      {
+        "name": "ledger-band",
+        "value": "780px"
+      },
+      {
+        "name": "github-readme-column",
+        "value": "896px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Thermal Receipt Slip (Light)",
+      "kind": "card",
+      "refersTo": "card-receipt-light",
+      "description": "Default flagship 348px archival thermal-paper ledger with 0.75px-inset sawtooth contour, crimson attestation stamp, and deterministic Code-128 vector barcode.",
+      "html": "<div class=\"ds-receipt-wrap ds-receipt-light\" tabindex=\"0\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"348\" height=\"368\" viewBox=\"0 0 348 368\" role=\"img\" aria-label=\"GitReceipt thermal slip light\"><path d=\"M 0.75 6.75 L 6.72 0.75 L 12.7 6.75 L 18.67 0.75 L 24.65 6.75 L 30.62 0.75 L 36.59 6.75 L 42.57 0.75 L 48.54 6.75 L 54.52 0.75 L 60.49 6.75 L 66.47 0.75 L 72.44 6.75 L 78.41 0.75 L 84.39 6.75 L 90.36 0.75 L 96.34 6.75 L 102.31 0.75 L 108.28 6.75 L 114.26 0.75 L 120.23 6.75 L 126.21 0.75 L 132.18 6.75 L 138.16 0.75 L 144.13 6.75 L 150.1 0.75 L 156.08 6.75 L 162.05 0.75 L 168.03 6.75 L 174 0.75 L 179.97 6.75 L 185.95 0.75 L 191.92 6.75 L 197.9 0.75 L 203.87 6.75 L 209.84 0.75 L 215.82 6.75 L 221.79 0.75 L 227.77 6.75 L 233.74 0.75 L 239.72 6.75 L 245.69 0.75 L 251.66 6.75 L 257.64 0.75 L 263.61 6.75 L 269.59 0.75 L 275.56 6.75 L 281.53 0.75 L 287.51 6.75 L 293.48 0.75 L 299.46 6.75 L 305.43 0.75 L 311.41 6.75 L 317.38 0.75 L 323.35 6.75 L 329.33 0.75 L 335.3 6.75 L 341.28 0.75 L 347.25 6.75 L 347.25 361.25 L 341.28 367.25 L 335.3 361.25 L 329.33 367.25 L 323.35 361.25 L 317.38 367.25 L 311.41 361.25 L 305.43 367.25 L 299.46 361.25 L 293.48 367.25 L 287.51 361.25 L 281.53 367.25 L 275.56 361.25 L 269.59 367.25 L 263.61 361.25 L 257.64 367.25 L 251.66 361.25 L 245.69 367.25 L 239.72 361.25 L 233.74 367.25 L 227.77 361.25 L 221.79 367.25 L 215.82 361.25 L 209.84 367.25 L 203.87 361.25 L 197.9 367.25 L 191.92 361.25 L 185.95 367.25 L 179.97 361.25 L 174 367.25 L 168.03 361.25 L 162.05 367.25 L 156.08 361.25 L 150.1 367.25 L 144.13 361.25 L 138.16 367.25 L 132.18 361.25 L 126.21 367.25 L 120.23 361.25 L 114.26 367.25 L 108.28 361.25 L 102.31 367.25 L 96.34 361.25 L 90.36 367.25 L 84.39 361.25 L 78.41 367.25 L 72.44 361.25 L 66.47 367.25 L 60.49 361.25 L 54.52 367.25 L 48.54 361.25 L 42.57 367.25 L 36.59 361.25 L 30.62 367.25 L 24.65 361.25 L 18.67 367.25 L 12.7 361.25 L 6.72 367.25 L 0.75 361.25 Z\" fill=\"#faf7f0\" stroke=\"#ddd6c7\" stroke-width=\"1\"/><text x=\"174\" y=\"38\" text-anchor=\"middle\" font-family=\"ui-monospace, SFMono-Regular, Menlo, monospace\" font-size=\"15\" font-weight=\"700\" letter-spacing=\"4\" fill=\"#1b1917\">GITRECEIPT</text><text x=\"174\" y=\"53\" text-anchor=\"middle\" font-family=\"ui-monospace, SFMono-Regular, Menlo, monospace\" font-size=\"9\" letter-spacing=\"1.2\" fill=\"#544f47\">EXTERNAL OPEN-SOURCE PR LEDGER</text><line x1=\"22\" y1=\"66\" x2=\"326\" y2=\"66\" stroke=\"#ddd6c7\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"22\" y=\"84\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#544f47\">CONTRIBUTOR</text><text x=\"326\" y=\"84\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" font-weight=\"600\" fill=\"#1b1917\">@alice</text><text x=\"22\" y=\"100\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#544f47\">SYNCED</text><text x=\"326\" y=\"100\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#1b1917\">2026-12-18</text><text x=\"22\" y=\"116\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#544f47\">ATTESTATION</text><text x=\"326\" y=\"116\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" font-weight=\"600\" fill=\"#b42318\">SIGSTORE · HEAD #1</text><line x1=\"22\" y1=\"128\" x2=\"326\" y2=\"128\" stroke=\"#ddd6c7\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"22\" y=\"143\" font-family=\"ui-monospace, monospace\" font-size=\"9\" letter-spacing=\"0.8\" fill=\"#686258\">REPOSITORY</text><text x=\"282\" y=\"143\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"9\" letter-spacing=\"0.8\" fill=\"#686258\">PRS</text><text x=\"326\" y=\"143\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"9\" letter-spacing=\"0.8\" fill=\"#686258\">STARS</text><line x1=\"22\" y1=\"150\" x2=\"326\" y2=\"150\" stroke=\"#ddd6c7\" stroke-width=\"0.75\"/><text x=\"22\" y=\"166\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#1b1917\">vercel/next.js</text><text x=\"282\" y=\"166\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" font-weight=\"600\" fill=\"#1b1917\">03</text><text x=\"326\" y=\"166\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#544f47\">132k</text><text x=\"22\" y=\"190\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#1b1917\">org/legacy-lib<tspan fill=\"#686258\" font-size=\"9.5\"> [ARC]</tspan></text><text x=\"282\" y=\"190\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" font-weight=\"600\" fill=\"#1b1917\">01</text><text x=\"326\" y=\"190\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#544f47\">1.6k</text><line x1=\"22\" y1=\"210\" x2=\"326\" y2=\"210\" stroke=\"#1b1917\" stroke-width=\"0.75\" opacity=\"0.35\"/><line x1=\"22\" y1=\"213\" x2=\"326\" y2=\"213\" stroke=\"#1b1917\" stroke-width=\"0.75\" opacity=\"0.35\"/><text x=\"22\" y=\"235\" font-family=\"ui-monospace, monospace\" font-size=\"11.5\" font-weight=\"700\" fill=\"#1b1917\">EXTERNAL MERGED PRS</text><text x=\"326\" y=\"235\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"15\" font-weight=\"700\" fill=\"#1b1917\">04</text><text x=\"22\" y=\"254\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#544f47\">UPSTREAM ALIVE</text><text x=\"326\" y=\"254\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#1b1917\">1/2 (1 ARC)</text><line x1=\"22\" y1=\"274\" x2=\"326\" y2=\"274\" stroke=\"#ddd6c7\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"174\" y=\"288\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"8.5\" letter-spacing=\"1\" fill=\"#686258\">OFFLINE VERIFIABLE SNAPSHOT</text><rect x=\"44\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"57\" y=\"298\" width=\"3\" height=\"28\" fill=\"#1b1917\"/><rect x=\"70\" y=\"298\" width=\"3\" height=\"28\" fill=\"#1b1917\"/><rect x=\"80\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"93\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"109\" y=\"298\" width=\"3\" height=\"28\" fill=\"#1b1917\"/><rect x=\"122\" y=\"298\" width=\"3\" height=\"28\" fill=\"#1b1917\"/><rect x=\"135\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"148\" y=\"298\" width=\"3\" height=\"28\" fill=\"#1b1917\"/><rect x=\"161\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"174\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"187\" y=\"298\" width=\"3\" height=\"28\" fill=\"#1b1917\"/><rect x=\"200\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"213\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><rect x=\"226\" y=\"298\" width=\"3\" height=\"28\" fill=\"#1b1917\"/><rect x=\"239\" y=\"298\" width=\"6\" height=\"28\" fill=\"#1b1917\"/><text x=\"174\" y=\"344\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"9.5\" letter-spacing=\"2\" fill=\"#544f47\">9F4C-2B1A · HEAD-001</text></svg></div>",
+      "css": ".ds-receipt-wrap { display: inline-block; line-height: 0; cursor: pointer; outline: none; } .ds-receipt-wrap:hover { opacity: 0.96; } .ds-receipt-wrap:focus-visible { outline: 2px solid #b42318; outline-offset: 4px; } .ds-receipt-wrap:active { opacity: 0.92; }"
+    },
+    {
+      "name": "Thermal Receipt Slip (Dark)",
+      "kind": "card",
+      "refersTo": "card-receipt-dark",
+      "description": "Dark-mode 348px carbon-paper archival receipt tuned for GitHub #0d1117 canvas with #f07167 coral attestation stamp and WCAG AA inks.",
+      "html": "<div class=\"ds-receipt-wrap ds-receipt-dark\" tabindex=\"0\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"348\" height=\"368\" viewBox=\"0 0 348 368\" role=\"img\" aria-label=\"GitReceipt thermal slip dark\"><path d=\"M 0.75 6.75 L 6.72 0.75 L 12.7 6.75 L 18.67 0.75 L 24.65 6.75 L 30.62 0.75 L 36.59 6.75 L 42.57 0.75 L 48.54 6.75 L 54.52 0.75 L 60.49 6.75 L 66.47 0.75 L 72.44 6.75 L 78.41 0.75 L 84.39 6.75 L 90.36 0.75 L 96.34 6.75 L 102.31 0.75 L 108.28 6.75 L 114.26 0.75 L 120.23 6.75 L 126.21 0.75 L 132.18 6.75 L 138.16 0.75 L 144.13 6.75 L 150.1 0.75 L 156.08 6.75 L 162.05 0.75 L 168.03 6.75 L 174 0.75 L 179.97 6.75 L 185.95 0.75 L 191.92 6.75 L 197.9 0.75 L 203.87 6.75 L 209.84 0.75 L 215.82 6.75 L 221.79 0.75 L 227.77 6.75 L 233.74 0.75 L 239.72 6.75 L 245.69 0.75 L 251.66 6.75 L 257.64 0.75 L 263.61 6.75 L 269.59 0.75 L 275.56 6.75 L 281.53 0.75 L 287.51 6.75 L 293.48 0.75 L 299.46 6.75 L 305.43 0.75 L 311.41 6.75 L 317.38 0.75 L 323.35 6.75 L 329.33 0.75 L 335.3 6.75 L 341.28 0.75 L 347.25 6.75 L 347.25 361.25 L 341.28 367.25 L 335.3 361.25 L 329.33 367.25 L 323.35 361.25 L 317.38 367.25 L 311.41 361.25 L 305.43 367.25 L 299.46 361.25 L 293.48 367.25 L 287.51 361.25 L 281.53 367.25 L 275.56 361.25 L 269.59 367.25 L 263.61 361.25 L 257.64 367.25 L 251.66 361.25 L 245.69 367.25 L 239.72 361.25 L 233.74 367.25 L 227.77 361.25 L 221.79 367.25 L 215.82 361.25 L 209.84 367.25 L 203.87 361.25 L 197.9 367.25 L 191.92 361.25 L 185.95 367.25 L 179.97 361.25 L 174 367.25 L 168.03 361.25 L 162.05 367.25 L 156.08 361.25 L 150.1 367.25 L 144.13 361.25 L 138.16 367.25 L 132.18 361.25 L 126.21 367.25 L 120.23 361.25 L 114.26 367.25 L 108.28 361.25 L 102.31 367.25 L 96.34 361.25 L 90.36 367.25 L 84.39 361.25 L 78.41 367.25 L 72.44 361.25 L 66.47 367.25 L 60.49 361.25 L 54.52 367.25 L 48.54 361.25 L 42.57 367.25 L 36.59 361.25 L 30.62 367.25 L 24.65 361.25 L 18.67 367.25 L 12.7 361.25 L 6.72 367.25 L 0.75 361.25 Z\" fill=\"#151619\" stroke=\"#2a2d34\" stroke-width=\"1\"/><text x=\"174\" y=\"38\" text-anchor=\"middle\" font-family=\"ui-monospace, SFMono-Regular, Menlo, monospace\" font-size=\"15\" font-weight=\"700\" letter-spacing=\"4\" fill=\"#eae6dd\">GITRECEIPT</text><text x=\"174\" y=\"53\" text-anchor=\"middle\" font-family=\"ui-monospace, SFMono-Regular, Menlo, monospace\" font-size=\"9\" letter-spacing=\"1.2\" fill=\"#a5a9b4\">EXTERNAL OPEN-SOURCE PR LEDGER</text><line x1=\"22\" y1=\"66\" x2=\"326\" y2=\"66\" stroke=\"#2a2d34\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"22\" y=\"84\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#a5a9b4\">CONTRIBUTOR</text><text x=\"326\" y=\"84\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" font-weight=\"600\" fill=\"#eae6dd\">@alice</text><text x=\"22\" y=\"100\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#a5a9b4\">SYNCED</text><text x=\"326\" y=\"100\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#eae6dd\">2026-12-18</text><text x=\"22\" y=\"116\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#a5a9b4\">ATTESTATION</text><text x=\"326\" y=\"116\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" font-weight=\"600\" fill=\"#f07167\">SIGSTORE · HEAD #1</text><line x1=\"22\" y1=\"128\" x2=\"326\" y2=\"128\" stroke=\"#2a2d34\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"22\" y=\"143\" font-family=\"ui-monospace, monospace\" font-size=\"9\" letter-spacing=\"0.8\" fill=\"#8b8f9a\">REPOSITORY</text><text x=\"282\" y=\"143\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"9\" letter-spacing=\"0.8\" fill=\"#8b8f9a\">PRS</text><text x=\"326\" y=\"143\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"9\" letter-spacing=\"0.8\" fill=\"#8b8f9a\">STARS</text><line x1=\"22\" y1=\"150\" x2=\"326\" y2=\"150\" stroke=\"#2a2d34\" stroke-width=\"0.75\"/><text x=\"22\" y=\"166\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#eae6dd\">vercel/next.js</text><text x=\"282\" y=\"166\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" font-weight=\"600\" fill=\"#eae6dd\">03</text><text x=\"326\" y=\"166\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#a5a9b4\">132k</text><text x=\"22\" y=\"190\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#eae6dd\">org/legacy-lib<tspan fill=\"#8b8f9a\" font-size=\"9.5\"> [ARC]</tspan></text><text x=\"282\" y=\"190\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" font-weight=\"600\" fill=\"#eae6dd\">01</text><text x=\"326\" y=\"190\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#a5a9b4\">1.6k</text><line x1=\"22\" y1=\"210\" x2=\"326\" y2=\"210\" stroke=\"#eae6dd\" stroke-width=\"0.75\" opacity=\"0.35\"/><line x1=\"22\" y1=\"213\" x2=\"326\" y2=\"213\" stroke=\"#eae6dd\" stroke-width=\"0.75\" opacity=\"0.35\"/><text x=\"22\" y=\"235\" font-family=\"ui-monospace, monospace\" font-size=\"11.5\" font-weight=\"700\" fill=\"#eae6dd\">EXTERNAL MERGED PRS</text><text x=\"326\" y=\"235\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"15\" font-weight=\"700\" fill=\"#eae6dd\">04</text><text x=\"22\" y=\"254\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#a5a9b4\">UPSTREAM ALIVE</text><text x=\"326\" y=\"254\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#eae6dd\">1/2 (1 ARC)</text><line x1=\"22\" y1=\"274\" x2=\"326\" y2=\"274\" stroke=\"#2a2d34\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"174\" y=\"288\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"8.5\" letter-spacing=\"1\" fill=\"#8b8f9a\">OFFLINE VERIFIABLE SNAPSHOT</text><rect x=\"44\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"57\" y=\"298\" width=\"3\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"70\" y=\"298\" width=\"3\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"80\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"93\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"109\" y=\"298\" width=\"3\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"122\" y=\"298\" width=\"3\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"135\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"148\" y=\"298\" width=\"3\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"161\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"174\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"187\" y=\"298\" width=\"3\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"200\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"213\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"226\" y=\"298\" width=\"3\" height=\"28\" fill=\"#eae6dd\"/><rect x=\"239\" y=\"298\" width=\"6\" height=\"28\" fill=\"#eae6dd\"/><text x=\"174\" y=\"344\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"9.5\" letter-spacing=\"2\" fill=\"#a5a9b4\">9F4C-2B1A · HEAD-001</text></svg></div>",
+      "css": ".ds-receipt-dark { display: inline-block; padding: 12px; background: #0d1117; line-height: 0; cursor: pointer; outline: none; } .ds-receipt-dark:hover { opacity: 0.96; } .ds-receipt-dark:focus-visible { outline: 2px solid #f07167; outline-offset: 2px; } .ds-receipt-dark:active { opacity: 0.92; }"
+    },
+    {
+      "name": "GitHub Native Box Card",
+      "kind": "card",
+      "refersTo": "card-github-light",
+      "description": "Primer-matched 780px horizontal card with 6px radius, 44px #f6f8fa header bar, merge Octicon, pillX=188 counter pill, Linguist dots, and authored Octicon star paths.",
+      "html": "<div class=\"ds-github-card\" tabindex=\"0\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"780\" height=\"160\" viewBox=\"0 0 780 160\" role=\"img\" aria-label=\"GitReceipt GitHub Native Box\"><defs><clipPath id=\"ds-gh-clip\"><rect x=\"0.5\" y=\"0.5\" width=\"779\" height=\"159\" rx=\"6\"/></clipPath></defs><g clip-path=\"url(#ds-gh-clip)\"><rect x=\"0\" y=\"0\" width=\"780\" height=\"160\" fill=\"#ffffff\"/><rect x=\"0\" y=\"0\" width=\"780\" height=\"44\" fill=\"#f6f8fa\"/><line x1=\"0\" y1=\"44\" x2=\"780\" y2=\"44\" stroke=\"#d0d7de\" stroke-width=\"1\"/><g transform=\"translate(16, 14)\" fill=\"#8250df\"><path fill-rule=\"evenodd\" d=\"M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z\"/></g><text x=\"38\" y=\"26.5\" font-family=\"-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif\" font-size=\"13.5\" font-weight=\"600\" fill=\"#1f2328\">External Merged PRs</text><rect x=\"188\" y=\"13.5\" width=\"26\" height=\"18\" rx=\"9\" fill=\"#afb8c1\" fill-opacity=\"0.28\"/><text x=\"201\" y=\"26\" text-anchor=\"middle\" font-family=\"-apple-system, sans-serif\" font-size=\"11.5\" font-weight=\"600\" fill=\"#1f2328\">12</text><text x=\"762\" y=\"26\" text-anchor=\"end\" font-family=\"-apple-system, sans-serif\" font-size=\"12\" fill=\"#59636e\">@alice · 2 repos · 2/2 alive</text><circle cx=\"22\" cy=\"70\" r=\"4.5\" fill=\"#3178c6\"/><text x=\"36\" y=\"74\" font-family=\"-apple-system, sans-serif\" font-size=\"13\" font-weight=\"600\" fill=\"#1f2328\">vercel/next.js</text><text x=\"390\" y=\"74\" font-family=\"-apple-system, sans-serif\" font-size=\"12\" fill=\"#59636e\">TypeScript</text><text x=\"688\" y=\"74\" text-anchor=\"end\" font-family=\"-apple-system, sans-serif\" font-size=\"12\" font-weight=\"600\" fill=\"#8250df\">9 merged</text><g transform=\"translate(718, 64.5) scale(0.6875)\" fill=\"#59636e\"><path d=\"M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z\"/></g><text x=\"762\" y=\"74\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"12\" fill=\"#59636e\">132k</text><line x1=\"1\" y1=\"85\" x2=\"779\" y2=\"85\" stroke=\"#d8dee4\" stroke-width=\"1\"/><circle cx=\"22\" cy=\"100\" r=\"4.5\" fill=\"#00add8\"/><text x=\"36\" y=\"104\" font-family=\"-apple-system, sans-serif\" font-size=\"13\" font-weight=\"600\" fill=\"#1f2328\">golang/go</text><text x=\"390\" y=\"104\" font-family=\"-apple-system, sans-serif\" font-size=\"12\" fill=\"#59636e\">Go</text><text x=\"688\" y=\"104\" text-anchor=\"end\" font-family=\"-apple-system, sans-serif\" font-size=\"12\" font-weight=\"600\" fill=\"#8250df\">3 merged</text><g transform=\"translate(718, 94.5) scale(0.6875)\" fill=\"#59636e\"><path d=\"M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z\"/></g><text x=\"762\" y=\"104\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"12\" fill=\"#59636e\">125k</text><line x1=\"0\" y1=\"124\" x2=\"780\" y2=\"124\" stroke=\"#d8dee4\" stroke-width=\"1\"/><text x=\"18\" y=\"146\" font-family=\"-apple-system, sans-serif\" font-size=\"11.5\" fill=\"#59636e\">Synced 2026-12-18 · gitreceipt-data</text><text x=\"762\" y=\"146\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"11\" fill=\"#6e7781\">Attested · #1 · 9f4c2b1a</text></g><rect x=\"0.5\" y=\"0.5\" width=\"779\" height=\"159\" rx=\"6\" fill=\"none\" stroke=\"#d0d7de\" stroke-width=\"1\"/></svg></div>",
+      "css": ".ds-github-card { display: inline-block; line-height: 0; border-radius: 6px; outline: none; } .ds-github-card:hover { opacity: 0.97; } .ds-github-card:focus-visible { outline: 2px solid #8250df; outline-offset: 3px; } .ds-github-card:active { opacity: 0.94; }"
+    },
+    {
+      "name": "GitHub Header Counter Pill",
+      "kind": "chip",
+      "refersTo": "github-counter-pill",
+      "description": "18px tall Primer-native 9px capsule counter badge placed at pillX=188 beside External Merged PRs.",
+      "html": "<span class=\"ds-gh-pill\" tabindex=\"0\">12</span>",
+      "css": ".ds-gh-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 18px; padding: 0 7px; border-radius: 9px; background: rgba(175, 184, 193, 0.28); color: #1f2328; font-family: -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; font-size: 11.5px; font-weight: 600; line-height: 1; } .ds-gh-pill:hover { background: rgba(175, 184, 193, 0.42); } .ds-gh-pill:focus-visible { outline: 2px solid #8250df; outline-offset: 2px; } .ds-gh-pill:active { background: rgba(175, 184, 193, 0.52); }"
+    },
+    {
+      "name": "Emission Spectrogram Instrument",
+      "kind": "custom",
+      "refersTo": "card-emission-dark",
+      "description": "780px calibrated laboratory spectrogram card (#0f1115, 4px radius) with 12px-grid-snapped PR-proportional emission lines and authored geometric star paths.",
+      "html": "<div class=\"ds-emission-card\" tabindex=\"0\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"780\" height=\"196\" viewBox=\"0 0 780 196\" role=\"img\" aria-label=\"GitReceipt Emission Spectrogram\"><rect x=\"0.5\" y=\"0.5\" width=\"779\" height=\"195\" rx=\"4\" fill=\"#0f1115\" stroke=\"#252932\" stroke-width=\"1\"/><text x=\"24\" y=\"24\" font-family=\"ui-monospace, monospace\" font-size=\"12\" font-weight=\"600\" fill=\"#e8e4dc\">@alice</text><text x=\"148\" y=\"24\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#a3aab8\">12 External Merged PRs · 3 repos · 2/3 alive</text><text x=\"756\" y=\"24\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" letter-spacing=\"0.8\" fill=\"#868d9b\">GITRECEIPT</text><rect x=\"1\" y=\"34\" width=\"778\" height=\"54\" fill=\"#13161c\"/><rect x=\"1\" y=\"54\" width=\"778\" height=\"18\" fill=\"#0b0d11\" opacity=\"0.55\"/><line x1=\"24\" y1=\"88\" x2=\"756\" y2=\"88\" stroke=\"#3c4352\" stroke-width=\"1\"/><line x1=\"166\" y1=\"50\" x2=\"166\" y2=\"88\" stroke=\"#f5c451\" stroke-width=\"1.5\"/><line x1=\"170\" y1=\"50\" x2=\"170\" y2=\"88\" stroke=\"#f5c451\" stroke-width=\"1.5\"/><text x=\"168\" y=\"46\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"8\" font-weight=\"600\" fill=\"#f5c451\">8 PRs</text><text x=\"168\" y=\"99\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"8\" fill=\"#868d9b\">TS</text><line x1=\"384\" y1=\"66\" x2=\"384\" y2=\"88\" stroke=\"#34d399\" stroke-width=\"1.25\"/><text x=\"384\" y=\"99\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"8\" fill=\"#868d9b\">GO</text><line x1=\"600\" y1=\"71\" x2=\"600\" y2=\"88\" stroke=\"#f59e0b\" stroke-width=\"1.25\" stroke-dasharray=\"3 2.5\"/><text x=\"600\" y=\"66\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"7.5\" fill=\"#a3aab8\">ARC</text><text x=\"600\" y=\"99\" text-anchor=\"middle\" font-family=\"ui-monospace, monospace\" font-size=\"8\" fill=\"#868d9b\">RS</text><line x1=\"24\" y1=\"117\" x2=\"24\" y2=\"128\" stroke=\"#f5c451\" stroke-width=\"1.5\"/><line x1=\"27.5\" y1=\"117\" x2=\"27.5\" y2=\"128\" stroke=\"#f5c451\" stroke-width=\"1.5\"/><text x=\"38\" y=\"126\" font-family=\"ui-monospace, monospace\" font-size=\"11.5\" font-weight=\"600\" fill=\"#e8e4dc\">vercel/next.js</text><text x=\"480\" y=\"126\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#a3aab8\">TypeScript</text><text x=\"688\" y=\"126\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"11\" font-weight=\"600\" fill=\"#f5c451\">8 PRs</text><g transform=\"translate(716.5, 117.5) scale(0.7917)\" fill=\"#a3aab8\"><path d=\"M6 0.75L7.55 4.15L11.25 4.6L8.5 7.15L9.2 10.85L6 9.05L2.8 10.85L3.5 7.15L0.75 4.6L4.45 4.15Z\"/></g><text x=\"756\" y=\"126\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#a3aab8\">132k</text><line x1=\"24\" y1=\"134\" x2=\"756\" y2=\"134\" stroke=\"#1d2129\" stroke-width=\"0.75\"/><line x1=\"25\" y1=\"140\" x2=\"25\" y2=\"151\" stroke=\"#34d399\" stroke-width=\"1.5\"/><text x=\"38\" y=\"149\" font-family=\"ui-monospace, monospace\" font-size=\"11.5\" fill=\"#e8e4dc\">golang/go</text><text x=\"480\" y=\"149\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#a3aab8\">Go</text><text x=\"688\" y=\"149\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"11\" font-weight=\"600\" fill=\"#e8e4dc\">3 PRs</text><g transform=\"translate(716.5, 140.5) scale(0.7917)\" fill=\"#a3aab8\"><path d=\"M6 0.75L7.55 4.15L11.25 4.6L8.5 7.15L9.2 10.85L6 9.05L2.8 10.85L3.5 7.15L0.75 4.6L4.45 4.15Z\"/></g><text x=\"756\" y=\"149\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#a3aab8\">125k</text><line x1=\"24\" y1=\"166\" x2=\"756\" y2=\"166\" stroke=\"#1d2129\" stroke-width=\"1\"/><text x=\"24\" y=\"184\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#868d9b\">Synced 2026-12-18</text><text x=\"756\" y=\"184\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#a3aab8\">SIGSTORE HEAD #1 · 9f4c2b1a</text></svg></div>",
+      "css": ".ds-emission-card { display: inline-block; line-height: 0; border-radius: 4px; outline: none; } .ds-emission-card:hover { opacity: 0.97; } .ds-emission-card:focus-visible { outline: 2px solid #f5c451; outline-offset: 3px; } .ds-emission-card:active { opacity: 0.94; }"
+    },
+    {
+      "name": "Borderless Split Ledger (Rail)",
+      "kind": "card",
+      "refersTo": "card-rail-light",
+      "description": "780px borderless architectural ledger with symmetric 1.5px top/bottom rules, 44px hero numeral left column, vertical seam at x=204, calibrated cobalt lead tick, and authored geometric stars.",
+      "html": "<div class=\"ds-rail-card\" tabindex=\"0\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"780\" height=\"215\" viewBox=\"0 0 780 215\" role=\"img\" aria-label=\"GitReceipt Rail Split Ledger\"><rect x=\"0\" y=\"0\" width=\"780\" height=\"215\" fill=\"#ffffff\"/><line x1=\"0\" y1=\"1\" x2=\"780\" y2=\"1\" stroke=\"#18181b\" stroke-width=\"1.5\"/><text x=\"2\" y=\"54\" font-family=\"-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif\" font-size=\"44\" font-weight=\"700\" letter-spacing=\"-1.5\" fill=\"#18181b\">12</text><text x=\"2\" y=\"76\" font-family=\"-apple-system, sans-serif\" font-size=\"12.5\" font-weight=\"600\" fill=\"#18181b\">External Merged PRs</text><text x=\"2\" y=\"96\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#52525b\">@alice</text><line x1=\"2\" y1=\"112\" x2=\"188\" y2=\"112\" stroke=\"#e4e4e7\" stroke-width=\"1\"/><text x=\"2\" y=\"131\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#52525b\">2 external repos</text><text x=\"2\" y=\"148\" font-family=\"ui-monospace, monospace\" font-size=\"10.5\" fill=\"#52525b\">2/2 alive</text><text x=\"2\" y=\"165\" font-family=\"ui-monospace, monospace\" font-size=\"10\" fill=\"#656d76\">Synced 2026-12-18</text><line x1=\"228\" y1=\"24\" x2=\"228\" y2=\"37\" stroke=\"#0969da\" stroke-width=\"2\"/><text x=\"240\" y=\"36\" font-family=\"-apple-system, sans-serif\" font-size=\"13\" font-weight=\"600\" fill=\"#18181b\">vercel/next.js</text><text x=\"706\" y=\"36\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"12\" font-weight=\"600\" fill=\"#18181b\">09 PRs</text><g transform=\"translate(733, 27.2) scale(0.8333)\" fill=\"#52525b\"><path d=\"M6 0.75L7.55 4.15L11.25 4.6L8.5 7.15L9.2 10.85L6 9.05L2.8 10.85L3.5 7.15L0.75 4.6L4.45 4.15Z\"/></g><text x=\"774\" y=\"36\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"11\" fill=\"#52525b\">132k</text><line x1=\"224\" y1=\"47\" x2=\"776\" y2=\"47\" stroke=\"#e4e4e7\" stroke-width=\"0.75\"/><line x1=\"228\" y1=\"58\" x2=\"228\" y2=\"67\" stroke=\"#18181b\" stroke-width=\"1.25\"/><text x=\"240\" y=\"66\" font-family=\"-apple-system, sans-serif\" font-size=\"13\" fill=\"#18181b\">golang/go</text><text x=\"706\" y=\"66\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"12\" font-weight=\"600\" fill=\"#18181b\">03 PRs</text><g transform=\"translate(733, 57.2) scale(0.8333)\" fill=\"#52525b\"><path d=\"M6 0.75L7.55 4.15L11.25 4.6L8.5 7.15L9.2 10.85L6 9.05L2.8 10.85L3.5 7.15L0.75 4.6L4.45 4.15Z\"/></g><text x=\"774\" y=\"66\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"11\" fill=\"#52525b\">125k</text><line x1=\"204\" y1=\"16\" x2=\"204\" y2=\"176\" stroke=\"#e4e4e7\" stroke-width=\"1\"/><line x1=\"0\" y1=\"184\" x2=\"780\" y2=\"184\" stroke=\"#e4e4e7\" stroke-width=\"1\"/><text x=\"2\" y=\"200\" font-family=\"ui-monospace, monospace\" font-size=\"9.5\" fill=\"#656d76\">GITRECEIPT · ZERO-PAT STATIC LEDGER</text><text x=\"776\" y=\"200\" text-anchor=\"end\" font-family=\"ui-monospace, monospace\" font-size=\"9.5\" fill=\"#52525b\">SIGSTORE HEAD #1 · 9f4c2b1a</text><line x1=\"0\" y1=\"214\" x2=\"780\" y2=\"214\" stroke=\"#18181b\" stroke-width=\"1.5\"/></svg></div>",
+      "css": ".ds-rail-card { display: inline-block; line-height: 0; outline: none; } .ds-rail-card:hover { opacity: 0.97; } .ds-rail-card:focus-visible { outline: 2px solid #0969da; outline-offset: 3px; } .ds-rail-card:active { opacity: 0.94; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Archival Receipt & Native Ledger",
+    "overview": "GitReceipt treats every profile SVG as a verifiable physical or architectural artifact rather than a floating SaaS dashboard widget. Across four distinct theme worlds, the visual system pairs cryptographic provenance with restraint: the default flagship `receipt` theme renders a narrow `348px` thermal-paper ledger slip with a `0.75px`-inset sawtooth contour, double-ruled totals, and a deterministic Code-128 vector barcode derived from the signed Ledger Head digest; `github` mirrors GitHub Primer's native `6px` Box with a quiet header bar, merge Octicon, authored Octicon star paths, and Linguist language dots; `emission` turns external repositories into a calibrated laboratory spectrogram rail with `12px`-grid-snapped, PR-weighted spectral emission lines; and `rail` strips away outer card chrome completely to present a borderless split ledger framed symmetrically by matched top and bottom `1.5px` architectural rules and anchored by a heavy `44px` numeral.\n\nEvery theme earns its own geometry, proportion, and chromatic grammar while honoring a strict anti-AI-dashboard discipline. The system explicitly rejects nested KPI boxes, generic rounded purple icon tiles, decorative progress bars, eyebrow kickers, yellow SaaS warning pills, and cross-platform-inconsistent Unicode star glyphs (`★`). Every stroke, dash pattern, color shift, and authored SVG `<path>` encodes a real ledger fact—external merged PR count, attestation status, upstream reachability (`archived` or `unavailable`), or active display-filter disclosures—rendered at WCAG 2.1 AA (`≥ 4.5:1`) text contrast as 100% static, self-contained SVG safe for GitHub's `camo` proxy.",
+    "keyCharacteristics": [
+      "Four genuinely distinct structural theme worlds (`receipt` default flagship, `github`, `emission`, `rail`) rather than color-swapped clones of one box layout.",
+      "Dual light and dark palettes engineered directly for GitHub's `#ffffff` and `#0d1117` README canvases, with mathematically verified `≥ 4.5:1` WCAG AA contrast across all 40 text/surface pairs.",
+      "Flat ink, hairline rules, and calibrated tonal bands with strictly zero drop shadows, zero blur filters, zero Unicode star glyphs, and zero external web fonts.",
+      "Data-honest vector encoding where every mark—from Code-128 barcode bars and PR-scaled `12px`-grid-snapped spectral lines to dashed archived strokes—maps deterministically to ledger facts.",
+      "Uncompromising factual restraint: mandatory filter disclosures, explicit `External Merged PRs` labeling, and quiet monospace `Unsigned stats` separation without loud badges."
+    ],
+    "rules": [
+      {
+        "name": "The Single-Accent Discipline Rule",
+        "body": "Each theme allocates chromatic saturation to one high-signal focal element—crimson/coral attestation stamp on `receipt`, merge violet on `github`, gold lead doublet plus spectral language lines on `emission`, and a single cobalt/sky lead tick on `rail`—keeping ≥85% of every card neutral ink and paper.",
+        "section": "colors"
+      },
+      {
+        "name": "The Zero-Chroma-Noise Rule",
+        "body": "Optional `Unsigned stats` rows, filter disclosures, and `archived`/`unavailable` upstream indicators MUST stay in WCAG-AA neutral secondary or muted ink (`#686258`, `#6e7781`, `#646159`, `#656d76` light; `#8b8f9a`, `#7d8590`, `#868d9b` dark)—never yellow warning banners, amber badges, or red error pills.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dual-Canvas Parity Rule",
+        "body": "Every theme ships paired light and dark SVGs tuned specifically for GitHub's `#ffffff` and `#0d1117` README backgrounds with mathematically verified `≥ 4.5:1` WCAG 2.1 AA contrast across every text/surface pair; dark mode is never a naive CSS inversion.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Truth Rule",
+        "body": "Numeric quantities, star counts, sync dates, head sequence numbers, and 8-character digest prefixes MUST always render in system monospace or right-aligned columns (`text-anchor=\"end\"`), zero-padding single digits (`04`, `02`) in `receipt` and `rail` to reinforce archival ledger precision.",
+        "section": "typography"
+      },
+      {
+        "name": "The Earned Aspect Ratio Rule",
+        "body": "Every theme locks its width to the form it embodies—`348px` vertical slip for `receipt`, `780px` horizontal band for `github`, `emission`, and `rail`—and derives total height strictly from live rows and active disclosure sections.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Ink & Hairline Rule",
+        "body": "Never simulate elevation with drop shadows, gradients, or nested rounded boxes inside a card; establish all visual planes through `0.75px`–`1.5px` rules, single-step tonal bands, and typographic contrast.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep `receipt` (`348px` thermal slip with `0.75px`-inset sawtooth contour) as the default flagship theme while preserving distinct structural geometry and aspect ratios across `github` (`780px`, `rx=\"6\"`), `emission` (`780px`, `rx=\"4\"`, `12px`-grid-snapped proportional bars), and `rail` (`780px`, borderless `0px` with matched top/bottom `1.5px` rules).",
+      "Do render paired light (`#ffffff` / `#faf7f0` / `#f7f6f2`) and dark (`#0d1117` / `#151619` / `#0f1115`) static SVGs at `≥ 4.5:1` WCAG AA contrast using exclusively `SYSTEM_SANS` and `SYSTEM_MONO` stacks.",
+      "Do use authored inline SVG `<path>` star icons (`renderGithubStarIcon` / `renderGeometricStarIcon`) instead of Unicode `★` glyphs across `github`, `emission`, and `rail`.",
+      "Do label the primary metric explicitly as `External Merged PRs` and display `Synced YYYY-MM-DD` (or `Backfilling X/Y`) plus `<desc>` head metadata (`headSeq` and 8-char digest prefix).",
+      "Do render a restrained neutral monospace filter disclosure whenever `shownCount < activeTotal` and an explicit `Unsigned stats` label whenever `show_stats: true` metrics are shown.",
+      "Do encode `archived` and `gone` (`unavailable`) upstream states with subtle muted monospace text and dashed/shortened vector strokes without asserting repository deletion.",
+      "Do verify every emitted SVG with strict XML safety checks and dynamic right-column collision bounds (`statusEndX`) for multi-digit PR counts and CJK/Emoji strings."
+    ],
+    "donts": [
+      "Don't introduce nested KPI boxes inside cards, rounded purple icon tiles, decorative progress bars, eyebrow kickers, yellow SaaS warning pills, or Unicode `★` glyphs in any theme.",
+      "Don't add drop shadows (`box-shadow`, `<filter>` blurs), heavy gradients, external `@font-face` rules, `<script>`, `<foreignObject>`, inline event handlers, or `<a href>` tags inside emitted SVGs.",
+      "Don't add gamified letter grades (`A+`), vanity \"Contributions\" labels, fake sparklines, or claims that static SVGs self-expire to `Stale`.",
+      "Don't collapse the four themes into color-swapped copies of a single container width or corner radius.",
+      "Don't mingle unsigned `stats-only.json` metrics into the signed proof totals without clear `Unsigned stats` / `NOT ATTESTED` visual separation."
+    ]
+  }
+}

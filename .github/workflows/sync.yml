@@ -4,10 +4,10 @@ on:
   workflow_call:
     inputs:
       theme:
-        description: 'SVG card theme (github | swiss | terminal)'
+        description: 'Card visual theme (receipt | github | emission | rail)'
         required: false
         type: string
-        default: 'github'
+        default: 'receipt'
       min_stars:
         description: 'Minimum repository stars for card display filtering (does not affect ledger collection)'
         required: false

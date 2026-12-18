@@ -85,7 +85,7 @@ describe('collector metadata & config', () => {
     expect(config.workflowSha).toBeNull();
     expect(config.dataBranch).toBe('gitreceipt-data');
     expect(config.inputs).toEqual({
-      theme: 'github',
+      theme: 'receipt',
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,
@@ -95,7 +95,7 @@ describe('collector metadata & config', () => {
     });
   });
 
-  it('parses all 7 workflow inputs and optional workflow ref/sha', () => {
+  it('parses all 7 workflow inputs, all 4 supported themes, and optional workflow ref/sha', () => {
     const sha = 'a'.repeat(40);
     const config = loadCollectorConfig({
       GITHUB_REPOSITORY_OWNER_ID: '42',
@@ -103,7 +103,7 @@ describe('collector metadata & config', () => {
       GITHUB_TOKEN: 'ghs_tok',
       GITHUB_WORKFLOW_REF: `gitreceipt/gitreceipt/.github/workflows/sync.yml@${sha}`,
       GITHUB_WORKFLOW_SHA: sha.toUpperCase(),
-      INPUT_THEME: 'terminal',
+      INPUT_THEME: 'emission',
       INPUT_MIN_STARS: '100',
       INPUT_TOP_REPOS: '8',
       INPUT_EXCLUDE_SELF_MERGED: 'false',
@@ -114,7 +114,7 @@ describe('collector metadata & config', () => {
 
     expect(config.workflowSha).toBe(sha);
     expect(config.inputs).toEqual({
-      theme: 'terminal',
+      theme: 'emission',
       minStars: 100,
       topRepos: 8,
       excludeSelfMerged: false,
@@ -122,6 +122,27 @@ describe('collector metadata & config', () => {
       includeStatsOnly: false,
       showStats: true,
     });
+
+    for (const theme of ['receipt', 'github', 'emission', 'rail'] as const) {
+      const parsed = loadCollectorConfig({
+        GITHUB_REPOSITORY_OWNER_ID: '42',
+        GITHUB_REPOSITORY: 'bob/profile',
+        GITHUB_TOKEN: 'ghs_tok',
+        INPUT_THEME: theme,
+      });
+      expect(parsed.inputs.theme).toBe(theme);
+    }
+
+    for (const retiredTheme of ['swiss', 'terminal']) {
+      expect(() =>
+        loadCollectorConfig({
+          GITHUB_REPOSITORY_OWNER_ID: '42',
+          GITHUB_REPOSITORY: 'bob/profile',
+          GITHUB_TOKEN: 'ghs_tok',
+          INPUT_THEME: retiredTheme,
+        }),
+      ).toThrow(CollectorConfigError);
+    }
   });
 
   it('rejects forbidden target username and API origin input overrides', () => {

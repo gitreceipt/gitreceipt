@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline/promises';
 
 import {
   DATA_BRANCH_NAME,
+  DEFAULT_THEME,
   SUPPORTED_THEMES,
   WORKFLOW_FILENAME,
   WORKFLOW_PATH,
@@ -62,7 +63,7 @@ function formatInitHelp(): string {
     '',
     'Options:',
     '  -y, --yes                       Non-interactive mode using defaults/flags',
-    `      --theme <name>              Card theme (${SUPPORTED_THEMES.join(' | ')}) [default: github]`,
+    `      --theme <name>              Card theme (${SUPPORTED_THEMES.join(' | ')}) [default: ${DEFAULT_THEME}]`,
     '      --min-stars <n>             Minimum repository stars to display [default: 0]',
     '      --top-repos <1-20>          Number of top repositories shown [default: 5]',
     '      --exclude-self-merged[=bool] Exclude self-merged PRs from display [default: true]',
@@ -112,7 +113,7 @@ function parseStrictBooleanFlag(raw: string, flagName: string): boolean {
 function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
   let help = false;
   let yes = false;
-  let theme: ThemeName = 'github';
+  let theme: ThemeName = DEFAULT_THEME;
   let themeExplicit = false;
   let minStars = 0;
   let minStarsExplicit = false;
