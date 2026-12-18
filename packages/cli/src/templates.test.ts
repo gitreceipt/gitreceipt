@@ -178,7 +178,7 @@ describe('templates and workflow parser', () => {
     const releaseSha = 'a'.repeat(40);
     const bundleSha = 'b'.repeat(40);
     const merged = getCliAlgorithmPolicy(DEFAULT_ALGORITHM_POLICY, {
-      version: 'v0.1.0',
+      version: 'v0.99.0',
       commitSha: releaseSha,
       bundleCommitSha: bundleSha,
       status: 'active',

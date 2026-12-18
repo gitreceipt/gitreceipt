@@ -96,13 +96,28 @@ describe('pin-sync & extract-bundle-sha', () => {
   const realSyncYaml = readFileSync(path.join(DEFAULT_ROOT_DIR, '.github/workflows/sync.yml'), 'utf8');
 
   it('pins real .github/workflows/sync.yml cleanly, is idempotent, and leaves zero @main refs', () => {
-    expect(() => extractPinnedBundleSha(realSyncYaml)).toThrow(/Invalid pinned runner ref/);
+    const unpinnedSyncYaml = realSyncYaml.replace(
+      /^([ \t]*uses:[ \t]*gitreceipt\/gitreceipt\/\.github\/actions\/runner@)([^\s#]+)(?:[ \t]+#.*)?$/m,
+      '$1main',
+    );
+    expect(() => extractPinnedBundleSha(unpinnedSyncYaml)).toThrow(/Invalid pinned runner ref/);
 
+    const pinnedFromUnpinned = pinSyncWorkflowContent(unpinnedSyncYaml, {
+      bundleSha: VALID_BUNDLE_SHA,
+      version: 'v0.1.0',
+    });
+    expect(pinnedFromUnpinned.changed).toBe(true);
+    expect(pinnedFromUnpinned.content).toContain(
+      `uses: gitreceipt/gitreceipt/.github/actions/runner@${VALID_BUNDLE_SHA} # v0.1.0`,
+    );
+    expect(pinnedFromUnpinned.content).not.toContain('runner@main');
+    expect(extractPinnedBundleSha(pinnedFromUnpinned.content)).toBe(VALID_BUNDLE_SHA);
+
+    // Also works cleanly directly against the live repo sync.yml whether pinned or unpinned
     const first = pinSyncWorkflowContent(realSyncYaml, {
       bundleSha: VALID_BUNDLE_SHA,
       version: 'v0.1.0',
     });
-    expect(first.changed).toBe(true);
     expect(first.content).toContain(
       `uses: gitreceipt/gitreceipt/.github/actions/runner@${VALID_BUNDLE_SHA} # v0.1.0`,
     );
@@ -316,14 +331,15 @@ describe('update-policy', () => {
   );
 
   it('records releases cleanly into policy.ts, supports multiple versions & status transitions, and blocks SHA conflicts', () => {
+    // 1. Test against live policy.ts using unreleased test versions (works both pre-release & post-C_policy)
     const first = updatePolicyTsContent(realPolicyTs, {
       releaseSha: VALID_RELEASE_SHA,
       bundleSha: VALID_BUNDLE_SHA,
-      version: 'v0.1.0',
+      version: 'v0.98.0',
     });
     expect(first.changed).toBe(true);
-    expect(first.totalReleases).toBe(1);
-    expect(first.content).toContain(`version: 'v0.1.0',`);
+    expect(first.totalReleases).toBeGreaterThanOrEqual(1);
+    expect(first.content).toContain(`version: 'v0.98.0',`);
     expect(first.content).toContain(`commitSha: '${VALID_RELEASE_SHA}',`);
     expect(first.content).toContain(`bundleCommitSha: '${VALID_BUNDLE_SHA}',`);
 
@@ -331,26 +347,26 @@ describe('update-policy', () => {
     const repeat = updatePolicyTsContent(first.content, {
       releaseSha: VALID_RELEASE_SHA,
       bundleSha: VALID_BUNDLE_SHA,
-      version: '0.1.0',
+      version: '0.98.0',
     });
     expect(repeat.changed).toBe(false);
 
-    // Append v0.2.0
+    // Append v0.99.0
     const second = updatePolicyTsContent(first.content, {
       releaseSha: SECOND_RELEASE_SHA,
       bundleSha: SECOND_BUNDLE_SHA,
-      version: 'v0.2.0',
+      version: 'v0.99.0',
     });
     expect(second.changed).toBe(true);
-    expect(second.totalReleases).toBe(2);
-    expect(second.content).toContain(`version: 'v0.1.0',`);
-    expect(second.content).toContain(`version: 'v0.2.0',`);
+    expect(second.totalReleases).toBe(first.totalReleases + 1);
+    expect(second.content).toContain(`version: 'v0.98.0',`);
+    expect(second.content).toContain(`version: 'v0.99.0',`);
 
-    // Status transition (e.g. deprecate v0.1.0)
+    // Status transition (e.g. deprecate v0.98.0)
     const deprecated = updatePolicyTsContent(second.content, {
       releaseSha: VALID_RELEASE_SHA,
       bundleSha: VALID_BUNDLE_SHA,
-      version: 'v0.1.0',
+      version: 'v0.98.0',
       status: 'deprecated',
     });
     expect(deprecated.changed).toBe(true);
@@ -361,9 +377,30 @@ describe('update-policy', () => {
       updatePolicyTsContent(second.content, {
         releaseSha: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
         bundleSha: VALID_BUNDLE_SHA,
-        version: 'v0.1.0',
+        version: 'v0.98.0',
       }),
     ).toThrow(/Conflicting policy entry/);
+
+    // 2. Also verify bootstrapping from an empty `releases: []` policy.ts fixture
+    const emptyReleasesPolicy = [
+      'export const DEFAULT_ALGORITHM_POLICY = {',
+      '  trustedCollectors: [',
+      '    {',
+      '      workflowRefPrefix: OFFICIAL_WORKFLOW_REF_PREFIX,',
+      '      releases: [],',
+      '    },',
+      '  ],',
+      '};',
+      '',
+    ].join('\n');
+    const bootstrapped = updatePolicyTsContent(emptyReleasesPolicy, {
+      releaseSha: VALID_RELEASE_SHA,
+      bundleSha: VALID_BUNDLE_SHA,
+      version: 'v0.1.0',
+    });
+    expect(bootstrapped.changed).toBe(true);
+    expect(bootstrapped.totalReleases).toBe(1);
+    expect(bootstrapped.content).toContain(`version: 'v0.1.0',`);
   });
 
   it('supports standalone algorithm-policy.json files as well', () => {

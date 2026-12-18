@@ -68,7 +68,15 @@ export const DEFAULT_ALGORITHM_POLICY: AlgorithmPolicy = AlgorithmPolicySchema.p
   trustedCollectors: [
     {
       workflowRefPrefix: OFFICIAL_WORKFLOW_REF_PREFIX,
-      releases: [],
+      releases: [
+        {
+          version: 'v0.1.0',
+          commitSha: '89adabfc4d1a4fcae6f64604cc8691a35e0e4044',
+          bundleCommitSha: '766b99bdce95bf2b1ffe08613aee344d29cf3a1c',
+          status: 'active',
+          untrustedFromBitcoinHeight: null,
+        },
+      ],
     },
   ],
 });

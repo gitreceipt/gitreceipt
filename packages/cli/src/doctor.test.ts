@@ -19,6 +19,7 @@ import {
   EMBEDDED_RELEASE,
   defaultExecCommand,
   generateWorkflowYaml,
+  getCliAlgorithmPolicy,
   runCli,
   type CliDeps,
   type DoctorReport,
@@ -424,7 +425,11 @@ describe('gitreceipt doctor', () => {
   });
 
   it('passes with default CLI policy on a real local gitreceipt-data orphan branch and warns on unknown SHA against published policy', async () => {
-    const workflowSha = EMBEDDED_RELEASE.workflowCommitSha ?? 'f'.repeat(40);
+    const activePolicySha = getCliAlgorithmPolicy()
+      .trustedCollectors.flatMap((group) => group.releases)
+      .find((release) => release.status === 'active')?.commitSha;
+    const workflowSha =
+      activePolicySha ?? EMBEDDED_RELEASE.workflowCommitSha ?? 'f'.repeat(40);
     const dir = await createRepoWithWorkflow(
       generateWorkflowYaml({ workflowRef: workflowSha, cronMinute: 17 }),
     );
