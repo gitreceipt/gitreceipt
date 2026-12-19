@@ -289,12 +289,34 @@ gitreceipt/
 
 ---
 
-### Stage 3（P2 / v0.2 — 当前冻结，禁止提前引入复杂度）
-以下能力保持协议扩展位兼容，但在 L1/L2 交付前不实现：
-- OpenTimestamps 比特币锚定、升级状态机与 `proofs/` 目录
-- 零后端静态浏览器验证站点（`apps/verifier`）及 WebCrypto 同构验签模块（`@peculiar/x509` + Rekor v1/v2 + TSA 浏览器验签 + Trust Root 历史按日归档）
-- GitHub `web-flow` GPG 原生签名采集与验证（`rsa-2048-pgp` + `rsa-4096-pgp` 公钥环、`include_origin_receipt`）
-- 单条记录独立 Sigstore Bundle、`extraSignatures` 后量子混合签名与基于比特币区块高度的算法日落/时间感知吊销
+### Stage 3（P2 / v0.2 "Full-Proof" — 已解冻实施，D3 除外）
+
+> **设计基线**：遵循 `v0.2 Full-Proof` 锁定设计（D1–D6），详细接口与文件格式以 `docs/design/v0.2-full-proof.md` 为准。私有仓开发期保持 `gitreceipt/gitreceipt` 私有、不提前对外部署。
+
+#### 3.1 OpenTimestamps 比特币时间锚定（D1）
+- **承诺对象与链式传递**：对每次新签发的 `ledger/head.json` 计算 `headDigest = lowercase_hex(SHA-256(UTF8(JCS(head.bundle))))`；借助 `prevHeadDigest` 链式传递，最新确认区块同时锚定此前所有历史 Head。
+- **采集与升级状态机（`packages/collector`）**：
+  - 提交至 ≥ 2 个公共日历节点（`a.pool.opentimestamps.org`、`b.pool.opentimestamps.org`、`a.pool.eternitywall.com`、`ots.btc.catallaxy.com`），合并生成标准 `.ots` 二进制存至 `proofs/head-<headSeq>.ots`（10s 超时，日历失败非致命仅告警，绝不阻塞发布）。
+  - 后续运行轮询升级 pending 证明（`GET /timestamp/<hex>`）；获得 `BitcoinBlockHeaderAttestation` 后保留升级 `.ots` 并写入 `proofs/headers/<height>.json`（`{ height, headerHex, blockHash }`）。
+  - **`proofs/` 域隔离**：属于无签名、自验证的辅助域（同 `stats-only.json`），新增或升级证明**严禁**触发 `head.json` 重签。
+- **验证与时间感知吊销（`packages/protocol`、`packages/verifier-node`、`packages/verifier-web`）**：
+  - 纯同构 OTS 二进制解析器（严格深度/体积上限，拒绝尾随垃圾字节）+ 操作重放（`sha256`/`sha1`/`ripemd160`/`append`/`prepend`/`reverse`/`hexlify`）+ 80B 区块头 PoW 核验（`dSHA256(header) <= target(nBits)`）。
+  - 在线模式经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对 `blockHash` → `confirmed`；离线仅 PoW 通过 → `confirmed_offline`（附告警）；否则 `pending` / `missing` / `invalid`。
+  - 激活 `algorithm-policy` 中 `untrustedFromBitcoinHeight` 时间感知吊销：已吊销 collector 仅当存在确认锚定且 `bitcoinBlockHeight < untrustedFromBitcoinHeight` 时放行并附 `COLLECTOR_REVOKED_BUT_ANCHORED_EARLIER`。
+
+#### 3.2 GitHub `web-flow` 原生提交收据（D2）
+- **采集**：对带 `mergeCommitSha` 的 `MERGED` 记录，经 REST `GET /repos/{o}/{r}/git/commits/{sha}` 获取 `verification.signature` / `payload`，写入 `ledger/receipts/<recordId>.json`（无签名、自验证，位于 `leafDigest` 之外，支持历史记录逐步补采与限流让步）；新增 `sync.yml` 白名单输入 `include_origin_receipt`（boolean，默认 `true`）。
+- **验证**：在 `payload` 中还原 `gpgsig` 头重建原始 Git commit 对象，校验 `SHA-1("commit <len>\0" + raw) === commitSha === statement.mergeCommitSha`，再用同构 `openpgp`（v6，浏览器安全）针对内置 GitHub `web-flow` 公钥环验签（现役 `RSA-4096` `968479A1AFF927E37D1A566BB5690EEEBB952194`；历史 `RSA-2048` `5DE3E0509C47EA3CF04A42D34AEE18F83AFDEB23` 仅对 `2024-01-16` 过期前提交有效）。无签名记 `originReceipt: 'absent'`，绝不使凭证失效。
+
+#### 3.3 明确不做项（D3 — 保持冻结/预留）
+- **不引入单条记录独立 Sigstore Bundle**：RFC 6962 Merkle Tree + 单次签名 `Ledger Head` 在密码学上等价，同时避免触发 Sigstore 公共实例限流。
+- **后量子策略**：保留异构三重哈希（`sha256`/`sha384`/`sha3_256`）与 `extraSignatures[]` 扩展槽，由比特币纯 SHA-256 区块头时间锚承担现阶段抗量子时间护盾。
+
+#### 3.4 零后端浏览器验真引擎与静态站点（D4 & D5）
+- **`packages/verifier-web`（`@gitreceipt/verifier-web`）**：100% 浏览器安全同构包（零 Node 内置模块，`lib: ["ES2023", "DOM"]`, `types: []`），基于 WebCrypto + `@peculiar/x509` + `pkijs`/`asn1js` + `openpgp` + `@noble/*` 在浏览器端完整验证 Sigstore Bundle v0.3（Fulcio 证书链、DSSE PAE ECDSA-P256、Rekor v1 SET/包含证明、Rekor v2 Checkpoint/包含证明、RFC 3161 TSA、Fulcio V2 5 项 OIDC 声明与策略）、账本 Merkle、OTS 与 `web-flow` 收据；必须通过与 `verifier-node` 在真实 `fixtures/conformance/` 语料上的差分一致性测试。
+- **`apps/verifier`（`@gitreceipt/verifier-app`）**：零服务端、零外部字体/CDN 的 Vite 静态应用（承接 `DESIGN.md` 档案小票视觉体系），支持 `?u=<login>` 拉取远端 `snapshot-bundle.json`（含 `proofs`/`receipts`）或本地拖放离线验证，Web Worker 逐步展示 5 维报告与明确快照归属声明；部署目标为 GitHub Pages（`VERIFIER_BASE_URL = https://gitreceipt.github.io/gitreceipt/`，`.github/workflows/pages.yml` 仅在仓库公开后激活）。
+- **评级升级与向后兼容（D5）**：`overallGrade: 'verified'` 要求签名 + collector + 账本全部通过且时间锚 `confirmed`；`confirmed_offline` 或 `pending` 记为 `partial`；任何完整性失败记为 `invalid`。`snapshot-bundle.json` 升级至支持可选 `proofs` / `receipts` 的 v0.2 格式，同时完全向后兼容 v0.1 快照（验真为 `partial`）。
+- **渲染器与 CLI 适配**：4 套 SVG 主题克制增加可选锚定标识（如 `BTC #<height>` / `anchoring`）并保持 WCAG AA `≥ 4.5:1` 与零 Unicode 图标；CLI 增强 `verify`（新增 `--offline`）、`doctor`（OTS 待确认超时与日历可达检查）、`init`（附克制验真页链接）与 `export`（内嵌收据与 `.ots` 证明）。
 
 ---
 

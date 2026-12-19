@@ -1,0 +1,79 @@
+name: Deploy Verifier Site (GitHub Pages)
+
+# NOTE: GitHub Pages deployment for this project site (`https://gitreceipt.github.io/gitreceipt/`)
+# requires the `gitreceipt/gitreceipt` repository to be PUBLIC (or on a plan that supports
+# private GitHub Pages). While the repository remains private during pre-launch development,
+# this workflow is staged and ready to activate once the repository is made public.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Static Verifier App
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack and pnpm 12
+        run: |
+          if ! command -v corepack >/dev/null 2>&1; then
+            npm install -g corepack
+          fi
+          corepack enable
+          corepack prepare pnpm@12.30.1 --activate
+
+      - name: Install workspace dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Build protocol, verifier-web, and verifier app
+        run: |
+          set -euo pipefail
+          corepack pnpm --filter @gitreceipt/verifier-app... build
+          corepack pnpm --filter @gitreceipt/verifier-app typecheck
+          corepack pnpm --filter @gitreceipt/verifier-app test
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload static Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/verifier/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs:
+      - build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
