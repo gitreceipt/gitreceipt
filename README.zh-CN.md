@@ -6,7 +6,7 @@
 
 **零 PAT、零主分支污染、离线可验的 GitHub 外部开源 PR 静态 SVG 贡献小票。**
 
-[快速开始](#快速开始) · [AI Agent 接入](#方案-b--ai-编程-agentclaude-code--cursor--codex--antigravity) · [四套主题](#四套原生-svg-主题) · [浏览器验真页](#零后端浏览器验真页与五层证据链) · [协议规范 v0.2](docs/protocol-v0.2.md) · [信任假设与非目标](#信任假设与非目标)
+[快速开始](#快速开始) · [AI 安装](#方案-b--ai-安装claude-code--cursor--codex--antigravity) · [四套主题](#四套原生-svg-主题) · [浏览器验真页](#零后端浏览器验真页与五层证据链) · [协议规范 v0.2](docs/protocol-v0.2.md) · [信任假设与非目标](#信任假设与非目标)
 
 <br />
 
@@ -28,7 +28,7 @@ GitReceipt 为你的 GitHub 个人主页 README 自动生成深浅双色、纯�
 
 无论通过命令行还是交由 AI 编程助手配置，最终产物完全一致：`.github/workflows/gitreceipt.yml` 与 `README.md` 卡片片段，仅依赖仓库内置的 `GITHUB_TOKEN` 与 GitHub Actions OIDC（`id-token: write`）。
 
-### 方案 A — 传统开发者（30 秒 CLI）
+### 方案 A — 手动安装（CLI）
 
 需要 **Node.js >= 22.22.2**：
 
@@ -49,7 +49,7 @@ git push
 | `npx gitreceipt@0.2.0 archive` | 将 PR `.diff` 下载至本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验异构三重哈希，全程不上传任何内容。 |
 | `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | 移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`），下次增量同步平滑剔除且不破坏链式验签。 |
 
-### 方案 B — AI 编程 Agent（Claude Code / Cursor / Codex / Antigravity）
+### 方案 B — AI 安装（Claude Code / Cursor / Codex / Antigravity）
 
 在你的 `<login>/<login>` 个人主页仓库目录中，将以下提示词直接发送给 AI 编程助手：
 

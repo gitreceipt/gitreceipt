@@ -253,8 +253,8 @@ const EN_COPY: UiCopy = {
     headline: 'Verifiable receipts for your external GitHub PRs.',
     subheadline:
       'Generate self-contained light & dark SVG cards for your GitHub Profile README on an isolated orphan branch — backed by Sigstore OIDC, RFC 6962 Merkle proofs, Bitcoin OpenTimestamps, and GitHub web-flow GPG receipts.',
-    trackCli: 'Traditional Dev (CLI)',
-    trackAgent: 'AI Agent (llms-install.md)',
+    trackCli: 'Manual (CLI)',
+    trackAgent: 'AI Install',
     cliBarLabel: '3-step profile setup · Node >= 22.22.2',
     copyLabel: 'Copy',
     copiedLabel: 'Copied',
@@ -361,8 +361,8 @@ const EN_COPY: UiCopy = {
     title: 'Two workflows, one verifiable ledger',
     meta: 'Same SHA-pinned workflow · same orphan gitreceipt-data branch',
     colStage: 'Stage',
-    colCli: 'Traditional CLI Developer',
-    colAgent: 'AI Coding Agent',
+    colCli: 'Manual Install (CLI)',
+    colAgent: 'AI Install',
     rows: [
       {
         aspect: 'Entry point',
@@ -536,8 +536,8 @@ const ZH_COPY: UiCopy = {
     headline: '为你的外部开源 PR 生成可验证凭证。',
     subheadline:
       '在独立孤儿分支上静态渲染亮/暗双色 GitHub 主页 SVG 卡片——由 Sigstore OIDC 签名、RFC 6962 Merkle 树、Bitcoin OpenTimestamps 时间锚定与 GitHub web-flow GPG 提交回执提供零后端校验。',
-    trackCli: '传统开发者 (CLI)',
-    trackAgent: 'AI Agent (llms-install.md)',
+    trackCli: '手动安装 (CLI)',
+    trackAgent: 'AI 安装',
     cliBarLabel: '3 步配置主页仓库 · 需 Node >= 22.22.2',
     copyLabel: '复制',
     copiedLabel: '已复制',
@@ -644,8 +644,8 @@ const ZH_COPY: UiCopy = {
     title: '两条路径，同一份可验证账本',
     meta: '相同 SHA 锁定工作流 · 相同 gitreceipt-data 孤儿分支',
     colStage: '环节',
-    colCli: '传统 CLI 开发者',
-    colAgent: 'AI 编程 Agent',
+    colCli: '手动安装 (CLI)',
+    colAgent: 'AI 安装',
     rows: [
       {
         aspect: '接入入口',

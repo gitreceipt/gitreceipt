@@ -70,7 +70,8 @@ describe('i18n (EN / 简体中文)', () => {
     const cliHtml = renderApp(zhBaseState({ activeTrack: 'cli' }));
     expect(cliHtml).toContain('纯静态 · 零 PAT · 密码学可验证');
     expect(cliHtml).toContain('为你的外部开源 PR 生成可验证凭证。');
-    expect(cliHtml).toContain('传统开发者 (CLI)');
+    expect(cliHtml).toContain('手动安装 (CLI)');
+    expect(cliHtml).toContain('AI 安装');
     expect(cliHtml).toContain('npx gitreceipt@0.2.0 init');
     expect(cliHtml).toContain('五层密码学证明链');
     expect(cliHtml).toContain('浏览器 Web Worker 540 ms · Node 148 ms');

@@ -38,8 +38,8 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     const html = renderApp(baseState());
     expect(html).toContain('STATIC · ZERO-PAT · CRYPTOGRAPHICALLY VERIFIABLE');
     expect(html).toContain('Verifiable receipts for your external GitHub PRs.');
-    expect(html).toContain('Traditional Dev (CLI)');
-    expect(html).toContain('AI Agent (llms-install.md)');
+    expect(html).toContain('Manual (CLI)');
+    expect(html).toContain('AI Install');
     expect(html).toContain('npx gitreceipt@0.2.0 init');
     expect(html).toContain('data-copy-value="' + CLI_QUICKSTART_COMMANDS.replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '"');
     expect(html).toContain('Live SVG · light');

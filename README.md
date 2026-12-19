@@ -6,7 +6,7 @@
 
 **Verifiable, zero-PAT, static SVG receipts for your external GitHub pull requests.**
 
-[Quickstart](#quickstart) · [AI Agent Setup](#option-b--ai-coding-agent-claude-code--cursor--codex--antigravity) · [Themes](#four-native-svg-themes) · [Browser Verifier](#zero-backend-browser-verifier--5-layer-proof-chain) · [Protocol v0.2](docs/protocol-v0.2.md) · [Security & Non-Goals](#trust-assumptions--non-goals)
+[Quickstart](#quickstart) · [AI Install](#option-b--ai-install-claude-code--cursor--codex--antigravity) · [Themes](#four-native-svg-themes) · [Browser Verifier](#zero-backend-browser-verifier--5-layer-proof-chain) · [Protocol v0.2](docs/protocol-v0.2.md) · [Security & Non-Goals](#trust-assumptions--non-goals)
 
 <br />
 
@@ -28,7 +28,7 @@ GitReceipt generates self-contained light/dark SVG cards for your GitHub Profile
 
 Both paths produce the exact same `.github/workflows/gitreceipt.yml` and `README.md` card block, using only the built-in `GITHUB_TOKEN` and GitHub Actions OIDC (`id-token: write`).
 
-### Option A — Traditional Developer (30-Second CLI)
+### Option A — Manual Install (CLI)
 
 Requires **Node.js >= 22.22.2**:
 
@@ -49,7 +49,7 @@ Pushing `.github/workflows/gitreceipt.yml` immediately triggers the first `GitRe
 | `npx gitreceipt@0.2.0 archive` | Download `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`) and verify heterogeneous triple hashes without uploading anything. |
 | `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | Remove a record and write a pending tombstone (`ledger/tombstones/<id>.json`) so the next sync drops it cleanly without breaking incremental verification. |
 
-### Option B — AI Coding Agent (Claude Code / Cursor / Codex / Antigravity)
+### Option B — AI Install (Claude Code / Cursor / Codex / Antigravity)
 
 Paste this prompt into your AI coding assistant inside your `<login>/<login>` profile repository:
 
