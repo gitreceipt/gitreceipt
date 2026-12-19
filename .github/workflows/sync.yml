@@ -38,6 +38,11 @@ on:
         required: false
         type: boolean
         default: false
+      include_origin_receipt:
+        description: 'Collect GitHub web-flow GPG commit signatures into unsigned ledger/receipts/*.json'
+        required: false
+        type: boolean
+        default: true
 
 # Required minimal permissions (zero PAT, zero actions:write):
 # - `contents: write`: atomic orphan-branch updates on `gitreceipt-data` only
@@ -71,3 +76,4 @@ jobs:
           INPUT_EXCLUDE_REPO_IDS: ${{ inputs.exclude_repo_ids }}
           INPUT_INCLUDE_STATS_ONLY: ${{ inputs.include_stats_only }}
           INPUT_SHOW_STATS: ${{ inputs.show_stats }}
+          INPUT_INCLUDE_ORIGIN_RECEIPT: ${{ inputs.include_origin_receipt }}

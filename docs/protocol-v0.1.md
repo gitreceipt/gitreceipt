@@ -544,20 +544,22 @@ Because a Git commit cannot embed its own commit SHA, official releases follow a
 
 ## 10. P2 (`v0.2`) Forward-Compatibility & Upgrade Path
 
-All P2 capabilities are frozen during `v0.1-lite` delivery while keeping protocol slots strictly reserved so existing `v0.1-lite` ledgers upgrade without breaking changes:
+> **v0.2 Update:** P2 items 1–3 below are now normatively specified in **[docs/protocol-v0.2.md](./protocol-v0.2.md)** (and API-locked in [docs/design/v0.2-full-proof.md](./design/v0.2-full-proof.md)). Item 4 (per-record Sigstore bundles) was intentionally declined in `v0.2` (Decision D3) in favor of single-head Merkle anchoring + triple heterogeneous diff hashes + reserved `extraSignatures[]` + Bitcoin SHA-256 PoW time shielding.
 
-1. **OpenTimestamps Bitcoin Anchoring (`temporalAnchors[]`, `proofs/`):**
-   - Anchors `SHA-256(UTF8(JCS(bundle)))` (plus Ledger Head leaf `HEAD_<6-digit-headSeq>`) via RFC 6962 batch Merkle trees and `.ots` proofs (`proofs/batches/<batchId>.json`, `proofs/ots/<batchId>.ots`), embedded into each `temporalAnchors[]` entry (`leafIndex`, `treeSize`, `merklePath`, `merkleRoot`, `otsProofBase64`, `bitcoinBlockHeight`, `bitcoinBlockTime`).
-   - Unlocks `overallGrade: "strong"`, `cryptographicSignature.status: "historical_valid"` when `bitcoinBlockHeight < sunsetBitcoinHeight`, and time-aware collector revocation when `bitcoinBlockHeight < untrustedFromBitcoinHeight`.
-2. **Zero-Backend Browser WebCrypto Verifier (`apps/verifier`):**
-   - Reuses isomorphic `@gitreceipt/protocol` (zero Node dependencies) paired with `@peculiar/x509` and browser `crypto.subtle` for client-side Fulcio/Rekor/TSA verification.
-   - Uses append-only historical Trusted Root archives (`trust-roots/sigstore/trusted_root.<yyyymmdd>.json`) selected by `trustedTime`, transparently disclosing `blockHeaderSource` (`offline_spv` | `public_esplora_api` | `unverified_header`).
-3. **GitHub `web-flow` GPG Origin Receipts (`githubWebFlowReceipt`, `include_origin_receipt`):**
-   - Captures native GraphQL `Commit.signature` / REST `verification` `payload` and `signature` verbatim (never hand-parsing raw Git objects), opt-out via `include_origin_receipt: false` for author email privacy.
+All P2 slots were reserved during `v0.1-lite` delivery so existing `v0.1-lite` ledgers upgrade to `v0.2-full-proof` without invalidating historical `leafDigest` values or signed Ledger Heads:
+
+1. **OpenTimestamps Bitcoin Anchoring (`proofs/head-<headSeq>.ots`, `proofs/headers/<height>.json`):**
+   - Specified in [docs/protocol-v0.2.md §4](./protocol-v0.2.md#4-opentimestamps-bitcoin-anchoring-d1): anchors `headDigest = SHA-256(UTF8(JCS(head.bundle)))` (transitively anchoring prior heads via `prevHeadDigest`) as an unsigned, self-authenticating auxiliary domain that never re-signs `head.json`.
+   - Unlocks `overallGrade: "verified"`, `cryptographicSignature.status: "historical_valid"` when `bitcoinBlockHeight < sunsetBitcoinHeight`, and confirmed time-aware collector revocation when `bitcoinBlockHeight < untrustedFromBitcoinHeight`.
+2. **Zero-Backend Browser WebCrypto Verifier (`@gitreceipt/verifier-web` + `apps/verifier`):**
+   - Specified in [docs/protocol-v0.2.md §8](./protocol-v0.2.md#8-zero-backend-browser-verifier--parity-contract-d4): reuses isomorphic `@gitreceipt/protocol` with pure WebCrypto (`crypto.subtle`) Sigstore v0.3 verification, OTS replay/PoW, and OpenPGP `web-flow` verification in strict differential parity with `@gitreceipt/verifier-node`.
+3. **GitHub `web-flow` GPG Origin Receipts (`ledger/receipts/<recordId>.json`, `include_origin_receipt`):**
+   - Specified in [docs/protocol-v0.2.md §5](./protocol-v0.2.md#5-github-web-flow-gpg-origin-receipts-d2): stores native REST `verification.payload` + `verification.signature` outside `leafDigest` (unsigned, self-authenticating via Git commit object SHA-1 binding + OpenPGP verification), opt-out via `include_origin_receipt: false`.
    - Live-verified `https://github.com/web-flow.gpg` keyring contains **two RSA keys and zero Ed25519 keys**:
-     - Legacy RSA-2048 (`rsa-2048-pgp`, expired `2024-01-16`): Key ID `4AEE18F83AFDEB23`, Fingerprint `5DE3E0509C47EA3CF04A42D34AEE18F83AFDEB23`.
+     - Legacy RSA-2048 (`rsa-2048-pgp`, expired `2024-01-16T20:00:00Z`): Key ID `4AEE18F83AFDEB23`, Fingerprint `5DE3E0509C47EA3CF04A42D34AEE18F83AFDEB23`.
      - Active RSA-4096 (`rsa-4096-pgp`, no expiry): Key ID `B5690EEEBB952194`, Fingerprint `968479A1AFF927E37D1A566BB5690EEEBB952194`.
    - Absence of a `web-flow` signature (e.g., CLI-merged PRs) reports `originReceipt.status: "absent"` and NEVER invalidates a credential.
-4. **Per-Record Bundles & Post-Quantum Hybrid Signatures (`bundle`, `extraSignatures[]`):**
-   - P2 MAY attach per-record Sigstore `bundle`s (whose decoded DSSE payload MUST equal `statement`) and append post-quantum or independent witness signatures (`ml-dsa-65` / FIPS 204, `slh-dsa-sha2-128s` / FIPS 205, zkTLS notaries) to `extraSignatures[]` (`{ algorithm, signer, signedTarget: "dsse_payload" | "canonical_bundle", signature, verificationMaterial }`).
-   - Because `leafDigest = sha256(JCS(statement))`, all P1 Merkle trees and Ledger Heads remain permanently valid across P2 upgrades.
+4. **Post-Quantum Hybrid Signatures (`extraSignatures[]`) & Single-Head Rationale (D3):**
+   - `v0.2` intentionally does **not** add per-record Sigstore bundles (single signed Ledger Head over RFC 6962 `recordsMerkleRoot` is cryptographically equivalent with $O(1)$ signing load).
+   - Post-quantum agility is preserved via triple heterogeneous diff hashes (`sha256`, `sha384`, `sha3_256`), reserved `extraSignatures[]` slots (`ml-dsa-65` / FIPS 204, `slh-dsa-sha2-128s` / FIPS 205, zkTLS notaries), and Bitcoin SHA-256 PoW temporal anchoring.
+   - Because `leafDigest = sha256(JCS(statement))`, all `v0.1` Merkle trees and Ledger Heads remain permanently valid across `v0.2` upgrades.
