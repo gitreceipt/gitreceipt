@@ -83,6 +83,18 @@ export interface VerifyHeadOptions {
   readonly bundleVerifier?: BundleVerifierFn;
   /** Optional clock override for report timestamps. */
   readonly now?: Date | string;
+  /**
+   * Optional online-confirmed Bitcoin block height (from OTS temporal anchor) for
+   * time-aware collector revocation (`untrustedFromBitcoinHeight`) and algorithm sunset.
+   * Ignored unless `anchorConfirmed === true`.
+   */
+  readonly bitcoinBlockHeight?: number | null;
+  /**
+   * Whether `bitcoinBlockHeight` is online-confirmed (`temporalAnchor.status === 'confirmed'`).
+   * MUST be `false` (or omitted) for `confirmed_offline` / `pending` / `missing` anchors so
+   * uncorroborated headers can never bypass revocation or algorithm sunset.
+   */
+  readonly anchorConfirmed?: boolean;
 }
 
 export type CollectorIntegrityDimension =
@@ -391,6 +403,9 @@ export function verifyLedgerHeadBundle(
   const warnings: string[] = [];
 
   // --- Cryptographic signature algorithm policy & Claim #5 (30-min trusted-time window) ---
+  const isAnchorConfirmed = options.anchorConfirmed === true;
+  const effectiveBitcoinHeight = isAnchorConfirmed ? (options.bitcoinBlockHeight ?? null) : null;
+
   let sigStatus: CryptographicSignatureDimension['status'] = 'pass';
   let sigFailureReason: string | null = null;
 
@@ -403,16 +418,21 @@ export function verifyLedgerHeadBundle(
       const algoResult = evaluateSignatureAlgorithm({
         policy,
         algorithm: algo,
-        bitcoinBlockHeight: null,
+        bitcoinBlockHeight: effectiveBitcoinHeight,
+        anchorConfirmed: isAnchorConfirmed,
       });
-      if (algoResult === 'rejected_deprecated_algo') {
-        sigStatus = 'rejected_deprecated_algo';
-        sigFailureReason = 'rejected_deprecated_algo';
-        warnings.push(`SIGNATURE_ALGORITHM_REJECTED:${algo}`);
-      } else if (algoResult === 'fail') {
+      if (algoResult === 'fail') {
         sigStatus = 'fail';
         sigFailureReason = 'unsupported_signature_algorithm';
         warnings.push(`SIGNATURE_ALGORITHM_UNSUPPORTED:${algo}`);
+      } else if (algoResult === 'rejected_deprecated_algo') {
+        if (sigStatus !== 'fail') {
+          sigStatus = 'rejected_deprecated_algo';
+          sigFailureReason = 'rejected_deprecated_algo';
+        }
+        warnings.push(`SIGNATURE_ALGORITHM_REJECTED:${algo}`);
+      } else if (algoResult === 'historical_valid' && sigStatus === 'pass') {
+        sigStatus = 'historical_valid';
       }
     }
   }
@@ -482,7 +502,8 @@ export function verifyLedgerHeadBundle(
           policy,
           workflowRef: oidc.buildSignerUri,
           workflowSha: oidc.buildSignerDigest,
-          bitcoinBlockHeight: null,
+          bitcoinBlockHeight: effectiveBitcoinHeight,
+          anchorConfirmed: isAnchorConfirmed,
           currentRunnerOidc: options.currentRunnerOidc ?? null,
         })
       : null;
@@ -543,7 +564,10 @@ export function verifyLedgerHeadBundle(
           ownerMatchesContributor,
         };
 
-  const ok = cryptographicSignature.status === 'pass' && collectorIntegrity.status === 'pass';
+  const ok =
+    (cryptographicSignature.status === 'pass' ||
+      cryptographicSignature.status === 'historical_valid') &&
+    collectorIntegrity.status === 'pass';
   const failureReason = ok ? null : (collectorFailReason ?? sigFailureReason ?? 'verification_failed');
 
   return {

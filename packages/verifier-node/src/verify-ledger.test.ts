@@ -397,7 +397,7 @@ function writeSnapshotToLedgerDir(rootDir: string, snapshot: SnapshotBundle): st
 }
 
 describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
-  it('verifies a valid snapshot bundle and directory with strict v0.1-lite report rules', () => {
+  it('verifies a valid snapshot bundle and directory with strict v0.1-lite report rules', async () => {
     const rec1 = makeRecordEnvelope({
       recordId: 'PR_001',
       prNumber: 1,
@@ -412,7 +412,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     });
     const { snapshot } = buildLedgerFixture({ records: [rec2, rec1] });
 
-    const bundleReport = verifySnapshotBundle(snapshot, {
+    const bundleReport = await verifySnapshotBundle(snapshot, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       now: VERIFIED_AT,
@@ -441,14 +441,14 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     const dir = createTempDir();
     const ledgerDir = writeSnapshotToLedgerDir(dir, snapshot);
 
-    const rootDirReport = verifyLedgerDirectory(dir, {
+    const rootDirReport = await verifyLedgerDirectory(dir, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       now: VERIFIED_AT,
     });
     expect(rootDirReport).toEqual(bundleReport);
 
-    const directLedgerReport = verifyLedgerDirectory(ledgerDir, {
+    const directLedgerReport = await verifyLedgerDirectory(ledgerDir, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       now: VERIFIED_AT,
@@ -456,9 +456,9 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(directLedgerReport).toEqual(bundleReport);
   });
 
-  it('verifies an empty ledger (0 records) cleanly', () => {
+  it('verifies an empty ledger (0 records) cleanly', async () => {
     const { snapshot } = buildLedgerFixture({ records: [] });
-    const report = verifySnapshotBundle(snapshot, {
+    const report = await verifySnapshotBundle(snapshot, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       now: VERIFIED_AT,
@@ -469,10 +469,10 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(report.records).toEqual([]);
   });
 
-  it('returns headStatus="missing" when ledger/head.json is absent', () => {
+  it('returns headStatus="missing" when ledger/head.json is absent', async () => {
     const dir = createTempDir();
     mkdirSync(join(dir, 'ledger'), { recursive: true });
-    const report = verifyLedgerDirectory(dir, {
+    const report = await verifyLedgerDirectory(dir, {
       policy: TEST_POLICY,
       now: VERIFIED_AT,
     });
@@ -481,14 +481,14 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(report.warnings).toContain('LEDGER_HEAD_MISSING');
   });
 
-  it('detects tampered record statement (merkle_mismatch)', () => {
+  it('detects tampered record statement (merkle_mismatch)', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'Original title' });
     const { snapshot } = buildLedgerFixture({ records: [rec1] });
 
     const tampered: SnapshotBundle = structuredClone(snapshot);
     tampered.records[0]!.statement!.predicate.pullRequest.title = 'Tampered title!';
 
-    const report = verifySnapshotBundle(tampered, {
+    const report = await verifySnapshotBundle(tampered, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
     });
@@ -498,14 +498,14 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(report.records[0]?.overallGrade).toBe('invalid');
   });
 
-  it('detects tampered leaves.json even when records/*.json are untouched', () => {
+  it('detects tampered leaves.json even when records/*.json are untouched', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'Clean PR' });
     const { snapshot } = buildLedgerFixture({ records: [rec1] });
 
     const tampered: SnapshotBundle = structuredClone(snapshot);
     tampered.leaves.leaves[0]!.leafDigest = '0'.repeat(64);
 
-    const report = verifySnapshotBundle(tampered, {
+    const report = await verifySnapshotBundle(tampered, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
     });
@@ -514,14 +514,14 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(report.warnings).toContain('LEAVES_FILE_MISMATCH');
   });
 
-  it('detects tampered index.json (index_mismatch)', () => {
+  it('detects tampered index.json (index_mismatch)', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'Clean PR' });
     const { snapshot } = buildLedgerFixture({ records: [rec1] });
 
     const tampered: SnapshotBundle = structuredClone(snapshot);
     tampered.index[0]!.starsAtCapture = 999999;
 
-    const report = verifySnapshotBundle(tampered, {
+    const report = await verifySnapshotBundle(tampered, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
     });
@@ -529,14 +529,14 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(report.ledger.headStatus).toBe('index_mismatch');
   });
 
-  it('detects tampered manifest.json (manifest_mismatch)', () => {
+  it('detects tampered manifest.json (manifest_mismatch)', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'Clean PR' });
     const { snapshot } = buildLedgerFixture({ records: [rec1] });
 
     const tampered: SnapshotBundle = structuredClone(snapshot);
     tampered.manifest.stats.attestedMergedPRs = 999;
 
-    const report = verifySnapshotBundle(tampered, {
+    const report = await verifySnapshotBundle(tampered, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
     });
@@ -544,7 +544,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(report.ledger.headStatus).toBe('manifest_mismatch');
   });
 
-  it('detects tampered tombstones (tombstones_mismatch)', () => {
+  it('detects tampered tombstones (tombstones_mismatch)', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'Clean PR' });
     const tombstone: Tombstone = {
       schema: SCHEMA_URIS.tombstone,
@@ -558,7 +558,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     const tampered: SnapshotBundle = structuredClone(snapshot);
     tampered.tombstones[0]!.reason = 'privacy';
 
-    const report = verifySnapshotBundle(tampered, {
+    const report = await verifySnapshotBundle(tampered, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
     });
@@ -566,7 +566,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     expect(report.ledger.headStatus).toBe('tombstones_mismatch');
   });
 
-  it('enforces --pin-head chain integrity and detects shrinkage without tombstone', () => {
+  it('enforces --pin-head chain integrity and detects shrinkage without tombstone', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'PR 1' });
     const rec2 = makeRecordEnvelope({ recordId: 'PR_002', prNumber: 2, title: 'PR 2' });
     const head1 = buildLedgerFixture({ headSeq: 1, records: [rec1, rec2] });
@@ -585,7 +585,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
       records: [rec1],
       tombstones: [validTombstone],
     });
-    const validReport = verifySnapshotBundle(head2ValidRetract.snapshot, {
+    const validReport = await verifySnapshotBundle(head2ValidRetract.snapshot, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       pinnedHead: head1.snapshot.head,
@@ -600,7 +600,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
       records: [rec1],
       tombstones: [],
     });
-    const shrunkReport = verifySnapshotBundle(head2Shrunk.snapshot, {
+    const shrunkReport = await verifySnapshotBundle(head2Shrunk.snapshot, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       pinnedHead: head1.snapshot.head,
@@ -617,7 +617,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
       prevHeadDigest: 'd'.repeat(64),
       records: [rec1, rec2],
     });
-    const brokenChainReport = verifySnapshotBundle(head2BrokenChain.snapshot, {
+    const brokenChainReport = await verifySnapshotBundle(head2BrokenChain.snapshot, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       pinnedHead: head1.snapshot.head,
@@ -629,7 +629,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
     );
 
     // Rollback (current headSeq < pinned headSeq) -> headStatus = 'shrunk'
-    const rollbackReport = verifySnapshotBundle(head1.snapshot, {
+    const rollbackReport = await verifySnapshotBundle(head1.snapshot, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
       pinnedHead: head2ValidRetract.snapshot.head,
@@ -640,7 +640,7 @@ describe('verifySnapshotBundle & verifyLedgerDirectory', () => {
 });
 
 describe('verifySingleRecordExport & --diff verification', () => {
-  it('verifies a valid single-record export, rejects tampered merklePath, and checks --diff match/mismatch/fallback', () => {
+  it('verifies a valid single-record export, rejects tampered merklePath, and checks --diff match/mismatch/fallback', async () => {
     const diff1Bytes = new TextEncoder().encode('diff --git a/a.ts b/a.ts\n+export const a = 1;\n');
     const rec1 = makeRecordEnvelope({
       recordId: 'PR_001',
@@ -672,15 +672,13 @@ describe('verifySingleRecordExport & --diff verification', () => {
     };
 
     // Valid export + matching --diff
-    const { report: okReport, diffVerification: matchDiff } = verifySingleRecordExportDetailed(
-      export1,
-      {
+    const { report: okReport, diffVerification: matchDiff } =
+      await verifySingleRecordExportDetailed(export1, {
         policy: TEST_POLICY,
         bundleVerifier: makeMockBundleVerifier(),
         diffBytes: diff1Bytes,
         now: VERIFIED_AT,
-      },
-    );
+      });
     expect(okReport.overallGrade).toBe('partial');
     expect(okReport.claimScope).toBe('snapshot_membership');
     expect(okReport.ledger.headStatus).toBe('consistent');
@@ -692,7 +690,7 @@ describe('verifySingleRecordExport & --diff verification', () => {
     // Mismatched --diff fails verification explicitly
     const wrongDiffBytes = new TextEncoder().encode('diff --git a/a.ts b/a.ts\n+tampered\n');
     const { report: badDiffReport, diffVerification: mismatchDiff } =
-      verifySingleRecordExportDetailed(export1, {
+      await verifySingleRecordExportDetailed(export1, {
         policy: TEST_POLICY,
         bundleVerifier: makeMockBundleVerifier(),
         diffBytes: wrongDiffBytes,
@@ -708,7 +706,7 @@ describe('verifySingleRecordExport & --diff verification', () => {
       ...export1,
       merklePath: ['f'.repeat(64)],
     };
-    const badPathReport = verifySingleRecordExport(tamperedPathExport, {
+    const badPathReport = await verifySingleRecordExport(tamperedPathExport, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
     });
@@ -728,7 +726,7 @@ describe('verifySingleRecordExport & --diff verification', () => {
       merklePath: [...audit2.merklePath],
     };
     const { report: fallbackReport, diffVerification: fallbackDiff } =
-      verifySingleRecordExportDetailed(export2, {
+      await verifySingleRecordExportDetailed(export2, {
         policy: TEST_POLICY,
         bundleVerifier: makeMockBundleVerifier(),
         diffBytes: diff1Bytes,
@@ -927,7 +925,7 @@ describe('verifyPreviousLedgerForCollector (incremental verify-before-inherit & 
 });
 
 describe('Hard invariant: untrusted bundle or ledger dir cannot override policy or trust root', () => {
-  it('rejects untrusted snapshot-bundle and single-record export carrying injected policy/trustedRoot fields', () => {
+  it('rejects untrusted snapshot-bundle and single-record export carrying injected policy/trustedRoot fields', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'PR 1' });
     const { snapshot } = buildLedgerFixture({ records: [rec1] });
 
@@ -953,7 +951,7 @@ describe('Hard invariant: untrusted bundle or ledger dir cannot override policy 
       trustedRoot: { fake: true },
     };
 
-    const bundleReport = verifySnapshotBundle(poisonedBundle, {
+    const bundleReport = await verifySnapshotBundle(poisonedBundle, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier({ workflowSha: ATTACKER_SHA }),
     });
@@ -974,7 +972,7 @@ describe('Hard invariant: untrusted bundle or ledger dir cannot override policy 
       merklePath: [...audit.merklePath],
       trustedRoot: { evil: true },
     };
-    const exportReport = verifySingleRecordExport(poisonedExport, {
+    const exportReport = await verifySingleRecordExport(poisonedExport, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier(),
     });
@@ -984,7 +982,7 @@ describe('Hard invariant: untrusted bundle or ledger dir cannot override policy 
     ).toBe(true);
   });
 
-  it('ignores hostile algorithm-policy.json and trust-roots/ placed inside a ledger directory', () => {
+  it('ignores hostile algorithm-policy.json and trust-roots/ placed inside a ledger directory', async () => {
     const rec1 = makeRecordEnvelope({ recordId: 'PR_001', prNumber: 1, title: 'PR 1' });
     const { snapshot } = buildLedgerFixture({ records: [rec1] });
     const dir = createTempDir();
@@ -1014,7 +1012,7 @@ describe('Hard invariant: untrusted bundle or ledger dir cannot override policy 
     writeFileSync(join(dir, 'trust-roots', 'sigstore', 'trusted_root.json'), '{"evil":true}');
 
     // Attacker SHA MUST still be rejected as unknown_collector using independent TEST_POLICY
-    const dirReport = verifyLedgerDirectory(dir, {
+    const dirReport = await verifyLedgerDirectory(dir, {
       policy: TEST_POLICY,
       bundleVerifier: makeMockBundleVerifier({ workflowSha: ATTACKER_SHA }),
     });
