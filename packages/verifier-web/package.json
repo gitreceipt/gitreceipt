@@ -1,0 +1,36 @@
+{
+  "name": "@gitreceipt/verifier-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isomorphic, browser-safe GitReceipt Sigstore, ledger, OpenTimestamps, and origin receipt verifier (WebCrypto only, zero Node built-ins)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@gitreceipt/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "dependencies": {
+    "@gitreceipt/protocol": "workspace:*",
+    "@noble/hashes": "~2.5.0",
+    "openpgp": "^6.3.3"
+  },
+  "devDependencies": {
+    "@gitreceipt/verifier-node": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --emitDeclarationOnly",
+    "test": "vitest run --passWithNoTests --config ../../vitest.config.ts",
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true }); rmSync('tsconfig.tsbuildinfo', { force: true });\""
+  }
+}
