@@ -265,22 +265,44 @@ function renderReceipt(ctx: PreparedRenderContext): string {
   parts.push(
     `<text x="${RIGHT_X}" y="116" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${attestationColor}">${escapeXml(attestationLabel)}</text>`,
   );
+
+  let metaPerfY = 128;
+  if (ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null) {
+    parts.push(
+      `<text x="${PAD_X}" y="132" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">BITCOIN ANCHOR</text>`,
+    );
+    parts.push(
+      `<text x="${RIGHT_X}" y="132" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`BTC #${ctx.bitcoinBlockHeight}`)}</text>`,
+    );
+    metaPerfY = 144;
+  } else if (ctx.anchorStatus === 'pending') {
+    parts.push(
+      `<text x="${PAD_X}" y="132" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">BITCOIN ANCHOR</text>`,
+    );
+    parts.push(
+      `<text x="${RIGHT_X}" y="132" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">anchoring</text>`,
+    );
+    metaPerfY = 144;
+  }
+
   parts.push(
-    `<line x1="${PAD_X}" y1="128" x2="${RIGHT_X}" y2="128" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
+    `<line x1="${PAD_X}" y1="${metaPerfY}" x2="${RIGHT_X}" y2="${metaPerfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
   );
 
   // Itemized table header
+  const tableHeaderY = metaPerfY + 15;
+  const tableRuleY = metaPerfY + 22;
   parts.push(
-    `<text x="${PAD_X}" y="143" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">REPOSITORY</text>`,
+    `<text x="${PAD_X}" y="${tableHeaderY}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">REPOSITORY</text>`,
   );
   parts.push(
-    `<text x="${PRS_RIGHT_X}" y="143" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">PRS</text>`,
+    `<text x="${PRS_RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">PRS</text>`,
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="143" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">STARS</text>`,
+    `<text x="${RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">STARS</text>`,
   );
   parts.push(
-    `<line x1="${PAD_X}" y1="150" x2="${RIGHT_X}" y2="150" stroke="${p.rule}" stroke-width="0.75"/>`,
+    `<line x1="${PAD_X}" y1="${tableRuleY}" x2="${RIGHT_X}" y2="${tableRuleY}" stroke="${p.rule}" stroke-width="0.75"/>`,
   );
 
   let doubleRuleY: number;
@@ -291,11 +313,11 @@ function renderReceipt(ctx: PreparedRenderContext): string {
         ? 'No external merged PRs match active filters.'
         : 'No external merged PRs recorded yet.';
     parts.push(
-      `<text x="${CENTER_X}" y="176" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`,
+      `<text x="${CENTER_X}" y="${tableRuleY + 26}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`,
     );
-    doubleRuleY = 198;
+    doubleRuleY = tableRuleY + 48;
   } else {
-    const rowStartY = 166;
+    const rowStartY = tableRuleY + 16;
     const rowStep = 24;
     for (let i = 0; i < ctx.topRepos.length; i += 1) {
       const repo = ctx.topRepos[i];
@@ -367,6 +389,21 @@ function renderReceipt(ctx: PreparedRenderContext): string {
   );
 
   let cursorY = aliveY;
+
+  if (ctx.originReceiptCount > 0) {
+    const receiptsY = cursorY + 16;
+    const receiptRatio =
+      ctx.originReceiptCount <= ctx.appliedFilters.shownCount
+        ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG`
+        : `${formatInt(ctx.originReceiptCount)} GPG`;
+    parts.push(
+      `<text x="${PAD_X}" y="${receiptsY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">WEB-FLOW RECEIPTS</text>`,
+    );
+    parts.push(
+      `<text x="${RIGHT_X}" y="${receiptsY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(receiptRatio)}</text>`,
+    );
+    cursorY = receiptsY;
+  }
 
   // Optional clean monospace unsigned stats section
   if (ctx.unsignedStats !== null) {

@@ -202,12 +202,25 @@ function renderGithub(ctx: PreparedRenderContext): string {
   // Quiet footer
   const footerY = cursorY;
   const totalHeight = footerY + 36;
-  const footerLeft = `${ctx.syncStatusText} · gitreceipt-data`;
+  const receiptSegment =
+    ctx.originReceiptCount > 0
+      ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount
+        ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG`
+        : ` · ${formatInt(ctx.originReceiptCount)} GPG`
+      : '';
+  const footerLeft = `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
   const modeLabel = ctx.isAttested ? 'Attested' : 'P0 Collected';
-  const footerRight =
+  const anchorSegment =
+    ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
+      ? ` · BTC #${ctx.bitcoinBlockHeight}`
+      : ctx.anchorStatus === 'pending'
+        ? ' · anchoring'
+        : '';
+  const footerRightBase =
     ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
       ? `${modeLabel} · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
       : modeLabel;
+  const footerRight = `${footerRightBase}${anchorSegment}`;
 
   parts.push(
     `<line x1="0" y1="${footerY}" x2="${GITHUB_WIDTH}" y2="${footerY}" stroke="${p.divider}" stroke-width="1"/>`,

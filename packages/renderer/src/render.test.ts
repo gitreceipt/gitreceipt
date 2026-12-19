@@ -1074,6 +1074,142 @@ describe('backfill, attestation mode, upstream status, scale (0..20 repos), and 
   });
 });
 
+describe('v0.2 Bitcoin temporal anchor & web-flow receipt rendering across all 4 themes', () => {
+  it('renders confirmed BTC #<height> anchor mark, web-flow receipt count, and updated <desc> across all 4 themes', () => {
+    const indexWithReceipts: ProofIndex = sampleIndex().map((entry, idx) => ({
+      ...entry,
+      hasWebFlowReceipt: idx < 3,
+    }));
+
+    for (const theme of SUPPORTED_THEMES) {
+      const { lightSvg, darkSvg } = renderCards({
+        manifest: makeManifest({ attestationMode: 'p1-attested', displayFilters: { theme } }),
+        index: indexWithReceipts,
+        theme,
+        headMeta: { headSeq: 12, headDigestPrefix: '89adabfc' },
+        anchorMeta: { status: 'confirmed', bitcoinBlockHeight: 875432 },
+      });
+
+      for (const svg of [lightSvg, darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).not.toContain('\u2605');
+        expect(svg).toContain('BTC #875432');
+        expect(svg).not.toContain('anchoring');
+        expect(svg).toContain('3/4 GPG');
+
+        const descMatch = /<desc>([^<]*)<\/desc>/.exec(svg);
+        expect(descMatch).not.toBeNull();
+        const desc = descMatch?.[1] ?? '';
+        expect(desc).toContain('Anchor: BTC #875432');
+        expect(desc).toContain('Origin Receipts: 3/4');
+
+        if (theme === 'receipt') {
+          expect(svg).toContain('BITCOIN ANCHOR');
+          expect(svg).toContain('WEB-FLOW RECEIPTS');
+          // Verify inset sawtooth stays cleanly inside viewport when height expands
+          const h = Number.parseInt(/height="(\d+)"/.exec(svg)?.[1] ?? '0', 10);
+          const pMatch = /<path d="([^"]+)"/.exec(svg);
+          for (const pair of Array.from((pMatch?.[1] ?? '').matchAll(/[ML]\s+([\d.]+)\s+([\d.]+)/g))) {
+            const y = Number.parseFloat(pair[2] ?? '0');
+            expect(y).toBeGreaterThanOrEqual(0.5);
+            expect(y).toBeLessThanOrEqual(h - 0.5);
+          }
+        }
+        if (theme === 'rail') {
+          expect(svg).toContain('3/4 GPG receipts');
+          const h = Number.parseInt(/height="(\d+)"/.exec(svg)?.[1] ?? '0', 10);
+          expect(svg).toContain(`y1="${h - 1}" x2="780" y2="${h - 1}"`);
+        }
+      }
+    }
+  });
+
+  it('renders pending "anchoring" mark cleanly and supports fallback from manifest.stats', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      // Explicit pending anchorMeta
+      const pending = renderCards({
+        manifest: makeManifest({ attestationMode: 'p1-attested', displayFilters: { theme } }),
+        index: sampleIndex(),
+        theme,
+        headMeta: { headSeq: 12, headDigestPrefix: '89adabfc' },
+        anchorMeta: { status: 'pending' },
+      });
+      for (const svg of [pending.lightSvg, pending.darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).toContain('anchoring');
+        expect(svg).not.toContain('BTC #');
+        expect(svg).toContain('Anchor: pending');
+        expect(svg).not.toContain('GPG');
+      }
+
+      // Automatic fallback from manifest.stats.latestConfirmedBitcoinBlock & pendingAnchorRecords
+      const baseManifest = makeManifest({ attestationMode: 'p1-attested', displayFilters: { theme } });
+      const fromStatsConfirmed = renderCards({
+        manifest: {
+          ...baseManifest,
+          stats: { ...baseManifest.stats, latestConfirmedBitcoinBlock: 880100, anchoredRecords: 4 },
+        },
+        index: sampleIndex(),
+        theme,
+        headMeta: { headSeq: 12, headDigestPrefix: '89adabfc' },
+      });
+      expect(fromStatsConfirmed.lightSvg).toContain('BTC #880100');
+      expect(validateSvgSafety(fromStatsConfirmed.lightSvg)).toEqual({ ok: true });
+
+      const fromStatsPending = renderCards({
+        manifest: {
+          ...baseManifest,
+          stats: { ...baseManifest.stats, pendingAnchorRecords: 4 },
+        },
+        index: sampleIndex(),
+        theme,
+      });
+      expect(fromStatsPending.lightSvg).toContain('anchoring');
+      expect(validateSvgSafety(fromStatsPending.lightSvg)).toEqual({ ok: true });
+    }
+  });
+
+  it('omits anchor and receipt marks when absent or empty, and handles explicit originReceiptCount cleanly under filters and showStats', () => {
+    for (const theme of SUPPORTED_THEMES) {
+      // Empty index with explicit originReceiptCount omits GPG count
+      const emptyRes = renderCards({
+        manifest: makeManifest({ displayFilters: { theme } }),
+        index: [],
+        theme,
+        originReceiptCount: 5,
+      });
+      expect(emptyRes.lightSvg).not.toContain('GPG');
+      expect(emptyRes.lightSvg).not.toContain('Origin Receipts:');
+      expect(validateSvgSafety(emptyRes.lightSvg)).toEqual({ ok: true });
+
+      // Filtered + showStats + confirmed anchor + explicit originReceiptCount
+      const combined = renderCards({
+        manifest: makeManifest({
+          attestationMode: 'p1-attested',
+          displayFilters: { theme, minStars: 100, showStats: true },
+        }),
+        index: sampleIndex(),
+        statsOnly: makeStatsOnly(),
+        theme,
+        headMeta: { headSeq: 12, headDigestPrefix: '89adabfc' },
+        anchorMeta: { status: 'confirmed', bitcoinBlockHeight: 875432 },
+        originReceiptCount: 4, // > shownCount (3) -> renders "4 GPG" cleanly instead of "4/3"
+      });
+      for (const svg of [combined.lightSvg, combined.darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).toContain('BTC #875432');
+        expect(svg).toContain('4 GPG');
+        expect(svg).not.toContain('4/3');
+        expect(svg).toMatch(/Unsigned stats/i);
+        expect(svg).toContain('stars ≥ 100');
+      }
+    }
+  });
+});
+
 describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => {
   it('neutralizes adversarial repo names, logins, bidi overrides, quotes, CDATA, and CJK/emoji across all 4 themes', () => {
     const maliciousIndex: ProofIndex = [

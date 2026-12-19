@@ -2,6 +2,7 @@ import type { Manifest, ThemeName } from '@gitreceipt/protocol';
 
 import type {
   AppliedFilterResult,
+  CardAnchorStatus,
   ColorMode,
   RepoAggregate,
   RepoHealthSummary,
@@ -27,6 +28,9 @@ export interface PreparedRenderContext {
   readonly isAttested: boolean;
   readonly headSeq: number | null;
   readonly headDigestPrefix: string | null;
+  readonly anchorStatus: CardAnchorStatus;
+  readonly bitcoinBlockHeight: number | null;
+  readonly originReceiptCount: number;
   readonly appliedFilters: AppliedFilterResult;
   readonly health: RepoHealthSummary;
   readonly topRepos: readonly RepoAggregate[];

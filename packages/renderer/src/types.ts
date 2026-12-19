@@ -15,12 +15,21 @@ export interface HeadMeta {
   readonly headDigestPrefix: string;
 }
 
+export type CardAnchorStatus = 'none' | 'pending' | 'confirmed';
+
+export interface AnchorMeta {
+  readonly status: CardAnchorStatus;
+  readonly bitcoinBlockHeight?: number | null | undefined;
+}
+
 export interface RenderCardInput {
   readonly manifest: Manifest;
   readonly index: ProofIndex;
   readonly statsOnly?: StatsOnlyLedger | null | undefined;
   readonly theme: ThemeName;
   readonly headMeta?: HeadMeta | null | undefined;
+  readonly anchorMeta?: AnchorMeta | null | undefined;
+  readonly originReceiptCount?: number | null | undefined;
 }
 
 export interface AppliedFilterResult {

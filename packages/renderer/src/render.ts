@@ -10,10 +10,90 @@ import {
 import { getTheme, type PreparedRenderContext } from './themes/index.js';
 import type {
   AppliedFilterResult,
+  CardAnchorStatus,
   ColorMode,
   RenderCardInput,
   RenderCardOutput,
 } from './types.js';
+
+function resolveAnchorState(input: RenderCardInput): {
+  readonly anchorStatus: CardAnchorStatus;
+  readonly bitcoinBlockHeight: number | null;
+} {
+  const explicit = input.anchorMeta;
+  if (explicit !== null && explicit !== undefined) {
+    if (
+      explicit.status === 'confirmed' &&
+      explicit.bitcoinBlockHeight !== null &&
+      explicit.bitcoinBlockHeight !== undefined &&
+      Number.isFinite(explicit.bitcoinBlockHeight) &&
+      explicit.bitcoinBlockHeight > 0
+    ) {
+      return {
+        anchorStatus: 'confirmed',
+        bitcoinBlockHeight: Math.trunc(explicit.bitcoinBlockHeight),
+      };
+    }
+    if (explicit.status === 'pending') {
+      return { anchorStatus: 'pending', bitcoinBlockHeight: null };
+    }
+    return { anchorStatus: 'none', bitcoinBlockHeight: null };
+  }
+
+  const manifestHeight = input.manifest.stats.latestConfirmedBitcoinBlock;
+  if (manifestHeight !== null && Number.isFinite(manifestHeight) && manifestHeight > 0) {
+    return { anchorStatus: 'confirmed', bitcoinBlockHeight: Math.trunc(manifestHeight) };
+  }
+
+  let maxEntryHeight: number | null = null;
+  let hasPendingEntry = false;
+  for (const entry of input.index) {
+    if (
+      entry.anchorStatus === 'confirmed' &&
+      entry.bitcoinBlockHeight !== null &&
+      Number.isFinite(entry.bitcoinBlockHeight) &&
+      entry.bitcoinBlockHeight > 0
+    ) {
+      const h = Math.trunc(entry.bitcoinBlockHeight);
+      if (maxEntryHeight === null || h > maxEntryHeight) {
+        maxEntryHeight = h;
+      }
+    } else if (entry.anchorStatus === 'pending') {
+      hasPendingEntry = true;
+    }
+  }
+
+  if (maxEntryHeight !== null) {
+    return { anchorStatus: 'confirmed', bitcoinBlockHeight: maxEntryHeight };
+  }
+  if (input.manifest.stats.pendingAnchorRecords > 0 || hasPendingEntry) {
+    return { anchorStatus: 'pending', bitcoinBlockHeight: null };
+  }
+  return { anchorStatus: 'none', bitcoinBlockHeight: null };
+}
+
+function resolveOriginReceiptCount(
+  input: RenderCardInput,
+  appliedFilters: AppliedFilterResult,
+): number {
+  if (appliedFilters.shownCount <= 0) {
+    return 0;
+  }
+  if (
+    input.originReceiptCount !== null &&
+    input.originReceiptCount !== undefined &&
+    Number.isFinite(input.originReceiptCount)
+  ) {
+    return Math.max(0, Math.trunc(input.originReceiptCount));
+  }
+  let count = 0;
+  for (const entry of appliedFilters.filteredEntries) {
+    if (entry.hasWebFlowReceipt) {
+      count += 1;
+    }
+  }
+  return count;
+}
 
 function buildDescription(options: {
   safeLogin: string;
@@ -25,6 +105,9 @@ function buildDescription(options: {
   attestationMode: string;
   headSeq: number | null;
   headDigestPrefix: string | null;
+  anchorStatus: CardAnchorStatus;
+  bitcoinBlockHeight: number | null;
+  originReceiptCount: number;
 }): string {
   const segments: string[] = [
     `GitReceipt card for @${options.safeLogin}`,
@@ -41,6 +124,20 @@ function buildDescription(options: {
     options.headDigestPrefix.length > 0
   ) {
     segments.push(`Head: #${options.headSeq} (${options.headDigestPrefix})`);
+  }
+
+  if (options.anchorStatus === 'confirmed' && options.bitcoinBlockHeight !== null) {
+    segments.push(`Anchor: BTC #${options.bitcoinBlockHeight}`);
+  } else if (options.anchorStatus === 'pending') {
+    segments.push('Anchor: pending');
+  }
+
+  if (options.originReceiptCount > 0) {
+    const ratio =
+      options.originReceiptCount <= options.appliedFilters.shownCount
+        ? `${options.originReceiptCount}/${options.appliedFilters.shownCount}`
+        : String(options.originReceiptCount);
+    segments.push(`Origin Receipts: ${ratio}`);
   }
 
   if (options.appliedFilters.disclosureText !== null) {
@@ -77,6 +174,9 @@ function prepareContext(
       ? Math.trunc(headMeta.headSeq)
       : null;
 
+  const { anchorStatus, bitcoinBlockHeight } = resolveAnchorState(input);
+  const originReceiptCount = resolveOriginReceiptCount(input, appliedFilters);
+
   const health = computeRepoHealthSummary(appliedFilters.filteredEntries);
   const topRepos = aggregateTopRepos(
     appliedFilters.filteredEntries,
@@ -101,6 +201,9 @@ function prepareContext(
     attestationMode: manifest.attestationMode,
     headSeq,
     headDigestPrefix,
+    anchorStatus,
+    bitcoinBlockHeight,
+    originReceiptCount,
   });
 
   return {
@@ -116,6 +219,9 @@ function prepareContext(
     isAttested,
     headSeq,
     headDigestPrefix,
+    anchorStatus,
+    bitcoinBlockHeight,
+    originReceiptCount,
     appliedFilters,
     health,
     topRepos,

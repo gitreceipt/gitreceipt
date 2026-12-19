@@ -10,7 +10,9 @@ export { DEFAULT_THEME, SUPPORTED_THEMES, type ThemeName };
 export const RENDERER_PROTOCOL_VERSION = PROTOCOL_VERSION;
 
 export type {
+  AnchorMeta,
   AppliedFilterResult,
+  CardAnchorStatus,
   ColorMode,
   FilterCriteria,
   HeadMeta,

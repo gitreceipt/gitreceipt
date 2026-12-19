@@ -325,19 +325,33 @@ function renderEmission(ctx: PreparedRenderContext): string {
   // Hairline footer
   const footerY = cursorY;
   const totalHeight = footerY + 30;
-  const footerRight = ctx.isAttested
+  const receiptSegment =
+    ctx.originReceiptCount > 0
+      ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount
+        ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG`
+        : ` · ${formatInt(ctx.originReceiptCount)} GPG`
+      : '';
+  const footerLeft = `${ctx.syncStatusText}${receiptSegment}`;
+  const anchorSegment =
+    ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
+      ? ` · BTC #${ctx.bitcoinBlockHeight}`
+      : ctx.anchorStatus === 'pending'
+        ? ' · anchoring'
+        : '';
+  const footerRightBase = ctx.isAttested
     ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
       ? `SIGSTORE HEAD #${ctx.headSeq} · ${ctx.headDigestPrefix}`
       : 'SIGSTORE ATTESTED'
     : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
       ? `P0 COLLECTED · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
       : 'P0 COLLECTED';
+  const footerRight = `${footerRightBase}${anchorSegment}`;
 
   parts.push(
     `<line x1="24" y1="${footerY}" x2="756" y2="${footerY}" stroke="${p.divider}" stroke-width="1"/>`,
   );
   parts.push(
-    `<text x="24" y="${footerY + 18}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(ctx.syncStatusText)}</text>`,
+    `<text x="24" y="${footerY + 18}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(footerLeft)}</text>`,
   );
   parts.push(
     `<text x="756" y="${footerY + 18}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(footerRight)}</text>`,

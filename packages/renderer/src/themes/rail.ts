@@ -106,24 +106,36 @@ function renderRail(ctx: PreparedRenderContext): string {
 
   let leftBottom = 176;
 
+  if (ctx.originReceiptCount > 0) {
+    const receiptLine =
+      ctx.originReceiptCount <= ctx.appliedFilters.shownCount
+        ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG receipts`
+        : `${formatInt(ctx.originReceiptCount)} GPG receipts`;
+    parts.push(
+      `<text x="2" y="181" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(receiptLine)}</text>`,
+    );
+    leftBottom = 192;
+  }
+
   if (ctx.unsignedStats !== null) {
     const mergeRateStr = formatMergeRate(ctx.unsignedStats.mergeRate);
     const medianStr = formatDurationHours(ctx.unsignedStats.medianMergeTimeHours);
     const openStr = `${formatInt(ctx.unsignedStats.openCount)} open`;
+    const statsDividerY = leftBottom;
 
     parts.push(
-      `<line x1="2" y1="176" x2="188" y2="176" stroke="${p.divider}" stroke-width="0.75"/>`,
+      `<line x1="2" y1="${statsDividerY}" x2="188" y2="${statsDividerY}" stroke="${p.divider}" stroke-width="0.75"/>`,
     );
     parts.push(
-      `<text x="2" y="191" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.4" fill="${p.muted}">Unsigned stats</text>`,
+      `<text x="2" y="${statsDividerY + 15}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.4" fill="${p.muted}">Unsigned stats</text>`,
     );
     parts.push(
-      `<text x="2" y="206" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">Merge rate ${escapeXml(mergeRateStr)}</text>`,
+      `<text x="2" y="${statsDividerY + 30}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">Merge rate ${escapeXml(mergeRateStr)}</text>`,
     );
     parts.push(
-      `<text x="2" y="221" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(`Median ${medianStr} · ${openStr}`)}</text>`,
+      `<text x="2" y="${statsDividerY + 45}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(`Median ${medianStr} · ${openStr}`)}</text>`,
     );
-    leftBottom = 230;
+    leftBottom = statsDividerY + 54;
   }
 
   // Right hairline-ruled repository column (x=224..776)
@@ -230,13 +242,20 @@ function renderRail(ctx: PreparedRenderContext): string {
     footerBaselineY += 17;
   }
 
-  const footerRight = ctx.isAttested
+  const anchorSegment =
+    ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
+      ? ` · BTC #${ctx.bitcoinBlockHeight}`
+      : ctx.anchorStatus === 'pending'
+        ? ' · anchoring'
+        : '';
+  const footerRightBase = ctx.isAttested
     ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
       ? `SIGSTORE HEAD #${ctx.headSeq} · ${ctx.headDigestPrefix}`
       : 'SIGSTORE ATTESTED'
     : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
       ? `P0 COLLECTED · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
       : 'P0 COLLECTED';
+  const footerRight = `${footerRightBase}${anchorSegment}`;
 
   parts.push(
     `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">GITRECEIPT · ZERO-PAT STATIC LEDGER</text>`,
