@@ -1,0 +1,111 @@
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-pill: 999px;
+
+  /* Light theme — GitHub Primer canvas + Thermal archival paper (DESIGN.md) */
+  --bg-canvas: #ffffff;
+  --bg-subtle: #f6f8fa;
+  --bg-inset: #f0f3f6;
+  --bg-hover: #f3f5f8;
+  --border: #d0d7de;
+  --divider: #d8dee4;
+  --rule-strong: #1f2328;
+
+  --ink: #1f2328;
+  --ink-secondary: #59636e;
+  --ink-muted: #656d76;
+
+  --btn-primary-bg: #1f2328;
+  --btn-primary-hover: #32383f;
+  --btn-primary-ink: #ffffff;
+  --btn-secondary-bg: #f6f8fa;
+  --btn-secondary-hover: #eaeef2;
+
+  --accent-link: #0969da;
+  --accent-merge: #8250df;
+  --focus-ring: #0969da;
+  --selection-bg: rgba(9, 105, 218, 0.16);
+
+  --status-ok: #1a7f37;
+  --status-ok-bg: #eaf6ee;
+  --status-ok-border: #a6d8b5;
+  --status-warn: #7d4e00;
+  --status-warn-bg: #fbf5e1;
+  --status-warn-border: #dec682;
+  --status-fail: #b42318;
+  --status-fail-bg: #fceeed;
+  --status-fail-border: #e5b0ab;
+  --status-info: #0969da;
+  --status-info-bg: #eef6ff;
+  --status-info-border: #b6d4fe;
+
+  /* Archival Thermal Receipt Slip */
+  --receipt-paper: #faf7f0;
+  --receipt-paper-band: #f2ede2;
+  --receipt-rule: #ddd6c7;
+  --receipt-ink: #1b1917;
+  --receipt-secondary: #544f47;
+  --receipt-muted: #686258;
+  --receipt-stamp: #b42318;
+  --receipt-ok: #166534;
+  --receipt-warn: #7d4e00;
+
+  --counter-bg: rgba(175, 184, 193, 0.28);
+}
+
+html[data-theme='dark'] {
+  /* Dark theme — GitHub Dark canvas + Carbon archival paper (DESIGN.md) */
+  --bg-canvas: #0d1117;
+  --bg-subtle: #161b22;
+  --bg-inset: #0b0d11;
+  --bg-hover: #1c2128;
+  --border: #30363d;
+  --divider: #21262d;
+  --rule-strong: #e6edf3;
+
+  --ink: #e6edf3;
+  --ink-secondary: #9198a1;
+  --ink-muted: #848d97;
+
+  --btn-primary-bg: #e6edf3;
+  --btn-primary-hover: #ffffff;
+  --btn-primary-ink: #0d1117;
+  --btn-secondary-bg: #21262d;
+  --btn-secondary-hover: #30363d;
+
+  --accent-link: #58a6ff;
+  --accent-merge: #a371f7;
+  --focus-ring: #58a6ff;
+  --selection-bg: rgba(88, 166, 255, 0.24);
+
+  --status-ok: #3fb950;
+  --status-ok-bg: rgba(46, 160, 67, 0.14);
+  --status-ok-border: rgba(63, 185, 80, 0.38);
+  --status-warn: #e3b341;
+  --status-warn-bg: rgba(187, 128, 9, 0.15);
+  --status-warn-border: rgba(227, 179, 65, 0.4);
+  --status-fail: #f07167;
+  --status-fail-bg: rgba(240, 113, 103, 0.14);
+  --status-fail-border: rgba(240, 113, 103, 0.42);
+  --status-info: #58a6ff;
+  --status-info-bg: rgba(56, 139, 253, 0.14);
+  --status-info-border: rgba(88, 166, 255, 0.4);
+
+  /* Archival Carbon Receipt Slip */
+  --receipt-paper: #151619;
+  --receipt-paper-band: #1c1e24;
+  --receipt-rule: #2a2d34;
+  --receipt-ink: #eae6dd;
+  --receipt-secondary: #a5a9b4;
+  --receipt-muted: #8b8f9a;
+  --receipt-stamp: #f07167;
+  --receipt-ok: #4ade80;
+  --receipt-warn: #f5c451;
+
+  --counter-bg: rgba(110, 118, 129, 0.4);
+}

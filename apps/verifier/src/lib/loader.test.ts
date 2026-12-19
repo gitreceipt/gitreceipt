@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { ArtifactLoadError, fetchGitHubSnapshot, parseArtifactJson } from './loader.js';
+
+const CONFORMANCE_DIR = resolve(import.meta.dirname, '../../../../fixtures/conformance');
+
+describe('artifact loader', () => {
+  it('parses real conformance snapshot-bundle.json', () => {
+    const raw = readFileSync(
+      resolve(CONFORMANCE_DIR, 'sandbox-ledger/ledger/snapshot-bundle.json'),
+      'utf8',
+    );
+    const artifact = parseArtifactJson(raw, { sourceLabel: 'snapshot-bundle.json' });
+    expect(artifact.kind).toBe('snapshot');
+    if (artifact.kind === 'snapshot') {
+      expect(artifact.raw.records.length).toBe(3);
+    }
+  });
+
+  it('parses real conformance single-record export', () => {
+    const raw = readFileSync(
+      resolve(CONFORMANCE_DIR, 'exports/PR_kwDOKMOiQ88AAAABX2a_DA.export.json'),
+      'utf8',
+    );
+    const artifact = parseArtifactJson(raw, { sourceLabel: 'export.json' });
+    expect(artifact.kind).toBe('single-record');
+    if (artifact.kind === 'single-record') {
+      expect(artifact.raw.record.recordId).toBe('PR_kwDOKMOiQ88AAAABX2a_DA');
+    }
+  });
+
+  it('rejects invalid GitHub logins and 404 responses with clear errors', async () => {
+    await expect(fetchGitHubSnapshot('-invalid-login')).rejects.toMatchObject({
+      code: 'INVALID_LOGIN',
+    });
+
+    const mock404: typeof fetch = async () => new Response('Not Found', { status: 404 });
+    await expect(fetchGitHubSnapshot('octocat', mock404)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('fetches snapshot-bundle.json and merges optional proofs/head-1.ots when present', async () => {
+    const snapText = readFileSync(
+      resolve(CONFORMANCE_DIR, 'sandbox-ledger/ledger/snapshot-bundle.json'),
+      'utf8',
+    );
+    const otsBytes = readFileSync(resolve(CONFORMANCE_DIR, 'ots/sandbox-head-1-pending.ots'));
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/ledger/snapshot-bundle.json')) {
+        return new Response(snapText, { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.endsWith('/proofs/head-1.ots')) {
+        return new Response(otsBytes, { status: 200 });
+      }
+      return new Response('Not Found', { status: 404 });
+    };
+
+    const loaded = await fetchGitHubSnapshot('MiohalationM', mockFetch);
+    expect(loaded.kind).toBe('snapshot');
+    if (loaded.kind === 'snapshot') {
+      expect(loaded.login).toBe('MiohalationM');
+      expect(loaded.raw.proofs?.heads).toHaveLength(1);
+      expect(loaded.raw.proofs?.heads[0]?.headSeq).toBe(1);
+      expect(loaded.raw.proofs?.heads[0]?.status).toBe('pending');
+    }
+  });
+
+  it('rejects non-GitReceipt JSON objects cleanly', () => {
+    expect(() => parseArtifactJson('{"hello":"world"}', { sourceLabel: 'bad.json' })).toThrow(
+      ArtifactLoadError,
+    );
+  });
+});

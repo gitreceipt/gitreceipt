@@ -1,0 +1,25 @@
+{
+  "name": "@gitreceipt/verifier-app",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-backend static browser verifier for GitReceipt cryptographic snapshots and single-record exports",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "dependencies": {
+    "@gitreceipt/protocol": "workspace:*",
+    "@gitreceipt/verifier-web": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests --config ../../vitest.config.ts",
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\""
+  }
+}
