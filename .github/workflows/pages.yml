@@ -28,6 +28,7 @@ concurrency:
 jobs:
   build:
     name: Build Static Verifier App
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -83,11 +84,13 @@ jobs:
             --release-sha "$RELEASE_SHA" \
             --bundle-sha "$BUNDLE_SHA" \
             --version "$RELEASE_TAG" \
+            --released-at "$RELEASED_AT" \
             --check >/dev/null 2>&1; then
             node scripts/release.mjs update-policy \
               --release-sha "$RELEASE_SHA" \
               --bundle-sha "$BUNDLE_SHA" \
-              --version "$RELEASE_TAG"
+              --version "$RELEASE_TAG" \
+              --released-at "$RELEASED_AT"
           fi
 
       - name: Build protocol, verifier-web, and verifier app
