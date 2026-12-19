@@ -44,15 +44,25 @@ function contrastRatio(fg: string, bg: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
+const HAS_XMLLINT = (() => {
+  const probe = spawnSync('xmllint', ['--version'], { stdio: 'ignore' });
+  const err = probe.error as NodeJS.ErrnoException | undefined;
+  return err?.code !== 'ENOENT';
+})();
+
+const PYTHON_XML_CHECK =
+  'import sys, xml.etree.ElementTree as ET; ET.fromstring(sys.stdin.read())';
+
 function assertWellFormedXml(svg: string): void {
-  const result = spawnSync('xmllint', ['--noout', '-'], {
-    input: svg,
-    encoding: 'utf8',
-  });
+  const result = HAS_XMLLINT
+    ? spawnSync('xmllint', ['--noout', '-'], { input: svg, encoding: 'utf8' })
+    : spawnSync('python3', ['-c', PYTHON_XML_CHECK], { input: svg, encoding: 'utf8' });
+
   if (result.error !== undefined) {
     throw result.error;
   }
-  expect(result.status, `xmllint stderr: ${result.stderr}`).toBe(0);
+  const parserName = HAS_XMLLINT ? 'xmllint' : 'python3 ElementTree';
+  expect(result.status, `${parserName} stderr: ${result.stderr}`).toBe(0);
 }
 
 function makeEntry(overrides: Partial<ProofIndexEntry> & { recordId: string }): ProofIndexEntry {
