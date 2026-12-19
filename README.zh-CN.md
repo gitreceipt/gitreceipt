@@ -1,0 +1,183 @@
+<div align="center">
+
+# GitReceipt
+
+[English](./README.md) · **简体中文**
+
+**零 PAT、零主分支污染、离线可验的 GitHub 外部开源 PR 静态 SVG 贡献小票。**
+
+[快速开始](#快速开始) · [AI Agent 接入](#方案-b--ai-编程-agentclaude-code--cursor--codex--antigravity) · [四套主题](#四套原生-svg-主题) · [浏览器验真页](#零后端浏览器验真页与五层证据链) · [协议规范 v0.2](docs/protocol-v0.2.md) · [信任假设与非目标](#信任假设与非目标)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.svg" />
+  <img alt="GitReceipt 档案热敏小票卡片预览" src="docs/assets/previews/receipt-light.svg" />
+</picture>
+
+</div>
+
+> **发布前状态（`v0.2 Full-Proof`）：** 官方仓库 [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt) 目前处于公开发布前的私有验证阶段；npm 发包与 GitHub Pages 静态验真页（`https://gitreceipt.github.io/gitreceipt/?lang=zh`）将在公开上线时正式启用。
+
+GitReceipt 为你的 GitHub 个人主页 README 自动生成深浅双色、纯静态自包含的外部 PR 展示卡片，底层由 **Sigstore 签名 + 比特币 OpenTimestamps 锚定 + GitHub `web-flow` GPG 原生收据** 的开放账本支撑。所有数据与 SVG 仅写入完全隔离的孤儿分支 `gitreceipt-data`——无需第三方在线画图服务（不会 502）、无需 Personal Access Token，也不会向 `main` 分支写入任何数据文件或污染绿格子。
+
+---
+
+## 快速开始
+
+无论通过命令行还是交由 AI 编程助手配置，最终产物完全一致：`.github/workflows/gitreceipt.yml` 与 `README.md` 卡片片段，仅依赖仓库内置的 `GITHUB_TOKEN` 与 GitHub Actions OIDC（`id-token: write`）。
+
+### 方案 A — 传统开发者（30 秒 CLI）
+
+需要 **Node.js >= 22.22.2**：
+
+```bash
+cd <login>/<login>
+npx gitreceipt@0.2.0 init
+git push
+```
+
+将 `.github/workflows/gitreceipt.yml` 推送至默认分支后，工作流会通过 `push.paths` 立即触发首次同步并生成卡片，无需手动运行，也无需配置 PAT 或任何 Secrets。
+
+| 命令 | 说明 |
+|---|---|
+| `npx gitreceipt@0.2.0 init` | 幂等生成 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--no-origin-receipt`、`--dependabot`）。 |
+| `npx gitreceipt@0.2.0 doctor` | 检查工作流最小权限、官方采集器 SHA 固定版本、`gitreceipt-data` 分支、45 天新鲜度、60 天定时停摆、OTS 待确认超期（>24h）、公共日历连通性与 `include_origin_receipt` 状态。 |
+| `npx gitreceipt@0.2.0 verify <target>` | 使用独立内置信任根核验本地目录、已下载的 `snapshot-bundle.json`、单条导出证明或远端 GitHub `<login>`（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
+| `npx gitreceipt@0.2.0 export <recordId> --out proof.json` | 导出自包含单条 `v0.2` 离线证明 JSON（内嵌现算的 RFC 6962 `merklePath`、Head `.ots` 证明与 `web-flow` 提交收据）。 |
+| `npx gitreceipt@0.2.0 archive` | 将 PR `.diff` 下载至本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验异构三重哈希，全程不上传任何内容。 |
+| `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | 移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`），下次增量同步平滑剔除且不破坏链式验签。 |
+
+### 方案 B — AI 编程 Agent（Claude Code / Cursor / Codex / Antigravity）
+
+在你的 `<login>/<login>` 个人主页仓库目录中，将以下提示词直接发送给 AI 编程助手：
+
+```text
+请严格按照 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
+（v0.2.0，Document-SHA256: 209ced310073ea7694b236965cd99a55182743308122786f3e6532cd453bddcd）
+为当前 GitHub 个人主页仓库配置 GitReceipt。编辑前先核对文档 SHA-256，严禁向我索要 PAT
+或添加 Secrets，严禁在 main 分支创建数据文件，保留 40 位 SHA 固定的官方工作流引用，推送后
+运行 `npx gitreceipt@0.2.0 doctor` 完成自检。
+```
+
+**内置 Agent 安全护栏（[docs/llms-install.md](docs/llms-install.md)）：**
+- **零 PAT / 零 Secrets：** 仅申请 `contents: write` 与 `id-token: write`（严禁 `actions: write` 或 `write-all`）。
+- **主分支零污染：** 绝不在 `main` / `master` 上创建 `cards/`、`ledger/`、`proofs/` 或任何 `*.svg`。
+- **固定 SHA 官方工作流：** 严格锁定 `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`（禁止 `@main`）。
+- **幂等非交互执行：** 使用 `npx gitreceipt@0.2.0 init --yes`，并校验文档正文规范哈希 `Document-SHA256`（`209ced310073ea7694b236965cd99a55182743308122786f3e6532cd453bddcd`）。
+- **推送后闭环验证：** 提交前审计 `git status`，推送后确认 `gitreceipt-data` 分支生成并执行 `npx gitreceipt@0.2.0 doctor`。
+
+---
+
+## 四套原生 SVG 主题
+
+每套主题均成对输出深浅双色静态 SVG，直接针对 GitHub `#ffffff` 与 `#0d1117` 主页画布调校并满足 WCAG 2.1 AA（`>= 4.5:1`）文本对比度——纯系统字体、手绘矢量星标 `<path>`、零外部字体、零嵌套仪表盘 KPI 方块。在 `.github/workflows/gitreceipt.yml` 中切换主题：
+
+```yaml
+jobs:
+  sync:
+    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
+    with:
+      theme: receipt # receipt（默认）| github | emission | rail
+```
+
+### `receipt` *（默认旗舰 — `348px` 档案热敏小票）*
+适合希望主页一眼难忘、易于传播的开发者：锯齿热敏纸轮廓、明细 PR 账单、朱红/珊瑚色 Sigstore + `BTC #height` 存证印章，以及由已签 Head 摘要确定性生成的 Code-128 矢量条码。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.svg" />
+  <img alt="GitReceipt receipt 主题预览" src="docs/assets/previews/receipt-light.svg" />
+</picture>
+
+### `github` *（Primer 原生 — `780px` 列表卡片）*
+适合追求与 GitHub 页面浑然一体的开发者：`6px` 圆角、`44px` 浅底顶栏、原生 Merge Octicon、胶囊计数与 Linguist 语言圆点。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/github-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/github-light.svg" />
+  <img alt="GitReceipt github 主题预览" src="docs/assets/previews/github-light.svg" />
+</picture>
+
+### `emission` *（实验光谱 — `780px` 标定仪器面板）*
+适合工程与系统开发主页：`12px` 刻度对齐的光谱基线，每条谱线同时编码语言色相、PR 权重比例与上游仓库可达性（归档虚线、不可访问衰减短线）。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/emission-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/emission-light.svg" />
+  <img alt="GitReceipt emission 主题预览" src="docs/assets/previews/emission-light.svg" />
+</picture>
+
+### `rail` *（无框分栏账本 — `780px` 瑞士网格）*
+适合极简克制的主页排版：去除左右外框，仅以对称的 `1.5px` 上下基准线、左侧 `44px` 粗体数字栏与校准权重刻度线组织信息。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/rail-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/rail-light.svg" />
+  <img alt="GitReceipt rail 主题预览" src="docs/assets/previews/rail-light.svg" />
+</picture>
+
+---
+
+## 零后端浏览器验真页与五层证据链
+
+无论使用 `npx gitreceipt@0.2.0 verify` 离线命令行，还是访问零后端静态验真页 `apps/verifier`（公开后部署于 `https://gitreceipt.github.io/gitreceipt/?lang=zh`，支持 `?u=<login>` 一键拉取与本地拖放离线 `snapshot-bundle.json` / 单条导出文件），验证全程均在本地完成，严格采用验证器自带的独立 Sigstore Trusted Root、采集器策略表与 `web-flow` 公钥环：
+
+1. **Sigstore Bundle v0.3 与 Fulcio V2 五项 OIDC 声明：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 透明日志包含证明与/或 RFC 3161 TSA 时间戳，以及 5 项 Fulcio V2 OIDC 扩展（GitHub Actions 签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` 运行环境 `.11`、`repository_owner_id === contributor.userId` `.17`，以及 ±30 分钟可信时间窗）。
+2. **RFC 6962 §2.1 Merkle 树与链式 Ledger Head：** 从每条 PR Statement 实时重算 `leafDigest = sha256(JCS(statement))`（单条导出校验 RFC 6962 `merklePath`），比对已签 Head 中的 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
+3. **OpenTimestamps 比特币时间锚定（`proofs/head-<seq>.ots` + `proofs/headers/<height>.json`）：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头 Merkle Root，校验证明难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对 `blockHash` 达成 `confirmed`（评级 `verified`），离线 `--offline` 仅 PoW 通过记 `confirmed_offline`（评级 `partial`）。证明升级绝不重签 `head.json`（`signatureCalls === 0`）。
+4. **GitHub `web-flow` GPG 原生提交收据（`ledger/receipts/<recordId>.json`）：** 存在收据时，将 `gpgsig` 还原回原始 Git commit 对象校验 SHA-1 与 `statement.mergeCommitSha` 一致，并用内置 `web-flow` 公钥环离线完成 OpenPGP 验签（现役 `RSA-4096`，历史 `RSA-2048` 仅限 `2024-01-16` 过期前提交）。本地命令行合入无收据记 `absent`，不影响凭证有效性。
+5. **浏览器与 Node 双端差分一致性：** `@gitreceipt/verifier-web`（纯 WebCrypto，Web Worker 内运行，零 Node 依赖）与 `@gitreceipt/verifier-node` 对相同输入输出完全一致的验证报告。
+   - **实测性能基准：** **500 条 PR + 500 份 RSA-4096 GPG 收据**全量验真耗时 **540 ms（浏览器 Web Worker）/ 148 ms（Node）**。
+
+---
+
+## 信任假设与非目标
+
+- **GitReceipt 证明什么：** 在 `capturedAt`（与 Sigstore `trustedTime` 偏差 ≤ 30 分钟），白名单内的官方采集器运行在 `github-hosted` Runner 中，从 `https://api.github.com` 观测到了绑定于不可变 `userId === repository_owner_id` 的 PR 事实，并通过 Sigstore 签发了 `ledger/head.json`（获得比特币锚定后，同时证明该快照存在于对应区块时间之前）。
+- **GitReceipt 不证明什么：** 不证明 GitHub API 返回事实本身的绝对真实性；不评估代码质量或贡献含金量；不证明账号背后自然人身份唯一；不证明历史回溯 PR 的原始合并时间（回溯记录标记 `BACKFILLED_RECORD`）；也不保证跨时间的账本完整性或持续更新。
+- **离线核验声明边界：** 离线验证严格仅声明 **“本记录属于指定的已签快照”**，不宣称其为最新版或覆盖全部历史贡献。由于 `gitreceipt-data` 默认存于你自己的 GitHub 仓库（与账号属同一故障域），请定期将 `ledger/snapshot-bundle.json` 与 `gitreceipt archive` 留存至 GitHub 之外。
+
+完整威胁模型与规范条款见 [docs/protocol-v0.1.md §3](docs/protocol-v0.1.md#3-trust-assumptions--non-goals) 与 [docs/protocol-v0.2.md](docs/protocol-v0.2.md)。
+
+---
+
+## 工作区结构
+
+```text
+packages/
+├── protocol/      # 同构协议核（零 Node 依赖：JCS、Merkle、OTS、比特币 PoW、Git commit、Zod Schema）
+├── renderer/      # 纯函数深浅双色静态 SVG 渲染器（receipt、github、emission、rail）
+├── verifier-node/ # Node 共享验真引擎（Sigstore + OTS + web-flow + 账本，供 collector 与 CLI 复用）
+├── verifier-web/  # 浏览器端纯 WebCrypto 验真引擎（与 verifier-node 保持差分一致）
+├── collector/     # GitHub PR 采集器、Sigstore 签发、OTS/收据管理、孤儿分支原子发布
+└── cli/           # 单包独立发布的开发者 CLI（`gitreceipt`）
+apps/
+└── verifier/      # 零后端静态 Vite 首页与浏览器验真应用（GitHub Pages 部署目标）
+```
+
+## 文档索引
+
+- 开放协议规范（`v0.2 Full-Proof`）：[docs/protocol-v0.2.md](docs/protocol-v0.2.md)
+- 开放协议规范（`v0.1-lite` 核心）：[docs/protocol-v0.1.md](docs/protocol-v0.1.md)
+- v0.2 API 与架构设计：[docs/design/v0.2-full-proof.md](docs/design/v0.2-full-proof.md)
+- 视觉设计系统规范：[DESIGN.md](DESIGN.md)
+- 实施计划与锁定决策：[docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+- AI Agent 自动安装协议：[docs/llms-install.md](docs/llms-install.md)
+- 原始 RFC 归档：[docs/RFC-v0.1.md](docs/RFC-v0.1.md)
+
+## 本地开发
+
+需要 **Node.js >= 22.22.2**（对齐 `@sigstore/*` 与 GitHub Actions `node24` 运行时）及 **Corepack**（`pnpm@12.30.1`）。
+
+```bash
+corepack pnpm install
+corepack pnpm typecheck
+corepack pnpm build
+corepack pnpm build:action
+corepack pnpm test
+corepack pnpm test:scripts
+corepack pnpm dev:verifier
+corepack pnpm clean
+```

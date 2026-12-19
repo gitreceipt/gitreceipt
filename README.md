@@ -2,6 +2,8 @@
 
 # GitReceipt
 
+**English** · [简体中文](./README.zh-CN.md)
+
 **Verifiable, zero-PAT, static SVG receipts for your external GitHub pull requests.**
 
 [Quickstart](#quickstart) · [AI Agent Setup](#option-b--ai-coding-agent-claude-code--cursor--codex--antigravity) · [Themes](#four-native-svg-themes) · [Browser Verifier](#zero-backend-browser-verifier--5-layer-proof-chain) · [Protocol v0.2](docs/protocol-v0.2.md) · [Security & Non-Goals](#trust-assumptions--non-goals)
