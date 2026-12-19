@@ -971,6 +971,73 @@ export function verifyLlmsContent(content, params) {
 }
 
 /**
+ * Validate a packed standalone CLI `package.json` to ensure zero `workspace:` ranges
+ * and zero `@gitreceipt/*` runtime dependencies leak into published npm tarballs.
+ *
+ * @param {unknown} pkg
+ * @param {string} [expectedVersion]
+ */
+export function assertStandaloneCliPackageJson(pkg, expectedVersion) {
+  if (pkg === null || typeof pkg !== 'object' || Array.isArray(pkg)) {
+    throw new Error('Invalid packed CLI package.json: expected JSON object');
+  }
+  if (pkg.name !== 'gitreceipt') {
+    throw new Error(`Invalid packed CLI package name: expected "gitreceipt", got ${JSON.stringify(pkg.name)}`);
+  }
+  if (expectedVersion !== undefined) {
+    const { version } = normalizeVersion(expectedVersion);
+    if (pkg.version !== version) {
+      throw new Error(
+        `Packed CLI version mismatch: expected "${version}", got ${JSON.stringify(pkg.version)}`,
+      );
+    }
+  }
+  const binEntry =
+    typeof pkg.bin === 'string'
+      ? pkg.bin
+      : pkg.bin !== null && typeof pkg.bin === 'object'
+        ? pkg.bin.gitreceipt
+        : undefined;
+  if (binEntry !== './dist/bin.js' && binEntry !== 'dist/bin.js') {
+    throw new Error(
+      `Packed CLI bin.gitreceipt must point to "./dist/bin.js", got ${JSON.stringify(binEntry)}`,
+    );
+  }
+
+  for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+    const deps = pkg[field];
+    if (deps === undefined || deps === null) {
+      continue;
+    }
+    if (typeof deps !== 'object' || Array.isArray(deps)) {
+      throw new Error(`Packed CLI ${field} must be an object`);
+    }
+    for (const [depName, depRange] of Object.entries(deps)) {
+      if (depName.startsWith('@gitreceipt/')) {
+        throw new Error(
+          `Packed CLI ${field} contains forbidden internal dependency "${depName}" (must be bundled inline)`,
+        );
+      }
+      if (typeof depRange === 'string' && depRange.trim().startsWith('workspace:')) {
+        throw new Error(
+          `Packed CLI ${field} contains unresolved workspace protocol "${depName}": "${depRange}"`,
+        );
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    name: pkg.name,
+    version: pkg.version,
+    dependencyCount:
+      pkg.dependencies !== null && typeof pkg.dependencies === 'object'
+        ? Object.keys(pkg.dependencies).length
+        : 0,
+  };
+}
+
+/**
  * Simple strict CLI flag parser supporting `--key value`, `--key=value`, and boolean flags.
  * @param {readonly string[]} argv
  * @param {ReadonlySet<string>} booleanFlags
@@ -1045,6 +1112,9 @@ function formatHelp() {
     '',
     '  stamp-llms --version <vX.Y.Z> [--file <path>] [--check] [--json]',
     '      Stamp or verify canonical body Document-SHA256 and pinned npx gitreceipt@<version> commands in docs/llms-install.md.',
+    '',
+    '  verify-cli-pack --tarball <path> [--version <vX.Y.Z>]',
+    '      Assert packed gitreceipt-*.tgz package.json has zero workspace:* and zero @gitreceipt/* runtime deps.',
     '',
   ].join('\n');
 }
@@ -1285,6 +1355,25 @@ export function runReleaseCli(argv, io = {}) {
             `[stamp-llms] ${verb} ${filePath} (${stamped.tag}, body_sha256=${stamped.bodySha256}, file_sha256=${stamped.fileSha256})\n`,
           );
         }
+        return 0;
+      }
+
+      case 'verify-cli-pack': {
+        const flags = parseFlags(rest);
+        const tarballPath = resolve(cwd, getRequiredStringFlag(flags, 'tarball'));
+        const expectedVersion =
+          typeof flags['version'] === 'string' ? flags['version'] : undefined;
+        if (!existsSync(tarballPath)) {
+          throw new Error(`Packed CLI tarball not found: ${tarballPath}`);
+        }
+        const rawPkg = execFileSync('tar', ['-xOf', tarballPath, 'package/package.json'], {
+          encoding: 'utf8',
+        });
+        const parsedPkg = JSON.parse(rawPkg);
+        const result = assertStandaloneCliPackageJson(parsedPkg, expectedVersion);
+        stdout.write(
+          `[verify-cli-pack] OK ${tarballPath} (${result.name}@${result.version}, ${String(result.dependencyCount)} external runtime deps, zero workspace:/@gitreceipt/* deps)\n`,
+        );
         return 0;
       }
 

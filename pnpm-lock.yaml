@@ -213,6 +213,28 @@ importers:
 
   packages/cli:
     dependencies:
+      '@noble/hashes':
+        specifier: ~2.5.0
+        version: 2.5.0
+      '@sigstore/bundle':
+        specifier: ^5.0.1
+        version: 5.0.1
+      '@sigstore/protobuf-specs':
+        specifier: ^0.5.2
+        version: 0.5.2
+      '@sigstore/tuf':
+        specifier: ^5.0.2
+        version: 5.0.2
+      '@sigstore/verify':
+        specifier: ^4.1.5
+        version: 4.1.5
+      openpgp:
+        specifier: ^6.3.3
+        version: 6.3.3
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
       '@gitreceipt/protocol':
         specifier: workspace:*
         version: link:../protocol

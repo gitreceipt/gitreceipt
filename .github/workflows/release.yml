@@ -270,6 +270,7 @@ jobs:
         run: |
           set -euo pipefail
           corepack pnpm build
+          node scripts/build-cli.mjs --check
           corepack pnpm --filter gitreceipt typecheck
           corepack pnpm --filter gitreceipt test
 
@@ -316,7 +317,7 @@ jobs:
             console.log("[verify-embedded] OK", JSON.stringify(EMBEDDED_RELEASE, null, 2));
           '
 
-      - name: Pack CLI tarball (resolving workspace:* deps)
+      - name: Pack standalone CLI tarball & verify zero internal/workspace runtime deps
         id: pack
         env:
           RELEASE_VERSION: ${{ needs.verify-reproducible.outputs.release_version }}
@@ -329,6 +330,7 @@ jobs:
             echo "::error::Expected CLI tarball at $TARBALL"
             exit 1
           fi
+          node scripts/release.mjs verify-cli-pack --tarball "$TARBALL" --version "$RELEASE_VERSION"
           TARBALL_SHA="$(sha256sum "$TARBALL" | awk '{print $1}')"
           echo "tarball_path=$TARBALL" >> "$GITHUB_OUTPUT"
           echo "tarball_sha256=$TARBALL_SHA" >> "$GITHUB_OUTPUT"

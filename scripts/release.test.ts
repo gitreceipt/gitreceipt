@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_ROOT_DIR,
+  assertStandaloneCliPackageJson,
   assertValidIsoTimestamp,
   assertValidSha40,
   extractLlmsCanonicalBody,
@@ -441,6 +442,10 @@ describe('update-policy', () => {
 
 describe('stamp-llms', () => {
   const realLlmsMd = readFileSync(path.join(DEFAULT_ROOT_DIR, 'docs/llms-install.md'), 'utf8');
+  const activeVersionMatch = /^>\s*\*\*Document-Version:\*\*\s*`([^`]+)`/m.exec(realLlmsMd);
+  const activeVersion = activeVersionMatch?.[1] ?? '0.2.0';
+  const activeTag = `v${activeVersion}`;
+  const otherVersion = activeVersion === '0.2.0' ? '0.9.9' : '0.2.0';
 
   it('rejects unstamped placeholder header, stamps canonical body SHA-256 deterministically, and passes --check', () => {
     // Explicit placeholder Document-SHA256 must always be rejected
@@ -448,11 +453,11 @@ describe('stamp-llms', () => {
       /^(>\s*\*\*Document-SHA256:\*\*\s*)`[^`]+`/m,
       '$1`<placeholder: pending release stamp>`',
     );
-    expect(() => verifyLlmsContent(withPlaceholder, { version: 'v0.1.0' })).toThrow(
+    expect(() => verifyLlmsContent(withPlaceholder, { version: activeTag })).toThrow(
       /not a valid 64-char SHA-256 hex digest/,
     );
 
-    const stamped = stampLlmsContent(withPlaceholder, { version: 'v0.1.0' });
+    const stamped = stampLlmsContent(withPlaceholder, { version: activeTag });
     expect(stamped.changed).toBe(true);
     expect(stamped.bodySha256).toMatch(/^[0-9a-f]{64}$/);
     expect(stamped.fileSha256).toMatch(/^[0-9a-f]{64}$/);
@@ -463,30 +468,33 @@ describe('stamp-llms', () => {
     expect(sha256Hex(Buffer.from(body, 'utf8'))).toBe(stamped.bodySha256);
 
     // Verification passes cleanly
-    const verified = verifyLlmsContent(stamped.content, { version: '0.1.0' });
+    const verified = verifyLlmsContent(stamped.content, { version: activeVersion });
     expect(verified.ok).toBe(true);
     expect(verified.bodySha256).toBe(stamped.bodySha256);
     expect(verified.fileSha256).toBe(stamped.fileSha256);
 
     // Idempotent second stamp
-    const second = stampLlmsContent(stamped.content, { version: 'v0.1.0' });
+    const second = stampLlmsContent(stamped.content, { version: activeTag });
     expect(second.changed).toBe(false);
     expect(second.fileSha256).toBe(stamped.fileSha256);
   });
 
   it('detects body tampering and unpinned or mismatched npx gitreceipt versions', () => {
-    const stamped = stampLlmsContent(realLlmsMd, { version: 'v0.1.0' });
+    const stamped = stampLlmsContent(realLlmsMd, { version: activeTag });
 
     const tamperedBody = `${stamped.content}\n<!-- tampered -->\n`;
-    expect(() => verifyLlmsContent(tamperedBody, { version: 'v0.1.0' })).toThrow(
+    expect(() => verifyLlmsContent(tamperedBody, { version: activeTag })).toThrow(
       /Document-SHA256 mismatch/,
     );
 
-    const unpinnedCmd = realLlmsMd.replace('npx gitreceipt@0.1.0 init', 'npx gitreceipt init');
-    expect(() => stampLlmsContent(unpinnedCmd, { version: 'v0.1.0' })).toThrow(/Unpinned command/);
+    const unpinnedCmd = realLlmsMd.replace(`npx gitreceipt@${activeVersion} init`, 'npx gitreceipt init');
+    expect(() => stampLlmsContent(unpinnedCmd, { version: activeTag })).toThrow(/Unpinned command/);
 
-    const wrongVersionCmd = realLlmsMd.replace('npx gitreceipt@0.1.0 doctor', 'npx gitreceipt@0.2.0 doctor');
-    expect(() => stampLlmsContent(wrongVersionCmd, { version: 'v0.1.0' })).toThrow(/Version mismatch/);
+    const wrongVersionCmd = realLlmsMd.replace(
+      `npx gitreceipt@${activeVersion} doctor`,
+      `npx gitreceipt@${otherVersion} doctor`,
+    );
+    expect(() => stampLlmsContent(wrongVersionCmd, { version: activeTag })).toThrow(/Version mismatch/);
 
     // CLI end-to-end check on temp unstamped file -> fails check -> stamps -> passes check
     const dir = makeTempDir();
@@ -497,14 +505,61 @@ describe('stamp-llms', () => {
     );
     writeFileSync(llmsPath, unstamped, 'utf8');
 
-    expect(captureCli(['stamp-llms', '--version', 'v0.1.0', '--file', llmsPath, '--check'], dir).exitCode).toBe(1);
-    expect(captureCli(['stamp-llms', '--version', 'v0.1.0', '--file', llmsPath], dir).exitCode).toBe(0);
+    expect(captureCli(['stamp-llms', '--version', activeTag, '--file', llmsPath, '--check'], dir).exitCode).toBe(1);
+    expect(captureCli(['stamp-llms', '--version', activeTag, '--file', llmsPath], dir).exitCode).toBe(0);
     const checkJson = captureCli(
-      ['stamp-llms', '--version', 'v0.1.0', '--file', llmsPath, '--check', '--json'],
+      ['stamp-llms', '--version', activeTag, '--file', llmsPath, '--check', '--json'],
       dir,
     );
     expect(checkJson.exitCode).toBe(0);
     expect(JSON.parse(checkJson.stdout).bodySha256).toBe(stamped.bodySha256);
+  });
+});
+
+describe('verify-cli-pack standalone manifest guard', () => {
+  it('accepts clean standalone CLI package.json and rejects workspace:* or @gitreceipt/* runtime deps', () => {
+    const cleanPkg = {
+      name: 'gitreceipt',
+      version: '0.2.0',
+      bin: { gitreceipt: './dist/bin.js' },
+      dependencies: {
+        '@noble/hashes': '^2.0.1',
+        openpgp: '^6.3.3',
+        zod: '^4.3.6',
+      },
+    };
+    expect(assertStandaloneCliPackageJson(cleanPkg, 'v0.2.0')).toEqual({
+      ok: true,
+      name: 'gitreceipt',
+      version: '0.2.0',
+      dependencyCount: 3,
+    });
+
+    expect(() =>
+      assertStandaloneCliPackageJson(
+        { ...cleanPkg, dependencies: { ...cleanPkg.dependencies, '@gitreceipt/protocol': '0.2.0' } },
+        '0.2.0',
+      ),
+    ).toThrow(/forbidden internal dependency "@gitreceipt\/protocol"/);
+
+    expect(() =>
+      assertStandaloneCliPackageJson(
+        { ...cleanPkg, optionalDependencies: { foo: 'workspace:*' } },
+        '0.2.0',
+      ),
+    ).toThrow(/unresolved workspace protocol/);
+
+    expect(() =>
+      assertStandaloneCliPackageJson(
+        { ...cleanPkg, peerDependencies: { '@gitreceipt/verifier-node': '^0.2.0' } },
+        '0.2.0',
+      ),
+    ).toThrow(/forbidden internal dependency "@gitreceipt\/verifier-node"/);
+
+    expect(() => assertStandaloneCliPackageJson(cleanPkg, '0.3.0')).toThrow(/version mismatch/);
+    expect(() =>
+      assertStandaloneCliPackageJson({ ...cleanPkg, bin: { gitreceipt: './src/bin.ts' } }, '0.2.0'),
+    ).toThrow(/bin\.gitreceipt/);
   });
 });
 
@@ -562,6 +617,8 @@ describe('.github/workflows/release.yml & docs/protocol-v0.1.md compliance', () 
     expect(workflow).not.toMatch(/actions\/setup-node@v[1-6]\b/);
     expect(workflow).not.toMatch(/actions\/attest-build-provenance@v[1-3]\b/);
     expect(workflow).toContain('node scripts/release.mjs stamp-llms --version "$RELEASE_TAG" --check');
+    expect(workflow).toContain('node scripts/build-cli.mjs --check');
+    expect(workflow).toContain('node scripts/release.mjs verify-cli-pack --tarball "$TARBALL" --version "$RELEASE_VERSION"');
     expect(workflow).toContain('npm publish "$TARBALL_PATH" --provenance --access public');
   });
 
