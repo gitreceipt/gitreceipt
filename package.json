@@ -11,9 +11,11 @@
     "build:action": "node scripts/build-action.mjs",
     "verify:action": "node scripts/build-action.mjs --check",
     "test": "corepack pnpm -r test",
+    "test:scripts": "vitest run --root scripts",
     "typecheck": "corepack pnpm -r typecheck",
     "lint": "corepack pnpm -r --if-present lint",
-    "clean": "corepack pnpm -r clean"
+    "clean": "corepack pnpm -r clean",
+    "dev:verifier": "corepack pnpm --filter @gitreceipt/verifier-app dev"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
