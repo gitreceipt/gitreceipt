@@ -1,13 +1,12 @@
 import {
   compareCodeUnits,
-  computeHeadBundleDigest,
   computeManifestSha256,
   computeMultiHash,
+  computeOverallGrade,
   computeProofIndexSha256,
   computeRecordsMerkleRoot,
   computeStatementLeafDigest,
   computeTombstonesSha256,
-  computeOverallGrade,
   SingleRecordExportSchema,
   SnapshotBundleSchema,
   SnapshotVerificationReportSchema,
@@ -29,6 +28,7 @@ import {
   type PrSubjectDigest,
   type RecordEnvelope,
   type RecordLeafEntry,
+  type SnapshotProofs,
   type SnapshotVerificationReport,
   type Tombstone,
   type VerificationReport,
@@ -36,12 +36,15 @@ import {
 
 import { loadBundledTrustedRoot } from './trust-root.js';
 import {
+  decodeBase64Strict,
   verifyTemporalAnchor,
+  type TemporalAnchorDimension,
   type TemporalAnchorVerificationResult,
   type VerifyTemporalAnchorOptions,
 } from './verify-ots.js';
 import {
   verifyOriginReceipt,
+  type OriginReceiptDimension,
   type OriginReceiptVerificationResult,
 } from './verify-receipt.js';
 import {
@@ -140,11 +143,36 @@ function computeMergedToAnchorGapDays(prMergedAt: string, anchoredAt: string | n
   return Math.floor((anchoredMs - mergedMs) / 86_400_000);
 }
 
+function makeDefaultMissingAnchorResult(): TemporalAnchorVerificationResult {
+  return {
+    dimension: {
+      status: 'missing',
+      bitcoinBlockHeight: null,
+      bitcoinBlockTime: null,
+      coversFullBundle: false,
+      blockHeaderSource: 'unverified_header',
+    },
+    warnings: ['NO_TEMPORAL_ANCHOR'],
+    confirmedBitcoinHeight: null,
+  };
+}
+
+function makeInvalidAnchorHelperResult(): TemporalAnchorVerificationResult {
+  return {
+    dimension: {
+      status: 'invalid',
+      bitcoinBlockHeight: null,
+      bitcoinBlockTime: null,
+      coversFullBundle: false,
+      blockHeaderSource: 'unverified_header',
+    },
+    warnings: ['TEMPORAL_ANCHOR_INVALID'],
+    confirmedBitcoinHeight: null,
+  };
+}
+
 /**
  * Verify local `.diff` bytes against a PR statement's subject digest.
- * Computes heterogeneous triple-hash (`sha256`, `sha384`, `sha3_256`) and compares
- * against `statement.subject[0].digest`; gracefully notes fallback `gitCommit` digest
- * when `diffStatus !== 'hashed'`.
  */
 export function verifyDiffAgainstStatement(
   statement: GitHubPrStatement,
@@ -221,6 +249,7 @@ async function checkPinnedHeadConsistency(params: {
     ...options,
     expectedContributorUserId:
       options.expectedContributorUserId ?? currentHeadStatement.predicate.contributorUserId,
+    bitcoinBlockHeight: null,
     anchorBitcoinBlockHeight: null,
     anchorConfirmed: false,
   });
@@ -306,79 +335,16 @@ async function checkPinnedHeadConsistency(params: {
   return { status: 'consistent', warnings: [] };
 }
 
-async function verifyHeadWithTemporalAnchor(params: {
-  readonly head: LedgerHeadEnvelope;
-  readonly headProofs: readonly HeadProofEntry[];
-  readonly blockHeaders: readonly BitcoinBlockHeaderRecord[];
-  readonly options: VerifyLedgerOptions;
-}): Promise<{
-  readonly headVerification: LedgerHeadVerificationResult;
-  readonly anchorResult: TemporalAnchorVerificationResult;
-}> {
-  const { head, headProofs, blockHeaders, options } = params;
-  const headDigest = computeHeadBundleDigest(head);
-
-  const matchedByDigest = headProofs.find((p) => p.headDigest === headDigest) ?? null;
-
-  let anchorResult = await verifyTemporalAnchor({
-    headDigest,
-    headProof: matchedByDigest,
-    blockHeaders,
-    options,
-  });
-
-  const isConfirmed = anchorResult.dimension.status === 'confirmed';
-  let headVerification = await verifyLedgerHeadBundle(head, {
-    ...options,
-    anchorBitcoinBlockHeight: isConfirmed ? anchorResult.dimension.bitcoinBlockHeight : null,
-    anchorConfirmed: isConfirmed,
-  });
-
-  const actualHeadSeq = headVerification.headStatement?.predicate.headSeq ?? null;
-  if (actualHeadSeq !== null) {
-    let seqMismatchDetected = false;
-    if (matchedByDigest !== null && matchedByDigest.headSeq !== actualHeadSeq) {
-      seqMismatchDetected = true;
-    } else if (
-      matchedByDigest === null &&
-      headProofs.some((p) => p.headSeq === actualHeadSeq)
-    ) {
-      seqMismatchDetected = true;
-    }
-
-    if (seqMismatchDetected) {
-      anchorResult = {
-        dimension: {
-          status: 'invalid',
-          bitcoinBlockHeight: null,
-          bitcoinBlockTime: null,
-          coversFullBundle: false,
-          blockHeaderSource: 'unverified_header',
-        },
-        warnings: ['TEMPORAL_ANCHOR_INVALID'],
-      };
-      if (isConfirmed) {
-        // Re-evaluate head policy WITHOUT anchorConfirmed so mismatched headSeq cannot bypass revocation/sunset
-        headVerification = await verifyLedgerHeadBundle(head, {
-          ...options,
-          anchorBitcoinBlockHeight: null,
-          anchorConfirmed: false,
-        });
-      }
-    }
-  }
-
-  return { headVerification, anchorResult };
-}
-
 function buildRecordVerificationReport(params: {
   readonly record: RecordEnvelope;
   readonly statement: GitHubPrStatement;
   readonly verifiedAt: string;
   readonly headStatus: LedgerHeadStatus;
   readonly headVerification: LedgerHeadVerificationResult;
-  readonly anchorResult: TemporalAnchorVerificationResult;
-  readonly receiptResult: OriginReceiptVerificationResult;
+  readonly temporalAnchor: TemporalAnchorDimension;
+  readonly temporalAnchorWarnings: readonly string[];
+  readonly originReceipt: OriginReceiptDimension;
+  readonly originReceiptWarnings: readonly string[];
   readonly recordValid: boolean;
   readonly extraWarnings: readonly string[];
 }): VerificationReport {
@@ -388,30 +354,31 @@ function buildRecordVerificationReport(params: {
     verifiedAt,
     headStatus,
     headVerification,
-    anchorResult,
-    receiptResult,
+    temporalAnchor,
+    temporalAnchorWarnings,
+    originReceipt,
+    originReceiptWarnings,
     recordValid,
     extraWarnings,
   } = params;
 
-  const warnings: string[] = [...anchorResult.warnings];
+  const warnings: string[] = [...temporalAnchorWarnings];
   if (statement.predicate.captureMode === 'backfill') {
     warnings.push('BACKFILLED_RECORD');
   }
-  warnings.push(...headVerification.warnings, ...receiptResult.warnings, ...extraWarnings);
+  warnings.push(...headVerification.warnings, ...originReceiptWarnings, ...extraWarnings);
 
-  const anchorDim = anchorResult.dimension;
   const anchoredAt =
-    anchorDim.status === 'confirmed' || anchorDim.status === 'confirmed_offline'
-      ? anchorDim.bitcoinBlockTime
+    temporalAnchor.status === 'confirmed' || temporalAnchor.status === 'confirmed_offline'
+      ? temporalAnchor.bitcoinBlockTime
       : null;
 
   const overallGrade = computeOverallGrade({
     headStatus,
     collectorStatus: headVerification.collectorIntegrity.status,
     signatureStatus: headVerification.cryptographicSignature.status,
-    anchorStatus: anchorDim.status,
-    originReceiptStatus: receiptResult.dimension.status,
+    anchorStatus: temporalAnchor.status,
+    originReceiptStatus: originReceipt.status,
     merkleVerified: recordValid,
   });
 
@@ -423,7 +390,7 @@ function buildRecordVerificationReport(params: {
     ledger: {
       headStatus,
       headSeq: headVerification.headStatement?.predicate.headSeq ?? null,
-      headAnchored: anchorDim.status === 'confirmed',
+      headAnchored: temporalAnchor.status === 'confirmed',
     },
     evidenceAge: {
       captureMode: statement.predicate.captureMode,
@@ -438,8 +405,8 @@ function buildRecordVerificationReport(params: {
     dimensions: {
       collectorIntegrity: headVerification.collectorIntegrity,
       cryptographicSignature: headVerification.cryptographicSignature,
-      temporalAnchor: anchorDim,
-      originReceipt: receiptResult.dimension,
+      temporalAnchor,
+      originReceipt,
       upstreamStatus: {
         status: record.latestObservation.upstreamStatus,
         checkedAt: record.latestObservation.checkedAt,
@@ -471,6 +438,60 @@ function buildEmptyFailedSnapshotReport(params: {
   });
 }
 
+interface ResolvedAnchorInput {
+  readonly otsBytes: Uint8Array | null;
+  readonly headers: readonly BitcoinBlockHeaderRecord[];
+  readonly headProofMeta?: Pick<HeadProofEntry, 'headSeq' | 'headDigest'>;
+  readonly preError?: string;
+}
+
+function resolveSnapshotAnchorInput(params: {
+  readonly proofs: SnapshotProofs | undefined;
+  readonly headSeq: number;
+  readonly headDigest: string;
+}): ResolvedAnchorInput {
+  const { proofs, headSeq, headDigest } = params;
+  if (proofs === undefined) {
+    return { otsBytes: null, headers: [] };
+  }
+
+  const matching = proofs.heads.filter(
+    (entry) => entry.headSeq === headSeq || entry.headDigest === headDigest,
+  );
+  if (matching.length === 0) {
+    return { otsBytes: null, headers: proofs.headers };
+  }
+  if (matching.length > 1) {
+    return {
+      otsBytes: null,
+      headers: proofs.headers,
+      preError: `duplicate_head_proof:headSeq=${headSeq}`,
+    };
+  }
+
+  const entry = matching[0]!;
+  let otsBytes: Uint8Array;
+  try {
+    otsBytes = decodeBase64Strict(entry.otsBase64);
+  } catch (err) {
+    return {
+      otsBytes: null,
+      headers: proofs.headers,
+      preError: `invalid_ots_base64:${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  return {
+    otsBytes,
+    headers: proofs.headers,
+    headProofMeta: { headSeq: entry.headSeq, headDigest: entry.headDigest },
+  };
+}
+
+type ReceiptSlot =
+  | { readonly kind: 'valid'; readonly receipt: OriginReceiptFile }
+  | { readonly kind: 'invalid'; readonly reason: string };
+
 interface ParsedProofDomain {
   readonly head: LedgerHeadEnvelope;
   readonly manifest: Manifest;
@@ -478,9 +499,11 @@ interface ParsedProofDomain {
   readonly leaves: LeavesFile;
   readonly tombstones: readonly Tombstone[];
   readonly records: readonly RecordEnvelope[];
-  readonly headProofs: readonly HeadProofEntry[];
-  readonly blockHeaders: readonly BitcoinBlockHeaderRecord[];
-  readonly receipts: readonly OriginReceiptFile[];
+  readonly resolveAnchorInput: (params: {
+    readonly headSeq: number;
+    readonly headDigest: string;
+  }) => ResolvedAnchorInput;
+  readonly receiptsByRecordId: ReadonlyMap<string, ReceiptSlot>;
 }
 
 async function verifyParsedProofDomain(
@@ -489,17 +512,52 @@ async function verifyParsedProofDomain(
 ): Promise<SnapshotVerificationReport> {
   const verifiedAt = resolveVerifiedAt(options.now);
 
-  const { headVerification, anchorResult } = await verifyHeadWithTemporalAnchor({
-    head: domain.head,
-    headProofs: domain.headProofs,
-    blockHeaders: domain.blockHeaders,
-    options,
+  // Phase 1: Verify Ledger Head Sigstore bundle & decode Head statement (strip any caller-passed anchor height)
+  let headVerification = await verifyLedgerHeadBundle(domain.head, {
+    ...options,
+    bitcoinBlockHeight: null,
+    anchorBitcoinBlockHeight: null,
+    anchorConfirmed: false,
   });
+
+  // Phase 2: Verify OpenTimestamps temporal anchor (if present) for the decoded head
+  let temporalAnchorResult: TemporalAnchorVerificationResult = makeDefaultMissingAnchorResult();
+  if (headVerification.headStatement !== null && headVerification.headDigest !== null) {
+    const anchorInput = domain.resolveAnchorInput({
+      headSeq: headVerification.headStatement.predicate.headSeq,
+      headDigest: headVerification.headDigest,
+    });
+    if (anchorInput.preError !== undefined) {
+      temporalAnchorResult = makeInvalidAnchorHelperResult();
+    } else {
+      temporalAnchorResult = await verifyTemporalAnchor({
+        headDigest: headVerification.headDigest,
+        otsBytes: anchorInput.otsBytes,
+        headers: anchorInput.headers,
+        expectedHeadSeq: headVerification.headStatement.predicate.headSeq,
+        ...(anchorInput.headProofMeta !== undefined
+          ? { headProofMeta: anchorInput.headProofMeta }
+          : {}),
+        options,
+      });
+    }
+
+    // Phase 3: Activate time-aware collector revocation & algorithm sunset ONLY on online-confirmed anchor
+    if (
+      temporalAnchorResult.dimension.status === 'confirmed' &&
+      temporalAnchorResult.confirmedBitcoinHeight !== null
+    ) {
+      headVerification = await verifyLedgerHeadBundle(domain.head, {
+        ...options,
+        bitcoinBlockHeight: temporalAnchorResult.confirmedBitcoinHeight,
+        anchorConfirmed: true,
+      });
+    }
+  }
 
   const headStatement = headVerification.headStatement;
   const headDigest = headVerification.headDigest;
-
-  const warnings: string[] = [...anchorResult.warnings, ...headVerification.warnings];
+  const integrityWarnings: string[] = [];
 
   let manifestOk = false;
   let indexOk = false;
@@ -513,13 +571,13 @@ async function verifyParsedProofDomain(
     // 1. Manifest integrity
     const computedManifestSha = computeManifestSha256(domain.manifest);
     if (computedManifestSha !== headStatement.predicate.manifestSha256) {
-      warnings.push(
+      integrityWarnings.push(
         `MANIFEST_SHA256_MISMATCH:expected=${headStatement.predicate.manifestSha256},got=${computedManifestSha}`,
       );
     } else if (
       domain.manifest.contributor.userId !== headStatement.predicate.contributorUserId
     ) {
-      warnings.push(
+      integrityWarnings.push(
         `MANIFEST_CONTRIBUTOR_MISMATCH:head=${headStatement.predicate.contributorUserId},manifest=${domain.manifest.contributor.userId}`,
       );
     } else {
@@ -529,7 +587,7 @@ async function verifyParsedProofDomain(
     // 2. Proof index integrity
     const computedIndexSha = computeProofIndexSha256(domain.index);
     if (computedIndexSha !== headStatement.predicate.indexSha256) {
-      warnings.push(
+      integrityWarnings.push(
         `INDEX_SHA256_MISMATCH:expected=${headStatement.predicate.indexSha256},got=${computedIndexSha}`,
       );
     } else {
@@ -541,14 +599,14 @@ async function verifyParsedProofDomain(
       sortedTombstones = sortTombstones(domain.tombstones);
       const computedTombstonesSha = computeTombstonesSha256(sortedTombstones);
       if (computedTombstonesSha !== headStatement.predicate.tombstonesSha256) {
-        warnings.push(
+        integrityWarnings.push(
           `TOMBSTONES_SHA256_MISMATCH:expected=${headStatement.predicate.tombstonesSha256},got=${computedTombstonesSha}`,
         );
       } else {
         tombstonesOk = true;
       }
     } catch (err) {
-      warnings.push(
+      integrityWarnings.push(
         `TOMBSTONES_INVALID:${err instanceof Error ? err.message : String(err)}`,
       );
     }
@@ -562,7 +620,7 @@ async function verifyParsedProofDomain(
         appliedTombstones: tombstonesOk ? sortedTombstones : domain.tombstones,
         options,
       });
-      warnings.push(...pinnedCheck.warnings);
+      integrityWarnings.push(...pinnedCheck.warnings);
     }
 
     // 5. Recompute leafDigest directly from EVERY record.statement (never blindly trust leaves.json)
@@ -572,7 +630,7 @@ async function verifyParsedProofDomain(
       if (record.statement === null) {
         statementsValid = false;
         invalidRecordIds.add(record.recordId);
-        warnings.push(`RECORD_STATEMENT_MISSING:${record.recordId}`);
+        integrityWarnings.push(`RECORD_STATEMENT_MISSING:${record.recordId}`);
         continue;
       }
       if (
@@ -581,7 +639,7 @@ async function verifyParsedProofDomain(
       ) {
         statementsValid = false;
         invalidRecordIds.add(record.recordId);
-        warnings.push(
+        integrityWarnings.push(
           `RECORD_CONTRIBUTOR_MISMATCH:${record.recordId}:expected=${headStatement.predicate.contributorUserId},got=${record.statement.predicate.contributor.userId}`,
         );
       }
@@ -597,26 +655,26 @@ async function verifyParsedProofDomain(
 
       if (sortedLeaves.length !== headStatement.predicate.recordCount) {
         leavesValid = false;
-        warnings.push(
+        integrityWarnings.push(
           `RECORD_COUNT_MISMATCH:expected=${headStatement.predicate.recordCount},got=${sortedLeaves.length}`,
         );
       }
 
       if (merkleRoot !== headStatement.predicate.recordsMerkleRoot) {
         leavesValid = false;
-        warnings.push(
+        integrityWarnings.push(
           `MERKLE_ROOT_MISMATCH:expected=${headStatement.predicate.recordsMerkleRoot},got=${merkleRoot}`,
         );
       }
 
       if (!leavesMatchExactly(domain.leaves.leaves, sortedLeaves)) {
         leavesValid = false;
-        warnings.push('LEAVES_FILE_MISMATCH');
+        integrityWarnings.push('LEAVES_FILE_MISMATCH');
       }
 
       merkleOk = leavesValid;
     } catch (err) {
-      warnings.push(
+      integrityWarnings.push(
         `MERKLE_COMPUTATION_FAILED:${err instanceof Error ? err.message : String(err)}`,
       );
     }
@@ -641,46 +699,55 @@ async function verifyParsedProofDomain(
     headStatus = 'consistent';
   }
 
-  // Index receipts by recordId, rejecting duplicates fail-closed
-  const receiptsByRecordId = new Map<string, OriginReceiptFile>();
-  const duplicateReceiptRecordIds = new Set<string>();
-  for (const receipt of domain.receipts) {
-    if (receiptsByRecordId.has(receipt.recordId)) {
-      duplicateReceiptRecordIds.add(receipt.recordId);
-    } else {
-      receiptsByRecordId.set(receipt.recordId, receipt);
-    }
-  }
-
   const sortedRecords = [...domain.records].sort((a, b) =>
     compareCodeUnits(a.recordId, b.recordId),
   );
   const recordReports: VerificationReport[] = [];
+  const receiptWarningsForSnapshot: string[] = [];
+  const seenRecordIds = new Set<string>();
+  let anyReceiptInvalid = false;
+
   for (const record of sortedRecords) {
+    seenRecordIds.add(record.recordId);
     if (record.statement === null) {
       continue;
     }
 
+    const receiptSlot = domain.receiptsByRecordId.get(record.recordId);
     let receiptResult: OriginReceiptVerificationResult;
-    if (duplicateReceiptRecordIds.has(record.recordId)) {
+    if (receiptSlot === undefined) {
+      receiptResult = {
+        dimension: { status: 'absent', type: 'none' },
+        warnings: [],
+      };
+    } else if (receiptSlot.kind === 'invalid') {
       receiptResult = {
         dimension: {
           status: 'invalid',
           type: 'github-web-flow-gpg',
-          reason: 'duplicate_origin_receipt',
+          keyFingerprint: null,
+          commitSha: null,
+          reason: receiptSlot.reason,
         },
         warnings: ['ORIGIN_RECEIPT_INVALID'],
       };
     } else {
       receiptResult = await verifyOriginReceipt({
+        receipt: receiptSlot.receipt,
         recordId: record.recordId,
-        statement: record.statement,
-        receipt: receiptsByRecordId.get(record.recordId),
+        expectedMergeCommitSha: record.statement.predicate.pullRequest.mergeCommitSha,
+        ...(options.policy !== undefined ? { policy: options.policy } : {}),
+        bitcoinBlockHeight: temporalAnchorResult.confirmedBitcoinHeight,
+        anchorConfirmed: temporalAnchorResult.dimension.status === 'confirmed',
       });
     }
 
-    if (receiptResult.warnings.length > 0) {
-      warnings.push(...receiptResult.warnings);
+    if (
+      receiptResult.dimension.status === 'invalid' ||
+      receiptResult.dimension.status === 'fail'
+    ) {
+      anyReceiptInvalid = true;
+      receiptWarningsForSnapshot.push(...receiptResult.warnings);
     }
 
     const recordValid = merkleOk && !invalidRecordIds.has(record.recordId);
@@ -690,37 +757,53 @@ async function verifyParsedProofDomain(
       verifiedAt,
       headStatus,
       headVerification,
-      anchorResult,
-      receiptResult,
+      temporalAnchor: temporalAnchorResult.dimension,
+      temporalAnchorWarnings: temporalAnchorResult.warnings,
+      originReceipt: receiptResult.dimension,
+      originReceiptWarnings: receiptResult.warnings,
       recordValid,
-      extraWarnings: warnings,
+      extraWarnings: integrityWarnings,
     });
     recordReports.push(report);
   }
 
+  // Fail closed on any orphan or invalid receipt not matching a record in this snapshot
+  for (const [receiptRecordId, slot] of domain.receiptsByRecordId.entries()) {
+    if (!seenRecordIds.has(receiptRecordId) || slot.kind === 'invalid') {
+      anyReceiptInvalid = true;
+      receiptWarningsForSnapshot.push('ORIGIN_RECEIPT_INVALID');
+    }
+  }
+
+  const snapshotWarnings = dedupeWarnings([
+    ...temporalAnchorResult.warnings,
+    ...headVerification.warnings,
+    ...integrityWarnings,
+    ...receiptWarningsForSnapshot,
+  ]);
+
   const allRecordsValid = recordReports.every((r) => r.overallGrade !== 'invalid');
-  const overallGrade = allRecordsValid
-    ? computeOverallGrade({
-        headStatus,
-        collectorStatus: headVerification.collectorIntegrity.status,
-        signatureStatus: headVerification.cryptographicSignature.status,
-        anchorStatus: anchorResult.dimension.status,
-        merkleVerified: merkleOk,
-      })
-    : 'invalid';
+  const computedSnapshotGrade = computeOverallGrade({
+    headStatus,
+    collectorStatus: headVerification.collectorIntegrity.status,
+    signatureStatus: headVerification.cryptographicSignature.status,
+    anchorStatus: temporalAnchorResult.dimension.status,
+    originReceiptStatus: anyReceiptInvalid ? 'invalid' : 'absent',
+    merkleVerified: merkleOk && allRecordsValid,
+  });
 
   return SnapshotVerificationReportSchema.parse({
     verifiedAt,
     claimScope: 'snapshot_membership',
-    overallGrade,
+    overallGrade: computedSnapshotGrade,
     ledger: {
       headStatus,
       headSeq: headStatement?.predicate.headSeq ?? null,
-      headAnchored: anchorResult.dimension.status === 'confirmed',
-      verifiedRecordCount: overallGrade === 'invalid' ? 0 : recordReports.length,
+      headAnchored: temporalAnchorResult.dimension.status === 'confirmed',
+      verifiedRecordCount: computedSnapshotGrade === 'invalid' ? 0 : recordReports.length,
     },
     records: recordReports,
-    warnings: dedupeWarnings(warnings),
+    warnings: snapshotWarnings,
   });
 }
 
@@ -749,6 +832,18 @@ export async function verifySnapshotBundle(
   }
 
   const snapshot = parsed.data;
+  const receiptsByRecordId = new Map<string, ReceiptSlot>();
+  for (const receipt of snapshot.receipts ?? []) {
+    if (receiptsByRecordId.has(receipt.recordId)) {
+      receiptsByRecordId.set(receipt.recordId, {
+        kind: 'invalid',
+        reason: 'duplicate_receipt',
+      });
+    } else {
+      receiptsByRecordId.set(receipt.recordId, { kind: 'valid', receipt });
+    }
+  }
+
   return verifyParsedProofDomain(
     {
       head: snapshot.head,
@@ -757,9 +852,13 @@ export async function verifySnapshotBundle(
       leaves: snapshot.leaves,
       tombstones: snapshot.tombstones,
       records: snapshot.records,
-      headProofs: snapshot.proofs?.heads ?? [],
-      blockHeaders: snapshot.proofs?.headers ?? [],
-      receipts: snapshot.receipts ?? [],
+      resolveAnchorInput: ({ headSeq, headDigest }) =>
+        resolveSnapshotAnchorInput({
+          proofs: snapshot.proofs,
+          headSeq,
+          headDigest,
+        }),
+      receiptsByRecordId,
     },
     options,
   );
@@ -840,19 +939,63 @@ export async function verifySingleRecordExportDetailed(
   }
 
   const exportData = parsed.data;
-  const { headVerification, anchorResult } = await verifyHeadWithTemporalAnchor({
-    head: exportData.head,
-    headProofs: exportData.headProof !== undefined ? [exportData.headProof] : [],
-    blockHeaders: exportData.blockHeader !== undefined ? [exportData.blockHeader] : [],
-    options,
+
+  // Phase 1: Verify Ledger Head Sigstore bundle (strip any caller-passed anchor height)
+  let headVerification = await verifyLedgerHeadBundle(exportData.head, {
+    ...options,
+    bitcoinBlockHeight: null,
+    anchorBitcoinBlockHeight: null,
+    anchorConfirmed: false,
   });
+
+  // Phase 2: Verify optional attached OTS temporal anchor
+  let temporalAnchorResult: TemporalAnchorVerificationResult = makeDefaultMissingAnchorResult();
+  if (headVerification.headStatement !== null && headVerification.headDigest !== null) {
+    if (exportData.headProof !== undefined) {
+      let otsBytes: Uint8Array | null = null;
+      let decodeFailed = false;
+      try {
+        otsBytes = decodeBase64Strict(exportData.headProof.otsBase64);
+      } catch {
+        decodeFailed = true;
+      }
+
+      if (decodeFailed) {
+        temporalAnchorResult = makeInvalidAnchorHelperResult();
+      } else {
+        temporalAnchorResult = await verifyTemporalAnchor({
+          headDigest: headVerification.headDigest,
+          otsBytes,
+          headers: exportData.blockHeader !== undefined ? [exportData.blockHeader] : [],
+          expectedHeadSeq: headVerification.headStatement.predicate.headSeq,
+          headProofMeta: {
+            headSeq: exportData.headProof.headSeq,
+            headDigest: exportData.headProof.headDigest,
+          },
+          options,
+        });
+      }
+
+      // Phase 3: Activate time-aware collector revocation & algorithm sunset ONLY on online-confirmed anchor
+      if (
+        temporalAnchorResult.dimension.status === 'confirmed' &&
+        temporalAnchorResult.confirmedBitcoinHeight !== null
+      ) {
+        headVerification = await verifyLedgerHeadBundle(exportData.head, {
+          ...options,
+          bitcoinBlockHeight: temporalAnchorResult.confirmedBitcoinHeight,
+          anchorConfirmed: true,
+        });
+      }
+    }
+  }
 
   const headStatement = headVerification.headStatement;
   const headDigest = headVerification.headDigest;
   const extraWarnings: string[] = [];
 
   if (exportData.record.statement === null) {
-    const anchorDim = anchorResult.dimension;
+    const anchorDim = temporalAnchorResult.dimension;
     const anchoredAt =
       anchorDim.status === 'confirmed' || anchorDim.status === 'confirmed_offline'
         ? anchorDim.bitcoinBlockTime
@@ -889,7 +1032,7 @@ export async function verifySingleRecordExportDetailed(
         },
       },
       warnings: dedupeWarnings([
-        ...anchorResult.warnings,
+        ...temporalAnchorResult.warnings,
         ...headVerification.warnings,
         'RECORD_STATEMENT_MISSING',
       ]),
@@ -943,9 +1086,12 @@ export async function verifySingleRecordExportDetailed(
   }
 
   const receiptResult = await verifyOriginReceipt({
-    recordId: exportData.record.recordId,
-    statement,
     receipt: exportData.receipt,
+    recordId: exportData.record.recordId,
+    expectedMergeCommitSha: statement.predicate.pullRequest.mergeCommitSha,
+    ...(options.policy !== undefined ? { policy: options.policy } : {}),
+    bitcoinBlockHeight: temporalAnchorResult.confirmedBitcoinHeight,
+    anchorConfirmed: temporalAnchorResult.dimension.status === 'confirmed',
   });
 
   let diffVerification: DiffVerificationResult | null = null;
@@ -983,8 +1129,10 @@ export async function verifySingleRecordExportDetailed(
     verifiedAt,
     headStatus,
     headVerification,
-    anchorResult,
-    receiptResult,
+    temporalAnchor: temporalAnchorResult.dimension,
+    temporalAnchorWarnings: temporalAnchorResult.warnings,
+    originReceipt: receiptResult.dimension,
+    originReceiptWarnings: receiptResult.warnings,
     recordValid,
     extraWarnings,
   });

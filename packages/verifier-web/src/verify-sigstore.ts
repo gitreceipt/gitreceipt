@@ -54,8 +54,10 @@ export interface VerifyHeadOptions {
   /** Optional clock override for report timestamps. */
   readonly now?: Date | string;
   /** Optional Bitcoin block height from temporal anchor verification. */
+  readonly bitcoinBlockHeight?: number | null;
+  /** Alias for `bitcoinBlockHeight`. */
   readonly anchorBitcoinBlockHeight?: number | null;
-  /** Must be `true` ONLY when `anchorBitcoinBlockHeight` was corroborated online (`confirmed`). */
+  /** Must be `true` ONLY when `bitcoinBlockHeight` was corroborated online (`confirmed`). */
   readonly anchorConfirmed?: boolean;
 }
 
@@ -245,9 +247,8 @@ export async function verifyLedgerHeadBundle(
   const warnings: string[] = [];
 
   const anchorConfirmed = options.anchorConfirmed === true;
-  const effectiveBitcoinHeight = anchorConfirmed
-    ? (options.anchorBitcoinBlockHeight ?? null)
-    : null;
+  const rawHeight = options.bitcoinBlockHeight ?? options.anchorBitcoinBlockHeight ?? null;
+  const effectiveBitcoinHeight = anchorConfirmed ? rawHeight : null;
 
   // --- Cryptographic signature algorithm policy & Claim #5 (30-min trusted-time window) ---
   let sigStatus: CryptographicSignatureDimension['status'] = 'pass';

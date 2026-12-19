@@ -47,7 +47,12 @@ describe('OpenTimestamps temporal anchor verification (D1)', () => {
   const helloBytes = readFileSync(join(FIXTURES_DIR, 'ots/hello-world.txt'));
   const helloDigest = sha256Hex(helloBytes);
   const helloOtsB64 = bytesToBase64(readFileSync(join(FIXTURES_DIR, 'ots/hello-world.txt.ots')));
-  const header358391 = readJson<BitcoinBlockHeaderRecord>('ots/bitcoin-header-358391.json');
+  const rawHeader358391 = readJson<any>('ots/bitcoin-header-358391.json');
+  const header358391: BitcoinBlockHeaderRecord = {
+    height: rawHeader358391.height,
+    headerHex: rawHeader358391.headerHex,
+    blockHash: rawHeader358391.blockHash,
+  };
 
   const confirmedHeadProof: HeadProofEntry = {
     headSeq: 1,
@@ -80,8 +85,8 @@ describe('OpenTimestamps temporal anchor verification (D1)', () => {
     expect(res.dimension.coversFullBundle).toBe(true);
     expect(res.dimension.blockHeaderSource).toBe('public_esplora_api');
     expect(res.dimension.confirmedExplorers).toEqual([
-      'https://mempool.space/api',
       'https://blockstream.info/api',
+      'https://mempool.space/api',
     ]);
     expect(res.warnings).toEqual([]);
   });
@@ -327,7 +332,12 @@ describe('v0.2 snapshot grades, time-aware revocation, and algorithm sunset (D1/
   it('upgrades to verified with confirmed anchor, enforces time-aware revocation & refuses offline bypass', async () => {
     const baseSnapshot = readJson<any>('sandbox-ledger/ledger/snapshot-bundle.json');
     const sandboxPolicy = readJson<AlgorithmPolicy>('sandbox-policy.json');
-    const header358391 = readJson<BitcoinBlockHeaderRecord>('ots/bitcoin-header-358391.json');
+    const rawHeader358391 = readJson<any>('ots/bitcoin-header-358391.json');
+  const header358391: BitcoinBlockHeaderRecord = {
+    height: rawHeader358391.height,
+    headerHex: rawHeader358391.headerHex,
+    blockHash: rawHeader358391.blockHash,
+  };
     const helloOtsB64 = bytesToBase64(readFileSync(join(FIXTURES_DIR, 'ots/hello-world.txt.ots')));
     const helloBytes = readFileSync(join(FIXTURES_DIR, 'ots/hello-world.txt'));
     const helloDigest = sha256Hex(helloBytes);
