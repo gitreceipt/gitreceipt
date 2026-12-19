@@ -1,4 +1,5 @@
 import {
+  BitcoinBlockHeaderRecordSchema,
   DEFAULT_ALGORITHM_POLICY,
   DEFAULT_POLICY_VERSION,
   GITHUB_API_ORIGIN,
@@ -8,6 +9,7 @@ import {
   LeavesFileSchema,
   LedgerHeadEnvelopeSchema,
   ManifestSchema,
+  OriginReceiptFileSchema,
   ProofIndexSchema,
   RecordEnvelopeSchema,
   RetainedUnverifiedLedgerSchema,
@@ -19,14 +21,22 @@ import {
   compareCodeUnits,
   computeHeadBundleDigest,
   computeStatementLeafDigest,
+  encodeHex,
+  extractOtsCommitments,
+  parseOtsFile,
   sortRecordLeaves,
   sortTombstones,
+  verifyBitcoinHeaderPow,
+  verifyGitCommitSha1Binding,
   type AlgorithmPolicy,
   type AttestationMode,
+  type BitcoinBlockHeaderRecord,
   type CaptureMode,
+  type HeadProofEntry,
   type LeavesFile,
   type LedgerHeadEnvelope,
   type Manifest,
+  type OriginReceiptFile,
   type ProofIndex,
   type ProofIndexEntry,
   type RecordEnvelope,
@@ -44,6 +54,7 @@ import {
   applyDisplayFilters,
   renderCards,
   validateSvgSafety,
+  type AnchorMeta,
 } from '@gitreceipt/renderer';
 import {
   verifyLedgerDirectory,
@@ -60,6 +71,7 @@ import type { CollectorConfig } from './config.js';
 import { fetchPullRequestDiff } from './diff-fetcher.js';
 import {
   GitHubClient,
+  type FetchLike,
   type ResolvedContributorAccount,
 } from './github-client.js';
 import {
@@ -78,6 +90,12 @@ import {
   buildGitHubRemoteUrl,
 } from './git-orphan.js';
 import {
+  buildHeadProofEntry,
+  stampHeadDigest,
+  upgradePendingOtsProof,
+} from './ots-manager.js';
+import { collectOriginReceipts } from './receipt-fetcher.js';
+import {
   createDefaultHeadSigner,
   getDefaultCurrentRunnerOidc,
   type GetCurrentRunnerOidcFn,
@@ -92,7 +110,7 @@ export interface PipelineRunOptions {
   readonly config: CollectorConfig;
   readonly client?: GitHubClient;
   /**
-   * Attestation mode: `'p1-attested'` by default in Stage 2 (P1);
+   * Attestation mode: `'p1-attested'` by default;
    * `'p0-collected'` is only allowed when explicitly requested (e.g., P0 compatibility tests).
    */
   readonly attestationMode?: AttestationMode;
@@ -117,6 +135,20 @@ export interface PipelineRunOptions {
   readonly trustedRoot?: LoadedTrustedRoot;
   /** Optional injectable Sigstore bundle verifier for deterministic offline tests. */
   readonly bundleVerifier?: BundleVerifierFn;
+  /** Injectable fetch for OTS calendars & Bitcoin explorers (mocked in tests). */
+  readonly otsFetchFn?: FetchLike;
+  /** Optional OTS calendar URLs override (defaults to DEFAULT_OTS_CALENDARS). */
+  readonly otsCalendars?: readonly string[];
+  /** Optional Bitcoin Esplora explorer URLs override (defaults to DEFAULT_BITCOIN_EXPLORERS). */
+  readonly bitcoinExplorers?: readonly string[];
+  /** Per-request timeout for OTS calendars & Bitcoin explorers (default 10s). */
+  readonly otsTimeoutMs?: number;
+  /** Enable OpenTimestamps stamping & upgrading in P1 mode (default true). */
+  readonly enableOts?: boolean;
+  /** Max GitHub web-flow origin receipts fetched per run for gradual backfill (default 50). */
+  readonly maxReceiptsPerRun?: number;
+  /** Minimum core REST x-ratelimit-remaining required to fetch receipts (default 100). */
+  readonly minReceiptRateLimitRemaining?: number;
 }
 
 export interface PipelineRunResult {
@@ -135,10 +167,16 @@ export interface PipelineRunResult {
   readonly addedRecords: number;
   readonly probeChangedRecords: number;
   readonly statsOnlyChanged: boolean;
+  readonly proofsChanged: boolean;
+  readonly receiptsChanged: boolean;
+  readonly otsStampedHeadSeq: number | null;
+  readonly otsUpgradedHeadSeqs: readonly number[];
+  readonly receiptsAdded: number;
   readonly retainedUnverifiedCount: number;
   readonly appliedPendingTombstones: number;
   readonly totalRecords: number;
   readonly shownRecords: number;
+  readonly warnings: readonly string[];
   readonly reason:
     | 'committed'
     | 'heartbeat_committed'
@@ -160,6 +198,24 @@ export function recordPathForId(recordId: string): string {
 
 export function tombstonePathForId(recordId: string): string {
   return `ledger/tombstones/${safeLedgerFilenameSegment(recordId)}.json`;
+}
+
+export function receiptPathForId(recordId: string): string {
+  return `ledger/receipts/${safeLedgerFilenameSegment(recordId)}.json`;
+}
+
+export function headProofPathForSeq(headSeq: number): string {
+  if (!Number.isSafeInteger(headSeq) || headSeq <= 0) {
+    throw new Error(`Invalid headSeq for proof path: ${headSeq}`);
+  }
+  return `proofs/head-${headSeq}.ots`;
+}
+
+export function blockHeaderPathForHeight(height: number): string {
+  if (!Number.isSafeInteger(height) || height < 0) {
+    throw new Error(`Invalid Bitcoin block height for header path: ${height}`);
+  }
+  return `proofs/headers/${height}.json`;
 }
 
 function serializeJson(value: unknown): string {
@@ -200,6 +256,195 @@ function formatPrePushVerificationError(params: {
   ];
   const warningsText = report.warnings.length > 0 ? `: ${report.warnings.join('; ')}` : '';
   return `Pre-push self-verification failed for ${targetLabel} (${parts.join(', ')})${warningsText}`;
+}
+
+function validateStagedAuxiliaryProofsAndReceipts(params: {
+  readonly currentHeadSeq: number | null;
+  readonly currentHeadDigest: string | null;
+  readonly headProofs: ReadonlyMap<number, Uint8Array>;
+  readonly blockHeaders: ReadonlyMap<number, BitcoinBlockHeaderRecord>;
+  readonly receipts: ReadonlyMap<string, OriginReceiptFile>;
+  readonly recordsMap: ReadonlyMap<string, RecordEnvelope>;
+}): void {
+  const {
+    currentHeadSeq,
+    currentHeadDigest,
+    headProofs,
+    blockHeaders,
+    receipts,
+    recordsMap,
+  } = params;
+
+  for (const [seq, bytes] of headProofs) {
+    const parsed = parseOtsFile(bytes);
+    if (
+      currentHeadSeq !== null &&
+      currentHeadDigest !== null &&
+      seq === currentHeadSeq &&
+      encodeHex(parsed.fileDigest) !== currentHeadDigest.toLowerCase()
+    ) {
+      throw new Error(
+        `Pre-push OTS self-check failed: proofs/head-${seq}.ots digest (${encodeHex(parsed.fileDigest)}) does not match headDigest (${currentHeadDigest})`,
+      );
+    }
+  }
+
+  for (const header of blockHeaders.values()) {
+    BitcoinBlockHeaderRecordSchema.parse(header);
+    const pow = verifyBitcoinHeaderPow({
+      header: header.headerHex,
+      expectedBlockHash: header.blockHash,
+    });
+    if (!pow.valid) {
+      throw new Error(
+        `Pre-push Bitcoin header self-check failed for height ${header.height}: ${pow.reason ?? 'invalid PoW'}`,
+      );
+    }
+  }
+
+  for (const receipt of receipts.values()) {
+    OriginReceiptFileSchema.parse(receipt);
+    const record = recordsMap.get(receipt.recordId);
+    if (record === undefined || record.statement === null) {
+      throw new Error(
+        `Pre-push receipt self-check failed: receipt "${receipt.recordId}" has no matching attested record`,
+      );
+    }
+    const expectedSha = record.statement.predicate.pullRequest.mergeCommitSha;
+    if (expectedSha === null || expectedSha.toLowerCase() !== receipt.commitSha.toLowerCase()) {
+      throw new Error(
+        `Pre-push receipt self-check failed: receipt "${receipt.recordId}" commitSha (${receipt.commitSha}) does not match statement mergeCommitSha (${expectedSha ?? 'null'})`,
+      );
+    }
+    const binding = verifyGitCommitSha1Binding({
+      payload: receipt.payload,
+      signature: receipt.signature,
+      expectedCommitSha: expectedSha,
+    });
+    if (!binding.valid) {
+      throw new Error(
+        `Pre-push receipt self-check failed: receipt "${receipt.recordId}" SHA-1 binding invalid (${binding.reason ?? 'mismatch'})`,
+      );
+    }
+  }
+}
+
+function computeCardAnchorMeta(params: {
+  readonly headSeq: number | null;
+  readonly headProofs: ReadonlyMap<number, Uint8Array>;
+  readonly blockHeaders: ReadonlyMap<number, BitcoinBlockHeaderRecord>;
+}): AnchorMeta | null {
+  const { headSeq, headProofs, blockHeaders } = params;
+  if (headSeq === null) {
+    return null;
+  }
+  const currentOtsBytes = headProofs.get(headSeq);
+  if (currentOtsBytes === undefined) {
+    return null;
+  }
+  try {
+    const parsed = parseOtsFile(currentOtsBytes);
+    const commitments = extractOtsCommitments(parsed);
+    const confirmedHeights = commitments.bitcoinAttestations
+      .filter((att) => {
+        const header = blockHeaders.get(att.height);
+        if (header === undefined) {
+          return false;
+        }
+        return verifyBitcoinHeaderPow({
+          header: header.headerHex,
+          expectedBlockHash: header.blockHash,
+          expectedMerkleRootInternalHex: att.merkleRootInternalHex,
+        }).valid;
+      })
+      .map((att) => att.height)
+      .sort((a, b) => a - b);
+
+    if (confirmedHeights.length > 0) {
+      return {
+        status: 'confirmed',
+        bitcoinBlockHeight: confirmedHeights[0] ?? null,
+      };
+    }
+    if (
+      commitments.bitcoinAttestations.length > 0 ||
+      commitments.pendingAttestations.length > 0
+    ) {
+      return {
+        status: 'pending',
+        bitcoinBlockHeight: null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function countActiveReceipts(
+  index: readonly ProofIndexEntry[],
+  receipts: ReadonlyMap<string, OriginReceiptFile>,
+): number | null {
+  let count = 0;
+  for (const entry of index) {
+    if (receipts.has(entry.recordId)) {
+      count += 1;
+    }
+  }
+  return count > 0 ? count : null;
+}
+
+function buildSnapshotBundleV02(params: {
+  readonly generatedAt: string;
+  readonly head: LedgerHeadEnvelope;
+  readonly manifest: Manifest;
+  readonly index: ProofIndex;
+  readonly leaves: LeavesFile;
+  readonly tombstones: readonly Tombstone[];
+  readonly records: readonly RecordEnvelope[];
+  readonly headProofs: ReadonlyMap<number, Uint8Array>;
+  readonly blockHeaders: ReadonlyMap<number, BitcoinBlockHeaderRecord>;
+  readonly receipts: ReadonlyMap<string, OriginReceiptFile>;
+}): SnapshotBundle {
+  const sortedHeadSeqs = [...params.headProofs.keys()].sort((a, b) => a - b);
+  const headProofEntries: HeadProofEntry[] = [];
+  for (const seq of sortedHeadSeqs) {
+    const bytes = params.headProofs.get(seq);
+    if (bytes === undefined) {
+      continue;
+    }
+    headProofEntries.push(buildHeadProofEntry(seq, bytes));
+  }
+
+  const sortedHeaders = [...params.blockHeaders.values()].sort((a, b) => a.height - b.height);
+  const activeRecordIds = new Set(params.index.map((e) => e.recordId));
+  const sortedReceipts = [...params.receipts.values()]
+    .filter((r) => activeRecordIds.has(r.recordId))
+    .sort((a, b) => compareCodeUnits(a.recordId, b.recordId));
+
+  const hasProofs = headProofEntries.length > 0 || sortedHeaders.length > 0;
+  const hasReceipts = sortedReceipts.length > 0;
+
+  return SnapshotBundleSchema.parse({
+    schema: SCHEMA_URIS.snapshotBundleV02,
+    format: 'snapshot',
+    generatedAt: params.generatedAt,
+    head: params.head,
+    manifest: params.manifest,
+    index: params.index,
+    leaves: params.leaves,
+    tombstones: [...params.tombstones],
+    records: [...params.records],
+    ...(hasProofs
+      ? {
+          proofs: {
+            heads: headProofEntries,
+            headers: sortedHeaders,
+          },
+        }
+      : {}),
+    ...(hasReceipts ? { receipts: sortedReceipts } : {}),
+  });
 }
 
 function arraysEqualNumbers(a: readonly number[], b: readonly number[]): boolean {
@@ -526,21 +771,20 @@ function buildRecordAndIndexEntry(params: {
 }
 
 /**
- * Execute the complete GitReceipt collection, admission/verification, single-head signing,
- * offline snapshot generation, SVG rendering, pre-push self-verification, and atomic
- * orphan-branch publication pipeline.
+ * Execute the complete GitReceipt v0.2 "Full-Proof" collection, admission/verification,
+ * single-head signing, OpenTimestamps anchoring/upgrading (D1), GitHub web-flow receipt
+ * collection (D2), v0.2 offline snapshot generation, SVG rendering, pre-push self-verification,
+ * and atomic orphan-branch publication pipeline.
  *
- * Defaults to Stage 2 (`attestationMode: 'p1-attested'`).
- *
- * Hard invariants (Addendum IV & IMPLEMENTATION_PLAN §§2.5–2.7, 5.2.2):
- * - P0 -> P1 migration: P0 records are treated strictly as discovery hints; only live-verified
- *   GitHub API records enter the signed Merkle tree; genuinely inaccessible hints move to
- *   `ledger/retained-unverified.json`.
+ * Hard invariants:
+ * - P0 -> P1 migration: P0 records are discovery hints only; admitted records are live-verified.
  * - P1 incremental: verifies previous signed Head + all disk statements + pending tombstones
- *   via `verifyPreviousLedgerForCollector` BEFORE inheriting anything; refuses to publish on tamper.
- * - Signs `ledger/head.json` ONCE per publishing run regardless of PR count.
- * - Self-verifies staged directory AND `ledger/snapshot-bundle.json` BEFORE `git push`.
- * - Any error leaves previous remote `cards/*.svg` and `ledger/*` untouched.
+ *   via `verifyPreviousLedgerForCollector` BEFORE inheriting; refuses to publish on tamper.
+ * - Signs `ledger/head.json` ONCE per proof-domain publish; unsigned auxiliary changes
+ *   (`proofs/`, `ledger/receipts/`, `ledger/stats-only.json`) NEVER re-sign `head.json` (`signatureCalls === 0`).
+ * - Calendar & receipt failures are non-fatal (logged in `warnings`, retried next run).
+ * - Self-verifies staged directory, `snapshot-bundle.json`, `.ots` proofs, Bitcoin headers,
+ *   and receipt SHA-1 bindings BEFORE `git push`.
  */
 export async function runCollectorPipeline(
   options: PipelineRunOptions,
@@ -548,9 +792,11 @@ export async function runCollectorPipeline(
   const { config } = options;
   const attestationMode: AttestationMode = options.attestationMode ?? 'p1-attested';
   const isP1 = attestationMode === 'p1-attested';
+  const enableOts = options.enableOts ?? isP1;
   const nowFn = options.nowFn ?? Date.now;
   const startedAtMs = nowFn();
   const startedAtIso = new Date(startedAtMs).toISOString();
+  const runWarnings: string[] = [];
 
   const client =
     options.client ??
@@ -591,6 +837,7 @@ export async function runCollectorPipeline(
       currentRunnerOidc,
       ...(options.bundleVerifier !== undefined ? { bundleVerifier: options.bundleVerifier } : {}),
       now: startedAtIso,
+      offline: true,
     };
   }
 
@@ -608,10 +855,12 @@ export async function runCollectorPipeline(
 
     let existingManifest: Manifest | null = null;
     let existingHeadEnvelope: LedgerHeadEnvelope | null = null;
+    let existingLeavesFile: LeavesFile | null = null;
     let existingStatsOnly: StatsOnlyLedger | null = null;
     let existingLightSvg: string | null = null;
     let existingDarkSvg: string | null = null;
     let existingRecordPaths: readonly string[] = [];
+    let existingReceiptPaths: readonly string[] = [];
     let prevHeadSeq: number | null = null;
     let prevHeadDigest: string | null = null;
     let appliedPendingTombstones = 0;
@@ -620,6 +869,13 @@ export async function runCollectorPipeline(
     const indexMap = new Map<string, ProofIndexEntry>();
     const tombstonesMap = new Map<string, Tombstone>();
     const retainedUnverifiedMap = new Map<string, RetainedUnverifiedEntry>();
+    const headProofsMap = new Map<number, Uint8Array>();
+    const blockHeadersMap = new Map<number, BitcoinBlockHeaderRecord>();
+    const receiptsMap = new Map<string, OriginReceiptFile>();
+    const dirtyHeadProofSeqs = new Set<number>();
+    const dirtyHeaderHeights = new Set<number>();
+    const dirtyReceiptIds = new Set<string>();
+
     let existingActiveIndex: ProofIndexEntry[] = [];
     let p0MigrationHints: readonly P0DiscoveryHint[] = [];
     let isP0ToP1Migration = false;
@@ -629,7 +885,7 @@ export async function runCollectorPipeline(
 
     if (isP1 && hasHeadFile) {
       // --- P1 Incremental Verify-Before-Inherit Gate (Addendum IV §1 & IMPLEMENTATION_PLAN §2.6) ---
-      const prevCheck = verifyPreviousLedgerForCollector(
+      const prevCheck = await verifyPreviousLedgerForCollector(
         workspace.workDir,
         verifyOpts ?? undefined,
       );
@@ -642,10 +898,22 @@ export async function runCollectorPipeline(
       const existing = workspace.loadState();
       existingManifest = existing.manifest;
       existingHeadEnvelope = existing.head;
+      existingLeavesFile = existing.leaves;
       existingStatsOnly = existing.statsOnly;
       existingLightSvg = existing.existingLightSvg;
       existingDarkSvg = existing.existingDarkSvg;
       existingRecordPaths = existing.existingRecordPaths;
+      existingReceiptPaths = existing.existingReceiptPaths;
+
+      for (const [seq, bytes] of existing.headProofs) {
+        headProofsMap.set(seq, bytes);
+      }
+      for (const [height, header] of existing.blockHeaders) {
+        blockHeadersMap.set(height, header);
+      }
+      for (const [recordId, receipt] of existing.receipts) {
+        receiptsMap.set(recordId, receipt);
+      }
 
       prevHeadSeq = prevCheck.headSeq;
       prevHeadDigest = prevCheck.prevHeadDigest;
@@ -689,6 +957,7 @@ export async function runCollectorPipeline(
       // --- P1 Clean Install OR P0 -> P1 Migration Admission (Addendum IV §1) ---
       const p0State = workspace.loadUntrustedP0Hints();
       existingRecordPaths = p0State.existingRecordPaths;
+      existingReceiptPaths = p0State.existingReceiptPaths;
       existingStatsOnly = p0State.statsOnly;
       existingLightSvg = p0State.existingLightSvg;
       existingDarkSvg = p0State.existingDarkSvg;
@@ -725,6 +994,7 @@ export async function runCollectorPipeline(
       existingLightSvg = existing.existingLightSvg;
       existingDarkSvg = existing.existingDarkSvg;
       existingRecordPaths = existing.existingRecordPaths;
+      existingReceiptPaths = existing.existingReceiptPaths;
 
       for (const [recordId, tombstone] of existing.tombstones) {
         tombstonesMap.set(recordId, tombstone);
@@ -930,10 +1200,28 @@ export async function runCollectorPipeline(
       }
     }
 
-    // Sort proof index deterministically by recordId (ASCII / UTF-16 code units).
+    // Sort proof index & records deterministically by recordId (ASCII / UTF-16 code units).
     const sortedProofIndex: ProofIndex = [...indexMap.values()].sort((a, b) =>
       compareCodeUnits(a.recordId, b.recordId),
     );
+    const sortedRecords: RecordEnvelope[] = [];
+    for (const entry of sortedProofIndex) {
+      const record = recordsMap.get(entry.recordId);
+      if (record === undefined) {
+        throw new Error(`Missing record envelope for proof index entry "${entry.recordId}"`);
+      }
+      RecordEnvelopeSchema.parse(record);
+      sortedRecords.push(record);
+    }
+
+    // Prune any stale receipts for records no longer in the active proof index (e.g. retracted).
+    let receiptsPruned = false;
+    for (const receiptRecordId of [...receiptsMap.keys()]) {
+      if (!indexMap.has(receiptRecordId)) {
+        receiptsMap.delete(receiptRecordId);
+        receiptsPruned = true;
+      }
+    }
 
     // Step 8: Optional stats-only (`OPEN`/`CLOSED`) metadata sync (unsigned auxiliary domain).
     let statsOnlyChanged = false;
@@ -997,12 +1285,107 @@ export async function runCollectorPipeline(
       }
     }
 
-    // Step 9: 30-day heartbeat check (re-renders SVGs & re-signs Head when heartbeat fires).
+    // Step 9: Upgrade existing pending OTS proofs & collect GitHub web-flow origin receipts (unsigned auxiliary domains).
+    let proofsChanged = false;
+    let receiptsChanged = receiptsPruned;
+    let otsStampedHeadSeq: number | null = null;
+    const otsUpgradedHeadSeqs: number[] = [];
+    let receiptsAdded = 0;
+
+    if (isP1 && enableOts && headProofsMap.size > 0) {
+      const existingSeqs = [...headProofsMap.keys()].sort((a, b) => a - b);
+      for (const seq of existingSeqs) {
+        const existingBytes = headProofsMap.get(seq);
+        if (existingBytes === undefined) {
+          continue;
+        }
+        const upgradeRes = await upgradePendingOtsProof({
+          headSeq: seq,
+          otsBytes: existingBytes,
+          ...(seq === prevHeadSeq && prevHeadDigest !== null
+            ? { expectedHeadDigest: prevHeadDigest }
+            : {}),
+          existingHeaders: blockHeadersMap,
+          ...(options.bitcoinExplorers !== undefined
+            ? { explorers: options.bitcoinExplorers }
+            : {}),
+          ...(options.otsFetchFn !== undefined ? { fetchFn: options.otsFetchFn } : {}),
+          ...(options.otsTimeoutMs !== undefined ? { timeoutMs: options.otsTimeoutMs } : {}),
+        });
+        runWarnings.push(...upgradeRes.warnings);
+
+        if (upgradeRes.otsChanged) {
+          headProofsMap.set(seq, upgradeRes.otsBytes);
+          dirtyHeadProofSeqs.add(seq);
+          proofsChanged = true;
+          otsUpgradedHeadSeqs.push(seq);
+        }
+        for (const header of upgradeRes.newHeaders) {
+          blockHeadersMap.set(header.height, header);
+          dirtyHeaderHeights.add(header.height);
+          proofsChanged = true;
+        }
+      }
+    }
+
+    if (isP1 && config.inputs.includeOriginReceipt && !checkpointed) {
+      const receiptResult = await collectOriginReceipts({
+        client,
+        records: sortedRecords,
+        existingReceipts: receiptsMap,
+        budget,
+        ...(options.policy !== undefined ? { policy: options.policy } : {}),
+        ...(options.maxReceiptsPerRun !== undefined
+          ? { maxPerRun: options.maxReceiptsPerRun }
+          : {}),
+        ...(options.minReceiptRateLimitRemaining !== undefined
+          ? { minRateLimitRemaining: options.minReceiptRateLimitRemaining }
+          : {}),
+      });
+      runWarnings.push(...receiptResult.warnings);
+      for (const [recordId, receipt] of receiptResult.newReceipts) {
+        receiptsMap.set(recordId, receipt);
+        dirtyReceiptIds.add(recordId);
+      }
+      receiptsAdded = receiptResult.addedCount;
+      if (receiptsAdded > 0) {
+        receiptsChanged = true;
+      }
+    }
+
+    // Step 10: 30-day heartbeat check (re-renders SVGs & re-signs Head when heartbeat fires).
     const heartbeatIntervalMs = HEARTBEAT_INTERVAL_DAYS * MS_PER_DAY;
     const heartbeatTriggered =
       existingManifest !== null &&
       startedAtMs - Date.parse(existingManifest.syncState.lastHeartbeatAt) >=
         heartbeatIntervalMs;
+
+    // If current signed head has no `.ots` proof yet (e.g. calendars were unavailable previously)
+    // and we're NOT about to sign a new head, backfill its stamp now without re-signing head.json!
+    if (
+      isP1 &&
+      enableOts &&
+      hasHeadFile &&
+      !proofDomainChanged &&
+      !heartbeatTriggered &&
+      prevHeadSeq !== null &&
+      prevHeadDigest !== null &&
+      !headProofsMap.has(prevHeadSeq)
+    ) {
+      const stampRes = await stampHeadDigest({
+        headDigest: prevHeadDigest,
+        ...(options.otsCalendars !== undefined ? { calendars: options.otsCalendars } : {}),
+        ...(options.otsFetchFn !== undefined ? { fetchFn: options.otsFetchFn } : {}),
+        ...(options.otsTimeoutMs !== undefined ? { timeoutMs: options.otsTimeoutMs } : {}),
+      });
+      runWarnings.push(...stampRes.warnings);
+      if (stampRes.ok && stampRes.otsBytes !== null) {
+        headProofsMap.set(prevHeadSeq, stampRes.otsBytes);
+        dirtyHeadProofSeqs.add(prevHeadSeq);
+        otsStampedHeadSeq = prevHeadSeq;
+        proofsChanged = true;
+      }
+    }
 
     const appliedFilters = applyDisplayFilters(sortedProofIndex, {
       minStars: config.inputs.minStars,
@@ -1014,7 +1397,14 @@ export async function runCollectorPipeline(
       compareCodeUnits(a.recordId, b.recordId),
     );
 
-    if (!proofDomainChanged && !heartbeatTriggered && !statsOnlyChanged && !cardsMissing) {
+    if (
+      !proofDomainChanged &&
+      !heartbeatTriggered &&
+      !statsOnlyChanged &&
+      !proofsChanged &&
+      !receiptsChanged &&
+      !cardsMissing
+    ) {
       return {
         contributor,
         attestationMode,
@@ -1031,25 +1421,33 @@ export async function runCollectorPipeline(
         addedRecords,
         probeChangedRecords,
         statsOnlyChanged,
+        proofsChanged,
+        receiptsChanged,
+        otsStampedHeadSeq,
+        otsUpgradedHeadSeqs,
+        receiptsAdded,
         retainedUnverifiedCount: sortedRetainedEntries.length,
         appliedPendingTombstones,
         totalRecords: sortedProofIndex.length,
         shownRecords: appliedFilters.shownCount,
+        warnings: runWarnings,
         reason: 'no_changes',
       };
     }
 
-    // Domain isolation (IMPLEMENTATION_PLAN §2.3 & docs/protocol-v0.1.md §5):
-    // When ONLY the unsigned auxiliary domain (`stats-only.json`) or missing SVGs changed
-    // in an existing P1 ledger (no proof-domain change and no 30-day heartbeat), update ONLY
-    // `ledger/stats-only.json` and `cards/*.svg` WITHOUT mutating or re-signing the signed proof domain!
+    // Domain isolation (IMPLEMENTATION_PLAN §2.3 & v0.2 D1/D2):
+    // When ONLY unsigned auxiliary domains (`proofs/`, `ledger/receipts/`, `ledger/stats-only.json`)
+    // or missing SVGs changed in an existing P1 ledger (no proof-domain change and no 30-day heartbeat),
+    // update ONLY auxiliary files & SVGs WITHOUT mutating or re-signing `head.json` (`signatureCalls === 0`)!
     if (
       isP1 &&
       hasHeadFile &&
       existingManifest !== null &&
+      existingHeadEnvelope !== null &&
+      existingLeavesFile !== null &&
       !proofDomainChanged &&
       !heartbeatTriggered &&
-      (statsOnlyChanged || cardsMissing)
+      (statsOnlyChanged || proofsChanged || receiptsChanged || cardsMissing)
     ) {
       if (nextStatsOnly !== null) {
         StatsOnlyLedgerSchema.parse(nextStatsOnly);
@@ -1063,12 +1461,21 @@ export async function runCollectorPipeline(
             }
           : null;
 
+      const auxAnchorMeta = computeCardAnchorMeta({
+        headSeq: prevHeadSeq,
+        headProofs: headProofsMap,
+        blockHeaders: blockHeadersMap,
+      });
+      const auxReceiptCount = countActiveReceipts(sortedProofIndex, receiptsMap);
+
       const renderedAux = renderCards({
         manifest: existingManifest,
         index: sortedProofIndex,
         statsOnly: nextStatsOnly,
         theme: config.inputs.theme,
         headMeta: existingHeadMeta,
+        ...(auxAnchorMeta !== null ? { anchorMeta: auxAnchorMeta } : {}),
+        ...(auxReceiptCount !== null ? { originReceiptCount: auxReceiptCount } : {}),
       });
 
       const lightValidation = validateSvgSafety(renderedAux.lightSvg);
@@ -1084,23 +1491,98 @@ export async function runCollectorPipeline(
         );
       }
 
-      const auxStagedFiles = new Map<string, string>();
+      const auxStagedFiles = new Map<string, string | Uint8Array>();
       auxStagedFiles.set('cards/summary-light.svg', renderedAux.lightSvg);
       auxStagedFiles.set('cards/summary-dark.svg', renderedAux.darkSvg);
-      if (nextStatsOnly !== null) {
+
+      if (nextStatsOnly !== null && statsOnlyChanged) {
         auxStagedFiles.set('ledger/stats-only.json', serializeJson(nextStatsOnly));
       }
 
-      const auxRemoveIfAbsent =
-        nextStatsOnly === null ? ['ledger/stats-only.json'] : [];
+      for (const seq of dirtyHeadProofSeqs) {
+        const otsBytes = headProofsMap.get(seq);
+        if (otsBytes !== undefined) {
+          auxStagedFiles.set(headProofPathForSeq(seq), otsBytes);
+        }
+      }
+      for (const height of dirtyHeaderHeights) {
+        const header = blockHeadersMap.get(height);
+        if (header !== undefined) {
+          auxStagedFiles.set(blockHeaderPathForHeight(height), serializeJson(header));
+        }
+      }
+      for (const recordId of dirtyReceiptIds) {
+        const receipt = receiptsMap.get(recordId);
+        if (receipt !== undefined) {
+          auxStagedFiles.set(receiptPathForId(recordId), serializeJson(receipt));
+        }
+      }
 
-      const auxCommitResult = workspace.commitAndPush({
+      let updatedAuxSnapshotBundle: SnapshotBundle | null = null;
+      if (proofsChanged || receiptsChanged) {
+        const sortedTombstonesAux = sortTombstones([...tombstonesMap.values()]);
+        updatedAuxSnapshotBundle = buildSnapshotBundleV02({
+          generatedAt: startedAtIso,
+          head: existingHeadEnvelope,
+          manifest: existingManifest,
+          index: sortedProofIndex,
+          leaves: existingLeavesFile,
+          tombstones: sortedTombstonesAux,
+          records: sortedRecords,
+          headProofs: headProofsMap,
+          blockHeaders: blockHeadersMap,
+          receipts: receiptsMap,
+        });
+        auxStagedFiles.set(
+          'ledger/snapshot-bundle.json',
+          serializeJson(updatedAuxSnapshotBundle),
+        );
+      }
+
+      const auxRemoveIfAbsent: string[] = [];
+      if (nextStatsOnly === null) {
+        auxRemoveIfAbsent.push('ledger/stats-only.json');
+      }
+      for (const oldReceiptPath of existingReceiptPaths) {
+        const stillNeeded = [...receiptsMap.keys()].some(
+          (id) => receiptPathForId(id) === oldReceiptPath,
+        );
+        if (!stillNeeded) {
+          auxRemoveIfAbsent.push(oldReceiptPath);
+        }
+      }
+
+      const auxReasons: string[] = [];
+      if (proofsChanged) {
+        auxReasons.push('OTS proofs');
+      }
+      if (receiptsChanged) {
+        auxReasons.push('origin receipts');
+      }
+      if (statsOnlyChanged) {
+        auxReasons.push('unsigned stats-only');
+      }
+      const auxCommitMsg =
+        auxReasons.length > 0
+          ? `chore(gitreceipt): update ${auxReasons.join(' + ')} (${startedAtIso.slice(0, 10)})`
+          : `chore(gitreceipt): refresh cards (${startedAtIso.slice(0, 10)})`;
+
+      const auxCommitResult = await workspace.commitAndPush({
         files: auxStagedFiles,
         managedRemoveIfAbsent: auxRemoveIfAbsent,
-        commitMessage: `chore(gitreceipt): update unsigned stats-only metadata (${startedAtIso.slice(0, 10)})`,
+        commitMessage: auxCommitMsg,
         commitDateIso: startedAtIso,
-        beforeApply: (): void => {
-          const dirReport = verifyLedgerDirectory(
+        beforeApply: async (): Promise<void> => {
+          validateStagedAuxiliaryProofsAndReceipts({
+            currentHeadSeq: prevHeadSeq,
+            currentHeadDigest: prevHeadDigest,
+            headProofs: headProofsMap,
+            blockHeaders: blockHeadersMap,
+            receipts: receiptsMap,
+            recordsMap,
+          });
+
+          const dirReport = await verifyLedgerDirectory(
             workspace.workDir,
             verifyOpts ?? undefined,
           );
@@ -1118,6 +1600,28 @@ export async function runCollectorPipeline(
                 verifyOpts,
               }),
             );
+          }
+
+          if (updatedAuxSnapshotBundle !== null) {
+            const bundleReport = await verifySnapshotBundle(
+              updatedAuxSnapshotBundle,
+              verifyOpts ?? undefined,
+            );
+            if (
+              bundleReport.overallGrade === 'invalid' ||
+              bundleReport.ledger.headStatus !== 'consistent' ||
+              bundleReport.ledger.verifiedRecordCount !== sortedProofIndex.length
+            ) {
+              throw new Error(
+                formatPrePushVerificationError({
+                  targetLabel: 'snapshot-bundle.json (auxiliary update)',
+                  report: bundleReport,
+                  expectedRecordCount: sortedProofIndex.length,
+                  headEnvelope: existingHeadEnvelope,
+                  verifyOpts,
+                }),
+              );
+            }
           }
         },
       });
@@ -1138,15 +1642,21 @@ export async function runCollectorPipeline(
         addedRecords,
         probeChangedRecords,
         statsOnlyChanged,
+        proofsChanged,
+        receiptsChanged,
+        otsStampedHeadSeq,
+        otsUpgradedHeadSeqs,
+        receiptsAdded,
         retainedUnverifiedCount: sortedRetainedEntries.length,
         appliedPendingTombstones,
         totalRecords: sortedProofIndex.length,
         shownRecords: appliedFilters.shownCount,
+        warnings: runWarnings,
         reason: auxCommitResult.committed ? 'committed' : 'no_changes',
       };
     }
 
-    // Step 10: Build & strictly validate Manifest, ProofIndex, Records, Tombstones, Leaves, Head, Snapshot.
+    // Step 11: Build & strictly validate Manifest, ProofIndex, Records, Tombstones, Leaves, Head, OTS Stamp, Snapshot.
     const previousDiscovered =
       existingManifest?.syncState.backfillProgress.discovered ?? 0;
     const discoveredCount = isBackfill
@@ -1204,15 +1714,6 @@ export async function runCollectorPipeline(
     }
 
     const sortedTombstones = sortTombstones([...tombstonesMap.values()]);
-    const sortedRecords: RecordEnvelope[] = [];
-    for (const entry of sortedProofIndex) {
-      const record = recordsMap.get(entry.recordId);
-      if (record === undefined) {
-        throw new Error(`Missing record envelope for proof index entry "${entry.recordId}"`);
-      }
-      RecordEnvelopeSchema.parse(record);
-      sortedRecords.push(record);
-    }
 
     const retainedUnverifiedLedger: RetainedUnverifiedLedger | null =
       sortedRetainedEntries.length > 0
@@ -1272,10 +1773,25 @@ export async function runCollectorPipeline(
       signatureCalls = 1;
       nextHeadDigest = computeHeadBundleDigest(nextHeadEnvelope);
 
-      // Deterministic offline snapshot bundle (signed proof domain ONLY — never embeds trust root/policy).
-      snapshotBundle = SnapshotBundleSchema.parse({
-        schema: SCHEMA_URIS.snapshotBundle,
-        format: 'snapshot',
+      // Submit newly signed headDigest to >=2 public OpenTimestamps calendars (D1, non-fatal).
+      if (enableOts) {
+        const stampRes = await stampHeadDigest({
+          headDigest: nextHeadDigest,
+          ...(options.otsCalendars !== undefined ? { calendars: options.otsCalendars } : {}),
+          ...(options.otsFetchFn !== undefined ? { fetchFn: options.otsFetchFn } : {}),
+          ...(options.otsTimeoutMs !== undefined ? { timeoutMs: options.otsTimeoutMs } : {}),
+        });
+        runWarnings.push(...stampRes.warnings);
+        if (stampRes.ok && stampRes.otsBytes !== null) {
+          headProofsMap.set(nextHeadSeq, stampRes.otsBytes);
+          dirtyHeadProofSeqs.add(nextHeadSeq);
+          otsStampedHeadSeq = nextHeadSeq;
+          proofsChanged = true;
+        }
+      }
+
+      // Deterministic offline snapshot bundle v0.2 (signed proof domain + optional proofs/receipts).
+      snapshotBundle = buildSnapshotBundleV02({
         generatedAt: startedAtIso,
         head: nextHeadEnvelope,
         manifest,
@@ -1283,10 +1799,13 @@ export async function runCollectorPipeline(
         leaves: leavesFile,
         tombstones: sortedTombstones,
         records: sortedRecords,
+        headProofs: headProofsMap,
+        blockHeaders: blockHeadersMap,
+        receipts: receiptsMap,
       });
     }
 
-    // Step 11: Render & safety-validate dual light/dark SVGs BEFORE touching git branch.
+    // Step 12: Render & safety-validate dual light/dark SVGs BEFORE touching git branch.
     const headMeta =
       nextHeadSeq !== null && nextHeadDigest !== null
         ? {
@@ -1295,12 +1814,21 @@ export async function runCollectorPipeline(
           }
         : null;
 
+    const cardAnchorMeta = computeCardAnchorMeta({
+      headSeq: nextHeadSeq,
+      headProofs: headProofsMap,
+      blockHeaders: blockHeadersMap,
+    });
+    const cardReceiptCount = countActiveReceipts(sortedProofIndex, receiptsMap);
+
     const rendered = renderCards({
       manifest,
       index: sortedProofIndex,
       statsOnly: nextStatsOnly,
       theme: config.inputs.theme,
       headMeta,
+      ...(cardAnchorMeta !== null ? { anchorMeta: cardAnchorMeta } : {}),
+      ...(cardReceiptCount !== null ? { originReceiptCount: cardReceiptCount } : {}),
     });
 
     const lightValidation = validateSvgSafety(rendered.lightSvg);
@@ -1316,8 +1844,8 @@ export async function runCollectorPipeline(
       );
     }
 
-    // Step 12: Assemble staged file map (signed proof domain + unsigned auxiliary domain + SVGs).
-    const stagedFiles = new Map<string, string>();
+    // Step 13: Assemble staged file map (signed proof domain + unsigned auxiliary domains + SVGs).
+    const stagedFiles = new Map<string, string | Uint8Array>();
     stagedFiles.set('ledger/manifest.json', serializeJson(manifest));
     stagedFiles.set('ledger/index.json', serializeJson(sortedProofIndex));
     stagedFiles.set('cards/summary-light.svg', rendered.lightSvg);
@@ -1340,6 +1868,16 @@ export async function runCollectorPipeline(
       stagedFiles.set('ledger/head.json', serializeJson(nextHeadEnvelope));
       stagedFiles.set('ledger/leaves.json', serializeJson(leavesFile));
       stagedFiles.set('ledger/snapshot-bundle.json', serializeJson(snapshotBundle));
+
+      for (const [seq, otsBytes] of headProofsMap) {
+        stagedFiles.set(headProofPathForSeq(seq), otsBytes);
+      }
+      for (const [height, header] of blockHeadersMap) {
+        stagedFiles.set(blockHeaderPathForHeight(height), serializeJson(header));
+      }
+      for (const [recordId, receipt] of receiptsMap) {
+        stagedFiles.set(receiptPathForId(recordId), serializeJson(receipt));
+      }
     }
 
     if (nextStatsOnly !== null) {
@@ -1352,15 +1890,21 @@ export async function runCollectorPipeline(
       );
     }
 
-    // Remove any obsolete managed files (e.g. retracted records, unverified P0 records moved to retained-unverified).
+    // Remove any obsolete managed files (e.g. retracted records & receipts, unverified P0 records).
     const managedRemoveIfAbsent: string[] = [];
     for (const oldRecordPath of existingRecordPaths) {
       if (!stagedFiles.has(oldRecordPath)) {
         managedRemoveIfAbsent.push(oldRecordPath);
       }
     }
+    for (const oldReceiptPath of existingReceiptPaths) {
+      if (!stagedFiles.has(oldReceiptPath)) {
+        managedRemoveIfAbsent.push(oldReceiptPath);
+      }
+    }
     for (const tombstonedId of tombstonesMap.keys()) {
       managedRemoveIfAbsent.push(recordPathForId(tombstonedId));
+      managedRemoveIfAbsent.push(receiptPathForId(tombstonedId));
     }
     if (nextStatsOnly === null) {
       managedRemoveIfAbsent.push('ledger/stats-only.json');
@@ -1369,12 +1913,25 @@ export async function runCollectorPipeline(
       managedRemoveIfAbsent.push('ledger/retained-unverified.json');
     }
 
-    // Pre-push self-verification (Addendum IV §2 & IMPLEMENTATION_PLAN §5.2.2):
-    // Verify BOTH the staged ledger directory AND `snapshot-bundle.json` BEFORE mutating workDir or pushing!
+    // Pre-push self-verification (Addendum IV §2 & v0.2 D1/D2):
+    // Verify staged ledger directory, `snapshot-bundle.json`, `.ots` proofs, Bitcoin headers,
+    // and receipt SHA-1 bindings BEFORE mutating workDir or pushing!
     const beforeApply =
       isP1 && snapshotBundle !== null
-        ? (stagingDir: string): void => {
-            const dirReport = verifyLedgerDirectory(stagingDir, verifyOpts ?? undefined);
+        ? async (stagingDir: string): Promise<void> => {
+            validateStagedAuxiliaryProofsAndReceipts({
+              currentHeadSeq: nextHeadSeq,
+              currentHeadDigest: nextHeadDigest,
+              headProofs: headProofsMap,
+              blockHeaders: blockHeadersMap,
+              receipts: receiptsMap,
+              recordsMap,
+            });
+
+            const dirReport = await verifyLedgerDirectory(
+              stagingDir,
+              verifyOpts ?? undefined,
+            );
             if (
               dirReport.overallGrade === 'invalid' ||
               dirReport.ledger.headStatus !== 'consistent' ||
@@ -1391,7 +1948,7 @@ export async function runCollectorPipeline(
               );
             }
 
-            const bundleReport = verifySnapshotBundle(
+            const bundleReport = await verifySnapshotBundle(
               snapshotBundle,
               verifyOpts ?? undefined,
             );
@@ -1420,7 +1977,7 @@ export async function runCollectorPipeline(
           ? `chore(gitreceipt): attest external PR ledger head #${nextHeadSeq} (${sortedProofIndex.length} PRs)`
           : `chore(gitreceipt): sync external PR ledger (${sortedProofIndex.length} PRs)`;
 
-    const commitResult = workspace.commitAndPush({
+    const commitResult = await workspace.commitAndPush({
       files: stagedFiles,
       managedRemoveIfAbsent,
       commitMessage,
@@ -1444,10 +2001,16 @@ export async function runCollectorPipeline(
       addedRecords,
       probeChangedRecords,
       statsOnlyChanged,
+      proofsChanged,
+      receiptsChanged,
+      otsStampedHeadSeq,
+      otsUpgradedHeadSeqs,
+      receiptsAdded,
       retainedUnverifiedCount: sortedRetainedEntries.length,
       appliedPendingTombstones,
       totalRecords: sortedProofIndex.length,
       shownRecords: appliedFilters.shownCount,
+      warnings: runWarnings,
       reason: commitResult.committed
         ? heartbeatTriggered && !proofDomainChanged && !statsOnlyChanged
           ? 'heartbeat_committed'

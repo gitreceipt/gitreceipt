@@ -92,10 +92,11 @@ describe('collector metadata & config', () => {
       excludeRepoIds: [],
       includeStatsOnly: true,
       showStats: false,
+      includeOriginReceipt: true,
     });
   });
 
-  it('parses all 7 workflow inputs, all 4 supported themes, and optional workflow ref/sha', () => {
+  it('parses all 8 workflow inputs, all 4 supported themes, and optional workflow ref/sha', () => {
     const sha = 'a'.repeat(40);
     const config = loadCollectorConfig({
       GITHUB_REPOSITORY_OWNER_ID: '42',
@@ -110,6 +111,7 @@ describe('collector metadata & config', () => {
       INPUT_EXCLUDE_REPO_IDS: '999, 123, 999',
       INPUT_INCLUDE_STATS_ONLY: 'false',
       INPUT_SHOW_STATS: 'true',
+      INPUT_INCLUDE_ORIGIN_RECEIPT: 'false',
     });
 
     expect(config.workflowSha).toBe(sha);
@@ -121,6 +123,7 @@ describe('collector metadata & config', () => {
       excludeRepoIds: [123, 999],
       includeStatsOnly: false,
       showStats: true,
+      includeOriginReceipt: false,
     });
 
     for (const theme of ['receipt', 'github', 'emission', 'rail'] as const) {

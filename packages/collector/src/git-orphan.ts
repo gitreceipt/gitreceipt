@@ -13,18 +13,22 @@ import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 
 import {
   BOT_GIT_AUTHOR,
+  BitcoinBlockHeaderRecordSchema,
   DATA_BRANCH_NAME,
   LedgerHeadEnvelopeSchema,
   LeavesFileSchema,
   ManifestSchema,
+  OriginReceiptFileSchema,
   ProofIndexSchema,
   RecordEnvelopeSchema,
   RetainedUnverifiedLedgerSchema,
   StatsOnlyLedgerSchema,
   TombstoneSchema,
+  type BitcoinBlockHeaderRecord,
   type LedgerHeadEnvelope,
   type LeavesFile,
   type Manifest,
+  type OriginReceiptFile,
   type ProofIndex,
   type RecordEnvelope,
   type RetainedUnverifiedLedger,
@@ -41,6 +45,10 @@ export interface LoadedOrphanStoreState {
   readonly index: ProofIndex;
   readonly records: ReadonlyMap<string, RecordEnvelope>;
   readonly existingRecordPaths: readonly string[];
+  readonly headProofs: ReadonlyMap<number, Uint8Array>;
+  readonly blockHeaders: ReadonlyMap<number, BitcoinBlockHeaderRecord>;
+  readonly receipts: ReadonlyMap<string, OriginReceiptFile>;
+  readonly existingReceiptPaths: readonly string[];
   readonly statsOnly: StatsOnlyLedger | null;
   readonly retainedUnverified: RetainedUnverifiedLedger | null;
   readonly tombstones: ReadonlyMap<string, Tombstone>;
@@ -254,6 +262,7 @@ export class OrphanBranchWorkspace {
    */
   loadUntrustedP0Hints(): {
     readonly existingRecordPaths: readonly string[];
+    readonly existingReceiptPaths: readonly string[];
     readonly hints: readonly {
       readonly recordId: string;
       readonly repoFullName: string;
@@ -416,9 +425,11 @@ export class OrphanBranchWorkspace {
 
     const lightSvgPath = join(this.workDir, 'cards', 'summary-light.svg');
     const darkSvgPath = join(this.workDir, 'cards', 'summary-dark.svg');
+    const aux = this.loadAuxiliaryProofsAndReceipts();
 
     return {
       existingRecordPaths,
+      existingReceiptPaths: aux.existingReceiptPaths,
       hints: [...hintsById.values()],
       tombstones,
       statsOnly,
@@ -426,6 +437,69 @@ export class OrphanBranchWorkspace {
       existingLightSvg: existsSync(lightSvgPath) ? readFileSync(lightSvgPath, 'utf8') : null,
       existingDarkSvg: existsSync(darkSvgPath) ? readFileSync(darkSvgPath, 'utf8') : null,
     };
+  }
+
+  private loadAuxiliaryProofsAndReceipts(): {
+    readonly headProofs: Map<number, Uint8Array>;
+    readonly blockHeaders: Map<number, BitcoinBlockHeaderRecord>;
+    readonly receipts: Map<string, OriginReceiptFile>;
+    readonly existingReceiptPaths: string[];
+  } {
+    const headProofs = new Map<number, Uint8Array>();
+    const proofsDir = join(this.workDir, 'proofs');
+    if (existsSync(proofsDir)) {
+      for (const fileName of readdirSync(proofsDir).sort()) {
+        const match = /^head-(\d+)\.ots$/.exec(fileName);
+        if (match === null) {
+          continue;
+        }
+        const seq = Number(match[1]);
+        if (!Number.isSafeInteger(seq) || seq <= 0) {
+          continue;
+        }
+        headProofs.set(seq, new Uint8Array(readFileSync(join(proofsDir, fileName))));
+      }
+    }
+
+    const blockHeaders = new Map<number, BitcoinBlockHeaderRecord>();
+    const headersDir = join(this.workDir, 'proofs', 'headers');
+    if (existsSync(headersDir)) {
+      for (const fileName of readdirSync(headersDir).sort()) {
+        if (!fileName.endsWith('.json')) {
+          continue;
+        }
+        try {
+          const parsed = BitcoinBlockHeaderRecordSchema.parse(
+            JSON.parse(readFileSync(join(headersDir, fileName), 'utf8')) as unknown,
+          );
+          blockHeaders.set(parsed.height, parsed);
+        } catch {
+          // Ignore corrupted unsigned header file; collector will re-fetch on upgrade.
+        }
+      }
+    }
+
+    const receipts = new Map<string, OriginReceiptFile>();
+    const existingReceiptPaths: string[] = [];
+    const receiptsDir = join(this.workDir, 'ledger', 'receipts');
+    if (existsSync(receiptsDir)) {
+      for (const fileName of readdirSync(receiptsDir).sort()) {
+        if (!fileName.endsWith('.json')) {
+          continue;
+        }
+        existingReceiptPaths.push(`ledger/receipts/${fileName}`);
+        try {
+          const parsed = OriginReceiptFileSchema.parse(
+            JSON.parse(readFileSync(join(receiptsDir, fileName), 'utf8')) as unknown,
+          );
+          receipts.set(parsed.recordId, parsed);
+        } catch {
+          // Ignore corrupted unsigned receipt file; collector will re-collect cleanly.
+        }
+      }
+    }
+
+    return { headProofs, blockHeaders, receipts, existingReceiptPaths };
   }
 
   loadState(): LoadedOrphanStoreState {
@@ -485,6 +559,7 @@ export class OrphanBranchWorkspace {
     const darkSvgPath = join(this.workDir, 'cards', 'summary-dark.svg');
     const existingLightSvg = existsSync(lightSvgPath) ? readFileSync(lightSvgPath, 'utf8') : null;
     const existingDarkSvg = existsSync(darkSvgPath) ? readFileSync(darkSvgPath, 'utf8') : null;
+    const aux = this.loadAuxiliaryProofsAndReceipts();
 
     return {
       branchExisted: this.branchExisted,
@@ -495,6 +570,10 @@ export class OrphanBranchWorkspace {
       index,
       records,
       existingRecordPaths,
+      headProofs: aux.headProofs,
+      blockHeaders: aux.blockHeaders,
+      receipts: aux.receipts,
+      existingReceiptPaths: aux.existingReceiptPaths,
       statsOnly,
       retainedUnverified,
       tombstones,
@@ -504,17 +583,18 @@ export class OrphanBranchWorkspace {
   }
 
   /**
-   * Atomically stage the validated file set into an isolated staging directory,
-   * optionally execute `beforeApply(stagingDir)` (used for P1 pre-push self-verification),
-   * copy staged files into `workDir`, detect real content changes, and commit + push ONLY if changed.
+   * Atomically stage the validated file set (text and binary `.ots`) into an isolated
+   * staging directory, optionally execute `beforeApply(stagingDir)` (used for pre-push
+   * self-verification), copy staged files into `workDir`, detect real content changes,
+   * and commit + push ONLY if changed.
    */
-  commitAndPush(params: {
-    readonly files: ReadonlyMap<string, string>;
+  async commitAndPush(params: {
+    readonly files: ReadonlyMap<string, string | Uint8Array>;
     readonly managedRemoveIfAbsent?: readonly string[];
     readonly commitMessage: string;
     readonly commitDateIso?: string;
-    readonly beforeApply?: (stagingDir: string) => void;
-  }): OrphanCommitResult {
+    readonly beforeApply?: (stagingDir: string) => void | Promise<void>;
+  }): Promise<OrphanCommitResult> {
     // Stage into an isolated sibling directory first so any write or self-check error leaves workDir untouched.
     const stagingDir = mkdtempSync(join(tmpdir(), 'gitreceipt-stage-'));
     try {
@@ -522,12 +602,16 @@ export class OrphanBranchWorkspace {
         assertSafeRelativePath(this.workDir, relPath);
         const stagedTarget = assertSafeRelativePath(stagingDir, relPath);
         mkdirSync(dirname(stagedTarget), { recursive: true });
-        writeFileSync(stagedTarget, content, 'utf8');
+        if (typeof content === 'string') {
+          writeFileSync(stagedTarget, content, 'utf8');
+        } else {
+          writeFileSync(stagedTarget, content);
+        }
       }
 
       // Run pre-push verification on the exact serialized staging tree BEFORE mutating workDir.
       if (params.beforeApply !== undefined) {
-        params.beforeApply(stagingDir);
+        await params.beforeApply(stagingDir);
       }
 
       // Apply staged files to workDir only after staging and self-verification succeeded.
@@ -535,12 +619,22 @@ export class OrphanBranchWorkspace {
         const target = assertSafeRelativePath(this.workDir, relPath);
         mkdirSync(dirname(target), { recursive: true });
         if (existsSync(target)) {
-          const existing = readFileSync(target, 'utf8');
-          if (existing === content) {
-            continue;
+          if (typeof content === 'string') {
+            if (readFileSync(target, 'utf8') === content) {
+              continue;
+            }
+          } else {
+            const existingBuf = readFileSync(target);
+            if (Buffer.compare(existingBuf, Buffer.from(content)) === 0) {
+              continue;
+            }
           }
         }
-        writeFileSync(target, content, 'utf8');
+        if (typeof content === 'string') {
+          writeFileSync(target, content, 'utf8');
+        } else {
+          writeFileSync(target, content);
+        }
       }
 
       // Remove obsolete managed files explicitly flagged (e.g. retracted/unverified records or disabled stats-only).

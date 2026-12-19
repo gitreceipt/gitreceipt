@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   BOT_GIT_AUTHOR,
@@ -11,6 +12,7 @@ import {
   LeavesFileSchema,
   ManifestSchema,
   OFFICIAL_WORKFLOW_REF_PREFIX,
+  OriginReceiptFileSchema,
   ProofIndexSchema,
   RecordEnvelopeSchema,
   RetainedUnverifiedLedgerSchema,
@@ -22,9 +24,13 @@ import {
   computeHeadBundleDigest,
   computeRecordsMerkleRoot,
   computeStatementLeafDigest,
+  extractOtsCommitments,
+  parseOtsFile,
+  serializeOtsTimestamp,
   type AlgorithmPolicy,
   type LedgerHeadEnvelope,
   type LedgerHeadStatement,
+  type OtsTimestampNode,
 } from '@gitreceipt/protocol';
 import { validateSvgSafety } from '@gitreceipt/renderer';
 import {
@@ -37,9 +43,34 @@ import {
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { loadCollectorConfig } from './config.js';
-import { GitHubClient } from './github-client.js';
-import { runCollectorPipeline } from './pipeline.js';
+import { GitHubClient, type FetchLike } from './github-client.js';
+import {
+  runCollectorPipeline as runCollectorPipelineRaw,
+  type PipelineRunOptions,
+} from './pipeline.js';
 import type { SignHeadStatementFn } from './signer.js';
+
+const THIS_DIR = dirname(fileURLToPath(import.meta.url));
+const FIXTURES_RECEIPTS_DIR = resolve(
+  THIS_DIR,
+  '..',
+  '..',
+  '..',
+  'fixtures',
+  'conformance',
+  'receipts',
+);
+
+/**
+ * Wrapper ensuring legacy P0/P1 E2E tests remain 100% offline unless OTS is explicitly enabled
+ * with a deterministic mocked `otsFetchFn`.
+ */
+function runCollectorPipeline(options: PipelineRunOptions) {
+  return runCollectorPipelineRaw({
+    ...options,
+    enableOts: options.enableOts ?? false,
+  });
+}
 
 const tempDirs: string[] = [];
 
@@ -87,6 +118,16 @@ function createBareRepoWithMain(): { readonly bareDir: string; readonly mainSha:
 
 function readBareFile(bareDir: string, refPath: string): string {
   return git(bareDir, ['show', refPath]);
+}
+
+function readBareFileBytes(bareDir: string, refPath: string): Uint8Array {
+  return new Uint8Array(
+    execFileSync('git', ['show', refPath], {
+      cwd: bareDir,
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  );
 }
 
 function listBareFiles(bareDir: string, branch: string): string[] {
@@ -280,6 +321,7 @@ function makePrNode(params: {
   closedAt?: string | null;
   mergedByUserId?: number | null;
   mergedByLogin?: string;
+  mergeCommitSha?: string;
   additions?: number;
   deletions?: number;
 }): Record<string, unknown> {
@@ -314,7 +356,7 @@ function makePrNode(params: {
     mergeCommit:
       state === 'MERGED'
         ? {
-            oid: '2'.repeat(40),
+            oid: params.mergeCommitSha ?? '2'.repeat(40),
             tree: { oid: '3'.repeat(40) },
             parents: { nodes: [{ oid: '4'.repeat(40) }] },
           }
@@ -344,11 +386,13 @@ interface MockGitHubScenario {
   statsOnlyPrs?: Record<string, unknown>[];
   reverifyNodesById?: Record<string, Record<string, unknown> | null>;
   restRepos?: Record<string, { status: number; body?: unknown }>;
+  gitCommits?: Record<string, { status: number; body?: unknown }>;
   diffs?: Record<string, { status: number; body: string }>;
   failGraphql?: boolean;
   failNetwork?: boolean;
   probeNodes?: (ids: string[]) => unknown[];
   diffRequests?: string[];
+  gitCommitRequests?: string[];
 }
 
 function createMockClient(scenario: MockGitHubScenario, nowFn: () => number): GitHubClient {
@@ -501,6 +545,30 @@ function createMockClient(scenario: MockGitHubScenario, nowFn: () => number): Gi
           return new Response(custom.body, { status: custom.status });
         }
         return new Response(`diff --git a/${key} b/${key}\n+ok\n`, { status: 200 });
+      }
+
+      if (url.startsWith('https://api.github.com/repos/') && url.includes('/git/commits/')) {
+        scenario.gitCommitRequests?.push(url);
+        const key = url.replace('https://api.github.com/repos/', '');
+        const sha = url.split('/').pop() ?? '';
+        const custom = scenario.gitCommits?.[key] ?? scenario.gitCommits?.[sha];
+        if (custom !== undefined) {
+          return new Response(JSON.stringify(custom.body ?? {}), {
+            status: custom.status,
+            headers: {
+              'content-type': 'application/json',
+              'x-ratelimit-resource': 'core',
+              'x-ratelimit-remaining': '4500',
+            },
+          });
+        }
+        return new Response(JSON.stringify({ message: 'Not Found' }), {
+          status: 404,
+          headers: {
+            'x-ratelimit-resource': 'core',
+            'x-ratelimit-remaining': '4500',
+          },
+        });
       }
 
       if (url.startsWith('https://api.github.com/repos/')) {
@@ -1626,10 +1694,11 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     expect(snapshotAfterRetract.tombstones.map((t) => t.recordId)).toEqual(['PR_kwDORetract2']);
     expect(snapshotAfterRetract.records.map((r) => r.recordId)).toEqual(['PR_kwDOKeep1']);
 
-    const head2Verification = verifySnapshotBundle(snapshotAfterRetract, {
+    const head2Verification = await verifySnapshotBundle(snapshotAfterRetract, {
       policy: crypto.policyWithRelease,
       bundleVerifier: crypto.bundleVerifier,
       now: new Date(clock).toISOString(),
+      offline: true,
     });
     expect(head2Verification.overallGrade).toBe('partial');
     expect(head2Verification.ledger.headSeq).toBe(2);
@@ -1743,10 +1812,11 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     expect('trustedRoot' in loadedSnapshot).toBe(false);
     expect('policy' in loadedSnapshot).toBe(false);
 
-    const offlineReport = verifySnapshotBundle(loadedSnapshot, {
+    const offlineReport = await verifySnapshotBundle(loadedSnapshot, {
       policy: crypto.policyWithRelease,
       bundleVerifier: crypto.bundleVerifier,
       now: '2026-03-02T00:00:00Z',
+      offline: true,
     });
 
     expect(offlineReport.overallGrade).toBe('partial');
@@ -1757,12 +1827,13 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     expect(offlineReport.warnings).toContain('NO_TEMPORAL_ANCHOR');
 
     // Injecting forged policy/trust root into snapshot-bundle MUST be rejected by strict schema
-    const poisonedReport = verifySnapshotBundle(
+    const poisonedReport = await verifySnapshotBundle(
       { ...loadedSnapshot, policy: crypto.policyWithRelease },
       {
         policy: DEFAULT_ALGORITHM_POLICY,
         bundleVerifier: crypto.bundleVerifier,
         now: '2026-03-02T00:00:00Z',
+        offline: true,
       },
     );
     expect(poisonedReport.overallGrade).toBe('invalid');
@@ -1988,10 +2059,11 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     // Checkout gitreceipt-data and verify with verifyLedgerDirectory independently!
     const verifyDir = createTempDir('gitreceipt-verify-aux-');
     git(verifyDir, ['clone', '--branch', 'gitreceipt-data', bareDir, '.']);
-    const dirReport = verifyLedgerDirectory(verifyDir, {
+    const dirReport = await verifyLedgerDirectory(verifyDir, {
       policy: crypto.policyWithRelease,
       bundleVerifier: crypto.bundleVerifier,
       now: new Date(clock).toISOString(),
+      offline: true,
     });
     expect(dirReport.overallGrade).toBe('partial');
     expect(dirReport.ledger.headStatus).toBe('consistent');
@@ -2055,5 +2127,394 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
 
       clock += 60_000;
     }
+  });
+
+  it('v0.2 Full-Proof E2E: stamps OTS from >=2 calendars, collects real web-flow receipts, upgrades & backfills with signatureCalls === 0', async () => {
+    const commitPr671 = JSON.parse(
+      readFileSync(resolve(FIXTURES_RECEIPTS_DIR, 'github-commit-pr671-rsa4096.json'), 'utf8'),
+    ) as { sha: string };
+    const commitPr667 = JSON.parse(
+      readFileSync(resolve(FIXTURES_RECEIPTS_DIR, 'github-commit-pr667-rsa4096.json'), 'utf8'),
+    ) as { sha: string };
+
+    const { bareDir } = createBareRepoWithMain();
+    let clock = Date.parse('2026-12-19T02:00:00Z');
+    const crypto = createDeterministicP1CryptoHarness({ nowFn: () => clock });
+
+    const pr1 = makePrNode({
+      id: 'PR_v02_1',
+      number: 671,
+      repoId: 9701,
+      repoFullName: 'pur1fying/blue_archive_auto_script',
+      ownerId: 8701,
+      mergeCommitSha: commitPr671.sha,
+      createdAt: '2026-12-17T00:00:00Z',
+      mergedAt: '2026-12-18T06:08:09Z',
+    });
+    const pr2 = makePrNode({
+      id: 'PR_v02_2',
+      number: 667,
+      repoId: 9701,
+      repoFullName: 'pur1fying/blue_archive_auto_script',
+      ownerId: 8701,
+      mergeCommitSha: commitPr667.sha,
+      createdAt: '2026-12-16T00:00:00Z',
+      mergedAt: '2026-12-17T06:08:09Z',
+    });
+
+    const config = loadCollectorConfig({
+      GITHUB_REPOSITORY_OWNER_ID: '1001',
+      GITHUB_REPOSITORY: 'alice/alice',
+      GITHUB_TOKEN: 'ghs_e2e_token',
+      INPUT_INCLUDE_STATS_ONLY: 'false',
+      INPUT_INCLUDE_ORIGIN_RECEIPT: 'true',
+    });
+
+    const calA = 'https://a.pool.opentimestamps.org';
+    const calB = 'https://b.pool.opentimestamps.org';
+    const pendingNodeA: OtsTimestampNode = {
+      attestations: [],
+      ops: [
+        {
+          op: { type: 'append', arg: new Uint8Array([0x01, 0x02, 0x03]) },
+          next: {
+            attestations: [],
+            ops: [
+              {
+                op: { type: 'sha256' },
+                next: {
+                  attestations: [{ type: 'pending', uri: 'https://alice.btc.calendar.opentimestamps.org' }],
+                  ops: [],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const pendingNodeB: OtsTimestampNode = {
+      attestations: [],
+      ops: [
+        {
+          op: { type: 'append', arg: new Uint8Array([0x04, 0x05, 0x06]) },
+          next: {
+            attestations: [],
+            ops: [
+              {
+                op: { type: 'sha256' },
+                next: {
+                  attestations: [{ type: 'pending', uri: 'https://bob.btc.calendar.opentimestamps.org' }],
+                  ops: [],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const upgradedCalendarExtension: OtsTimestampNode = {
+      attestations: [],
+      ops: [
+        {
+          op: { type: 'append', arg: new Uint8Array([0x99, 0x88]) },
+          next: {
+            attestations: [],
+            ops: [
+              {
+                op: { type: 'sha256' },
+                next: {
+                  attestations: [{ type: 'pending', uri: 'https://finney.calendar.eternitywall.com' }],
+                  ops: [],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const otsFetchRun1: FetchLike = async (input) => {
+      const url = String(input);
+      if (url === `${calA}/digest`) {
+        return new Response(Buffer.from(serializeOtsTimestamp(pendingNodeA)), { status: 200 });
+      }
+      if (url === `${calB}/digest`) {
+        return new Response(Buffer.from(serializeOtsTimestamp(pendingNodeB)), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    // Run 1: Attest 2 PRs, stamp head-1.ots across 2 calendars, collect 1 receipt (maxReceiptsPerRun: 1)
+    const run1 = await runCollectorPipeline({
+      config,
+      client: createMockClient(
+        {
+          mergedPrs: [pr1, pr2],
+          gitCommits: {
+            [commitPr671.sha]: { status: 200, body: commitPr671 },
+            [commitPr667.sha]: { status: 200, body: commitPr667 },
+          },
+        },
+        () => clock,
+      ),
+      remoteUrl: bareDir,
+      nowFn: () => clock,
+      signHeadStatementFn: crypto.signHeadStatementFn,
+      getCurrentRunnerOidcFn: crypto.getCurrentRunnerOidcFn,
+      bundleVerifier: crypto.bundleVerifier,
+      enableOts: true,
+      otsCalendars: [calA, calB],
+      otsFetchFn: otsFetchRun1,
+      maxReceiptsPerRun: 1,
+    });
+
+    expect(run1.committed).toBe(true);
+    expect(run1.headSeq).toBe(1);
+    expect(run1.signatureCalls).toBe(1);
+    expect(run1.otsStampedHeadSeq).toBe(1);
+    expect(run1.receiptsAdded).toBe(1);
+    expect(run1.proofsChanged).toBe(true);
+    expect(run1.receiptsChanged).toBe(true);
+
+    const filesAfterRun1 = listBareFiles(bareDir, 'gitreceipt-data');
+    expect(filesAfterRun1).toContain('proofs/head-1.ots');
+    expect(filesAfterRun1).toContain('ledger/receipts/PR_v02_1.json');
+    expect(filesAfterRun1).not.toContain('ledger/receipts/PR_v02_2.json');
+
+    const otsRun1Bytes = readBareFileBytes(bareDir, 'refs/heads/gitreceipt-data:proofs/head-1.ots');
+    const parsedOts1 = parseOtsFile(otsRun1Bytes);
+    expect(Buffer.from(parsedOts1.fileDigest).toString('hex')).toBe(run1.headDigest);
+    expect(extractOtsCommitments(parsedOts1).pendingAttestations).toHaveLength(2);
+
+    const receipt1 = OriginReceiptFileSchema.parse(
+      JSON.parse(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/receipts/PR_v02_1.json')),
+    );
+    expect(receipt1.commitSha).toBe(commitPr671.sha);
+
+    const snap1 = SnapshotBundleSchema.parse(
+      JSON.parse(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/snapshot-bundle.json')),
+    );
+    expect(snap1.schema).toBe(SCHEMA_URIS.snapshotBundleV02);
+    expect(snap1.proofs?.heads).toHaveLength(1);
+    expect(snap1.proofs?.heads[0]?.status).toBe('pending');
+    expect(snap1.receipts?.map((r) => r.recordId)).toEqual(['PR_v02_1']);
+
+    const svgRun1 = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg');
+    expect(svgRun1).toContain('anchoring');
+    expect(svgRun1).toContain('1/2 GPG');
+
+    // Capture exact byte snapshots of EVERY signed proof-domain file after Run 1
+    const headBefore = readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/head.json');
+    const manifestBefore = readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/manifest.json');
+    const indexBefore = readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/index.json');
+    const leavesBefore = readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/leaves.json');
+    const rec1Before = readBareFile(
+      bareDir,
+      'refs/heads/gitreceipt-data:ledger/records/PR_v02_1.json',
+    );
+    const rec2Before = readBareFile(
+      bareDir,
+      'refs/heads/gitreceipt-data:ledger/records/PR_v02_2.json',
+    );
+
+    // Run 2: Upgrade pending .ots via alice calendar + backfill PR_v02_2 receipt (NO new PRs)
+    // MUST commit auxiliary updates with signatureCalls === 0 and byte-identical proof domain!
+    clock += 86_400_000;
+    crypto.resetSignCalls();
+    const otsFetchRun2: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.startsWith('https://alice.btc.calendar.opentimestamps.org/timestamp/')) {
+        return new Response(Buffer.from(serializeOtsTimestamp(upgradedCalendarExtension)), {
+          status: 200,
+        });
+      }
+      return new Response('still pending', { status: 404 });
+    };
+
+    const run2 = await runCollectorPipeline({
+      config,
+      client: createMockClient(
+        {
+          mergedPrs: [pr1, pr2],
+          gitCommits: {
+            [commitPr671.sha]: { status: 200, body: commitPr671 },
+            [commitPr667.sha]: { status: 200, body: commitPr667 },
+          },
+        },
+        () => clock,
+      ),
+      remoteUrl: bareDir,
+      nowFn: () => clock,
+      signHeadStatementFn: crypto.signHeadStatementFn,
+      getCurrentRunnerOidcFn: crypto.getCurrentRunnerOidcFn,
+      bundleVerifier: crypto.bundleVerifier,
+      enableOts: true,
+      otsCalendars: [calA, calB],
+      otsFetchFn: otsFetchRun2,
+      maxReceiptsPerRun: 5,
+    });
+
+    expect(run2.committed).toBe(true);
+    expect(run2.signatureCalls).toBe(0);
+    expect(crypto.getSignCalls()).toBe(0);
+    expect(run2.headSeq).toBe(1);
+    expect(run2.headDigest).toBe(run1.headDigest);
+    expect(run2.proofsChanged).toBe(true);
+    expect(run2.otsUpgradedHeadSeqs).toEqual([1]);
+    expect(run2.receiptsChanged).toBe(true);
+    expect(run2.receiptsAdded).toBe(1);
+
+    // Hard Zero Re-Sign Invariant: signed proof domain is byte-for-byte untouched!
+    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/head.json')).toBe(headBefore);
+    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/manifest.json')).toBe(
+      manifestBefore,
+    );
+    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/index.json')).toBe(indexBefore);
+    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/leaves.json')).toBe(
+      leavesBefore,
+    );
+    expect(
+      readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/records/PR_v02_1.json'),
+    ).toBe(rec1Before);
+    expect(
+      readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/records/PR_v02_2.json'),
+    ).toBe(rec2Before);
+
+    // Upgraded .ots + second receipt + updated v0.2 snapshot + updated SVG (`2/2 GPG`) all present!
+    const otsRun2Bytes = readBareFileBytes(bareDir, 'refs/heads/gitreceipt-data:proofs/head-1.ots');
+    expect(Buffer.compare(otsRun1Bytes, otsRun2Bytes)).not.toBe(0);
+    const commitments2 = extractOtsCommitments(parseOtsFile(otsRun2Bytes));
+    expect(commitments2.pendingAttestations.some((p) => p.uri.includes('finney.calendar'))).toBe(
+      true,
+    );
+
+    const filesAfterRun2 = listBareFiles(bareDir, 'gitreceipt-data');
+    expect(filesAfterRun2).toContain('ledger/receipts/PR_v02_2.json');
+
+    const svgRun2 = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg');
+    expect(svgRun2).toContain('2/2 GPG');
+
+    // Independent verifier validates the entire checked-out v0.2 ledger directory AND snapshot bundle
+    const verifyDir = createTempDir('gitreceipt-verify-v02-');
+    git(verifyDir, ['clone', '--branch', 'gitreceipt-data', bareDir, '.']);
+    const dirReport = await verifyLedgerDirectory(verifyDir, {
+      policy: crypto.policyWithRelease,
+      bundleVerifier: crypto.bundleVerifier,
+      now: new Date(clock).toISOString(),
+      offline: true,
+    });
+    expect(dirReport.overallGrade).toBe('partial');
+    expect(dirReport.ledger.headStatus).toBe('consistent');
+    expect(dirReport.ledger.verifiedRecordCount).toBe(2);
+    expect(dirReport.records.every((r) => r.dimensions.temporalAnchor.status === 'pending')).toBe(
+      true,
+    );
+    expect(dirReport.records.every((r) => r.dimensions.originReceipt.status === 'verified')).toBe(
+      true,
+    );
+
+    const snap2 = SnapshotBundleSchema.parse(
+      JSON.parse(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/snapshot-bundle.json')),
+    );
+    const snap2Report = await verifySnapshotBundle(snap2, {
+      policy: crypto.policyWithRelease,
+      bundleVerifier: crypto.bundleVerifier,
+      now: new Date(clock).toISOString(),
+      offline: true,
+    });
+    expect(snap2Report.ledger.headStatus).toBe('consistent');
+    expect(snap2Report.records.every((r) => r.dimensions.originReceipt.status === 'verified')).toBe(
+      true,
+    );
+  });
+
+  it('v0.2 calendar outage & opt-out: total OTS outage is non-fatal, next run backfills stamp with signatureCalls === 0, and include_origin_receipt=false skips git/commits', async () => {
+    const { bareDir } = createBareRepoWithMain();
+    let clock = Date.parse('2026-12-19T02:00:00Z');
+    const crypto = createDeterministicP1CryptoHarness({ nowFn: () => clock });
+
+    const pr = makePrNode({
+      id: 'PR_v02_outage',
+      number: 10,
+      repoId: 9801,
+      repoFullName: 'oss/resilient',
+      ownerId: 8801,
+      createdAt: '2026-12-10T00:00:00Z',
+      mergedAt: '2026-12-11T00:00:00Z',
+    });
+
+    const config = loadCollectorConfig({
+      GITHUB_REPOSITORY_OWNER_ID: '1001',
+      GITHUB_REPOSITORY: 'alice/alice',
+      GITHUB_TOKEN: 'ghs_e2e_token',
+      INPUT_INCLUDE_STATS_ONLY: 'false',
+      INPUT_INCLUDE_ORIGIN_RECEIPT: 'false',
+    });
+
+    const gitCommitRequests: string[] = [];
+
+    // Run 1: All OTS calendars return 503 -> non-fatal publish, zero git/commits calls!
+    const run1 = await runCollectorPipeline({
+      config,
+      client: createMockClient({ mergedPrs: [pr], gitCommitRequests }, () => clock),
+      remoteUrl: bareDir,
+      nowFn: () => clock,
+      signHeadStatementFn: crypto.signHeadStatementFn,
+      getCurrentRunnerOidcFn: crypto.getCurrentRunnerOidcFn,
+      bundleVerifier: crypto.bundleVerifier,
+      enableOts: true,
+      otsFetchFn: async () => new Response('outage', { status: 503 }),
+    });
+
+    expect(run1.committed).toBe(true);
+    expect(run1.signatureCalls).toBe(1);
+    expect(run1.otsStampedHeadSeq).toBeNull();
+    expect(run1.warnings).toContain('OTS_STAMP_ALL_CALENDARS_UNAVAILABLE');
+    expect(gitCommitRequests).toEqual([]);
+    expect(listBareFiles(bareDir, 'gitreceipt-data')).not.toContain('proofs/head-1.ots');
+    expect(
+      listBareFiles(bareDir, 'gitreceipt-data').filter((f) => f.startsWith('ledger/receipts/')),
+    ).toEqual([]);
+
+    const headBefore = readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/head.json');
+
+    // Run 2: Calendars recover -> backfills proofs/head-1.ots WITHOUT re-signing head.json!
+    clock += 86_400_000;
+    crypto.resetSignCalls();
+    const pendingTree: OtsTimestampNode = {
+      attestations: [],
+      ops: [
+        {
+          op: { type: 'sha256' },
+          next: {
+            attestations: [{ type: 'pending', uri: 'https://alice.btc.calendar.opentimestamps.org' }],
+            ops: [],
+          },
+        },
+      ],
+    };
+
+    const run2 = await runCollectorPipeline({
+      config,
+      client: createMockClient({ mergedPrs: [pr], gitCommitRequests }, () => clock),
+      remoteUrl: bareDir,
+      nowFn: () => clock,
+      signHeadStatementFn: crypto.signHeadStatementFn,
+      getCurrentRunnerOidcFn: crypto.getCurrentRunnerOidcFn,
+      bundleVerifier: crypto.bundleVerifier,
+      enableOts: true,
+      otsCalendars: ['https://a.pool.opentimestamps.org', 'https://b.pool.opentimestamps.org'],
+      otsFetchFn: async () =>
+        new Response(Buffer.from(serializeOtsTimestamp(pendingTree)), { status: 200 }),
+    });
+
+    expect(run2.committed).toBe(true);
+    expect(run2.signatureCalls).toBe(0);
+    expect(crypto.getSignCalls()).toBe(0);
+    expect(run2.otsStampedHeadSeq).toBe(1);
+    expect(run2.proofsChanged).toBe(true);
+    expect(gitCommitRequests).toEqual([]);
+    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/head.json')).toBe(headBefore);
+    expect(listBareFiles(bareDir, 'gitreceipt-data')).toContain('proofs/head-1.ots');
   });
 });

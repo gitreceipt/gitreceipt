@@ -17,6 +17,9 @@ export async function runMain(
     `total=${result.totalRecords}`,
     `shown=${result.shownRecords}`,
     `added=${result.addedRecords}`,
+    `otsStamped=${result.otsStampedHeadSeq ?? 'none'}`,
+    `otsUpgraded=${result.otsUpgradedHeadSeqs.length}`,
+    `receiptsAdded=${result.receiptsAdded}`,
     `retainedUnverified=${result.retainedUnverifiedCount}`,
     `appliedTombstones=${result.appliedPendingTombstones}`,
     `probeChanged=${result.probeChangedRecords}`,
@@ -27,5 +30,8 @@ export async function runMain(
   ].join(' ');
 
   process.stdout.write(`${summary}\n`);
+  for (const warning of result.warnings) {
+    process.stderr.write(`[gitreceipt] warning: ${warning}\n`);
+  }
   return result;
 }
