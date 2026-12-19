@@ -1,0 +1,81 @@
+{
+  "schema": "https://gitreceipt.dev/stats-only/v0.1",
+  "generatedAt": "2026-12-18T14:57:56.408Z",
+  "entries": [
+    {
+      "nodeId": "PR_kwDOKMOiQ88AAAABX4VY5g",
+      "repoFullName": "pur1fying/blue_archive_auto_script",
+      "repoId": 683909699,
+      "starsAtCapture": 1557,
+      "primaryLanguage": "Python",
+      "prNumber": 668,
+      "title": "feat(total-assault): 补齐国际服繁中/韩文总力战模板，修复英文素材及国际服 UI 偏移",
+      "state": "OPEN",
+      "createdAt": "2026-12-17T23:31:49Z",
+      "closedAt": null,
+      "additions": 35,
+      "deletions": 25,
+      "authorAssociation": "CONTRIBUTOR",
+      "attested": false,
+      "recordPath": null
+    },
+    {
+      "nodeId": "PR_kwDOQF1KNc8AAAABX2UXgQ",
+      "repoFullName": "Kiramei/baas-tauri",
+      "repoId": 1079855669,
+      "starsAtCapture": 15,
+      "primaryLanguage": "TypeScript",
+      "prNumber": 215,
+      "title": "fix(backend): 延长冷启动就绪超时并修复后端启动失败/取消遗留孤儿进程",
+      "state": "OPEN",
+      "createdAt": "2026-12-17T21:00:14Z",
+      "closedAt": null,
+      "additions": 768,
+      "deletions": 129,
+      "authorAssociation": "NONE",
+      "attested": false,
+      "recordPath": null
+    },
+    {
+      "nodeId": "PR_kwDOQF1KNc8AAAABX9ZAEw",
+      "repoFullName": "Kiramei/baas-tauri",
+      "repoId": 1079855669,
+      "starsAtCapture": 15,
+      "primaryLanguage": "TypeScript",
+      "prNumber": 221,
+      "title": "fix(macos): 原生编辑菜单的剪贴板与全选改用 AppKit 预定义项以修复 Cmd+V 弹窗与失败",
+      "state": "OPEN",
+      "createdAt": "2026-12-18T07:35:22Z",
+      "closedAt": null,
+      "additions": 109,
+      "deletions": 5,
+      "authorAssociation": "NONE",
+      "attested": false,
+      "recordPath": null
+    },
+    {
+      "nodeId": "PR_kwDOWKE-us8AAAABX_Ac8Q",
+      "repoFullName": "Naptila/netease-android",
+      "repoId": 1486962362,
+      "starsAtCapture": 3,
+      "primaryLanguage": "JavaScript",
+      "prNumber": 3,
+      "title": "feat: add Loon plugin and script support",
+      "state": "OPEN",
+      "createdAt": "2026-12-18T09:38:18Z",
+      "closedAt": null,
+      "additions": 5614,
+      "deletions": 2,
+      "authorAssociation": "NONE",
+      "attested": false,
+      "recordPath": null
+    }
+  ],
+  "summary": {
+    "openCount": 4,
+    "closedUnmergedCount": 0,
+    "mergedCountAtGeneration": 3,
+    "mergeRate": 1,
+    "medianMergeTimeHours": 7.058333333333334
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "schema": "https://gitreceipt.dev/envelope/v0.1",
+  "recordId": "PR_kwDOKMOiQ88AAAABX2a_DA",
+  "revision": 1,
+  "canonicalization": "rfc8785",
+  "statement": {
+    "_type": "https://in-toto.io/Statement/v1",
+    "subject": [
+      {
+        "name": "github:pr:PR_kwDOKMOiQ88AAAABX2a_DA",
+        "digest": {
+          "sha256": "e1932b84ec6d2f7b5cba19127b0106899376604f0fb9093f657f44f0c6a1afe9",
+          "sha384": "172bcc95c2eac31265b03d3c2d3689a5ed9edc6f113fc7d9e9c1ee1d616a5bc523eeb9fab9f87d459a0eac333054e196",
+          "sha3_256": "9e1b1d186752e714bb7940638c8d4ef59d72992b4ebd5ff40f753d8e462ac155"
+        }
+      }
+    ],
+    "predicateType": "https://gitreceipt.dev/schemas/github-pr/v0.1",
+    "predicate": {
+      "capturedAt": "2026-12-18T14:57:56.408Z",
+      "captureMode": "backfill",
+      "collector": {
+        "workflowRef": "https://github.com/MiohalationM/gitreceipt-sandbox/.github/workflows/test-live-e2e.yml@refs/heads/main",
+        "workflowSha": "47431313246099706c044cd3cf242df8a43e6cf1",
+        "apiOrigin": "https://api.github.com"
+      },
+      "contributor": {
+        "platform": "github",
+        "userId": 74997410,
+        "loginAtCapture": "MiohalationM",
+        "accountType": "User"
+      },
+      "repository": {
+        "repoId": 683909699,
+        "nodeId": "R_kgDOKMOiQw",
+        "fullNameAtCapture": "pur1fying/blue_archive_auto_script",
+        "ownerId": 139786997,
+        "ownerType": "User",
+        "isExternal": true,
+        "isFork": false,
+        "createdAt": "2023-08-28T03:31:34Z",
+        "starsAtCapture": 1557,
+        "primaryLanguage": "Python",
+        "licenseSpdx": "GPL-3.0"
+      },
+      "pullRequest": {
+        "nodeId": "PR_kwDOKMOiQ88AAAABX2a_DA",
+        "number": 667,
+        "title": "fix(service): 延迟导入 AndroidLocal 的 U2Client 以避免服务启动期提前加载 cv2/numpy 等重依赖",
+        "state": "MERGED",
+        "createdAt": "2026-12-17T21:07:13Z",
+        "mergedAt": "2026-12-18T04:10:43Z",
+        "closedAt": "2026-12-18T04:10:43Z",
+        "baseRefName": "master",
+        "headCommitSha": "20ced009e21d9ff2d11edf0e0b9ec7d9e793c69e",
+        "mergeCommitSha": "75a774170f9ae820b469431ef447bab389e613c6",
+        "gitObjects": {
+          "mergeCommitTreeSha": "907b9da7a109b2a7f35af6e68c700a4e847d9e77",
+          "mergeCommitParentShas": [
+            "a1ad115e9c2aa79d77da5f4f062a30478a7d561a"
+          ]
+        },
+        "mergedBy": {
+          "userId": 54705837,
+          "loginAtCapture": "Kiramei"
+        },
+        "authorAssociation": "CONTRIBUTOR",
+        "additions": 61,
+        "deletions": 5,
+        "changedFiles": 2,
+        "diffStatus": "hashed",
+        "diffSizeBytes": 4377
+      },
+      "privateArchive": null
+    }
+  },
+  "bundle": null,
+  "extraSignatures": [],
+  "temporalAnchors": [],
+  "latestObservation": {
+    "checkedAt": "2026-12-18T14:57:56.408Z",
+    "upstreamStatus": "alive",
+    "upstreamDetail": "ok",
+    "goneDetectedAt": null,
+    "lastKnownRepoFullName": "pur1fying/blue_archive_auto_script"
+  }
+}

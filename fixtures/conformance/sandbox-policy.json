@@ -1,0 +1,34 @@
+{
+  "policyVersion": "2026.12",
+  "signatures": {
+    "ecdsa-p256-sha256": {
+      "status": "active",
+      "sunsetBitcoinHeight": null,
+      "replacement": ["ml-dsa-65", "slh-dsa-sha2-128s"]
+    },
+    "rsa-2048-pgp": {
+      "status": "active",
+      "sunsetBitcoinHeight": null
+    },
+    "rsa-4096-pgp": {
+      "status": "active",
+      "sunsetBitcoinHeight": null
+    },
+    "ml-dsa-65": { "status": "reserved" },
+    "slh-dsa-sha2-128s": { "status": "reserved" }
+  },
+  "trustedCollectors": [
+    {
+      "workflowRefPrefix": "https://github.com/MiohalationM/gitreceipt-sandbox/.github/workflows/test-live-e2e.yml@",
+      "releases": [
+        {
+          "version": "0.1.0-sandbox",
+          "commitSha": "47431313246099706c044cd3cf242df8a43e6cf1",
+          "bundleCommitSha": "47431313246099706c044cd3cf242df8a43e6cf1",
+          "status": "active",
+          "untrustedFromBitcoinHeight": null
+        }
+      ]
+    }
+  ]
+}

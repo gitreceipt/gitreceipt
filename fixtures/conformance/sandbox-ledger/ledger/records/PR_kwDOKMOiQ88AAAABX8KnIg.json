@@ -1,0 +1,87 @@
+{
+  "schema": "https://gitreceipt.dev/envelope/v0.1",
+  "recordId": "PR_kwDOKMOiQ88AAAABX8KnIg",
+  "revision": 1,
+  "canonicalization": "rfc8785",
+  "statement": {
+    "_type": "https://in-toto.io/Statement/v1",
+    "subject": [
+      {
+        "name": "github:pr:PR_kwDOKMOiQ88AAAABX8KnIg",
+        "digest": {
+          "sha256": "d43ffbce40c043c411b17baad07fe6bbcdcc769821d7784873d642108ac9c18b",
+          "sha384": "bb20a49d3b23e160028fe58f974d06a26f100b8030c4e470f789b9db9aaa95e69e9393d1d68bcd6830226dc00f109903",
+          "sha3_256": "0514de5c50f9fa482226ead2f963e16ac09a16c727aa0d42db041f3c3ed6667b"
+        }
+      }
+    ],
+    "predicateType": "https://gitreceipt.dev/schemas/github-pr/v0.1",
+    "predicate": {
+      "capturedAt": "2026-12-18T14:57:56.408Z",
+      "captureMode": "backfill",
+      "collector": {
+        "workflowRef": "https://github.com/MiohalationM/gitreceipt-sandbox/.github/workflows/test-live-e2e.yml@refs/heads/main",
+        "workflowSha": "47431313246099706c044cd3cf242df8a43e6cf1",
+        "apiOrigin": "https://api.github.com"
+      },
+      "contributor": {
+        "platform": "github",
+        "userId": 74997410,
+        "loginAtCapture": "MiohalationM",
+        "accountType": "User"
+      },
+      "repository": {
+        "repoId": 683909699,
+        "nodeId": "R_kgDOKMOiQw",
+        "fullNameAtCapture": "pur1fying/blue_archive_auto_script",
+        "ownerId": 139786997,
+        "ownerType": "User",
+        "isExternal": true,
+        "isFork": false,
+        "createdAt": "2023-08-28T03:31:34Z",
+        "starsAtCapture": 1557,
+        "primaryLanguage": "Python",
+        "licenseSpdx": "GPL-3.0"
+      },
+      "pullRequest": {
+        "nodeId": "PR_kwDOKMOiQ88AAAABX8KnIg",
+        "number": 671,
+        "title": "fix(service): CORS 默认放行打包版 Tauri 的 tauri://localhost 来源",
+        "state": "MERGED",
+        "createdAt": "2026-12-18T05:46:56Z",
+        "mergedAt": "2026-12-18T06:08:09Z",
+        "closedAt": "2026-12-18T06:08:09Z",
+        "baseRefName": "master",
+        "headCommitSha": "c6b4a8ac6f18fc44b45de5fbf3491bf719eff1ee",
+        "mergeCommitSha": "53b98b7546013c86fdc7ee5550f6430f44e1b33f",
+        "gitObjects": {
+          "mergeCommitTreeSha": "b924969c2fc6f7216b46b4b65b3f96cb39484fa1",
+          "mergeCommitParentShas": [
+            "ed9a7ffb2909cf46cf1b721a6ae087f08a43ffd2"
+          ]
+        },
+        "mergedBy": {
+          "userId": 54705837,
+          "loginAtCapture": "Kiramei"
+        },
+        "authorAssociation": "CONTRIBUTOR",
+        "additions": 148,
+        "deletions": 1,
+        "changedFiles": 2,
+        "diffStatus": "hashed",
+        "diffSizeBytes": 6384
+      },
+      "privateArchive": null
+    }
+  },
+  "bundle": null,
+  "extraSignatures": [],
+  "temporalAnchors": [],
+  "latestObservation": {
+    "checkedAt": "2026-12-18T14:57:56.408Z",
+    "upstreamStatus": "alive",
+    "upstreamDetail": "ok",
+    "goneDetectedAt": null,
+    "lastKnownRepoFullName": "pur1fying/blue_archive_auto_script"
+  }
+}
