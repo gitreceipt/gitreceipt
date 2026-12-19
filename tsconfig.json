@@ -4,6 +4,7 @@
     { "path": "./packages/protocol" },
     { "path": "./packages/renderer" },
     { "path": "./packages/verifier-node" },
+    { "path": "./packages/verifier-web" },
     { "path": "./packages/collector" },
     { "path": "./packages/cli" }
   ]
