@@ -93652,7 +93652,7 @@ var GitHubGraphQLError = class extends GitHubApiError {
 var DEFAULT_MAX_RETRIES = 3;
 var DEFAULT_BASE_RETRY_DELAY_MS = 1e3;
 var DEFAULT_MAX_RETRY_DELAY_MS = 3e4;
-var DEFAULT_USER_AGENT = "gitreceipt-collector/0.1.0";
+var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.0";
 var GITHUB_API_VERSION = "2022-11-28";
 var ALLOWED_PARTIAL_NODE_ERROR_TYPES = /* @__PURE__ */ new Set(["NOT_FOUND", "FORBIDDEN"]);
 function defaultSleep(ms2) {

@@ -83,7 +83,7 @@ export interface GitHubClientOptions {
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_BASE_RETRY_DELAY_MS = 1_000;
 const DEFAULT_MAX_RETRY_DELAY_MS = 30_000;
-const DEFAULT_USER_AGENT = 'gitreceipt-collector/0.1.0';
+const DEFAULT_USER_AGENT = 'gitreceipt-collector/0.2.0';
 const GITHUB_API_VERSION = '2022-11-28';
 
 const ALLOWED_PARTIAL_NODE_ERROR_TYPES = new Set(['NOT_FOUND', 'FORBIDDEN']);
