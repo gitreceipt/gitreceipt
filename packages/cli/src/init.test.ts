@@ -88,6 +88,11 @@ describe('gitreceipt init', () => {
     expect(result.stdout).toContain('gitreceipt-data');
     expect(result.stdout).toContain('offline snapshot');
     expect(result.stdout).toContain('outside GitHub');
+    expect(result.stdout).toContain('only public external MERGED PRs are collected by default');
+    expect(result.stdout).toContain('include_stats_only: false');
+    expect(result.stdout).toContain(
+      'git add .github/workflows/gitreceipt.yml README.md && git commit -m "chore: configure GitReceipt" && git push',
+    );
     expect(result.stdout).toContain('gh run watch');
 
     const workflow = await readFile(path.join(dir, WORKFLOW_PATH), 'utf8');
@@ -96,6 +101,7 @@ describe('gitreceipt init', () => {
     expect(workflow).toContain('contents: write');
     expect(workflow).toContain('id-token: write');
     expect(workflow).not.toContain('actions: write');
+    expect(workflow).not.toContain('include_stats_only:');
     expect(workflow).toContain(
       `uses: ${EMBEDDED_RELEASE.workflowUsesPrefix}${EMBEDDED_RELEASE.defaultWorkflowRef} # ${EMBEDDED_RELEASE.tag}`,
     );

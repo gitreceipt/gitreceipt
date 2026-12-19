@@ -2,6 +2,7 @@
   "name": "gitreceipt",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Developer CLI for GitReceipt (init, doctor, verify, archive, export, retract)",
   "bin": {

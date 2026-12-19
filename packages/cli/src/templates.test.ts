@@ -33,6 +33,7 @@ describe('templates and workflow parser', () => {
     const defaultYaml = generateWorkflowYaml({ cronMinute: 17 });
     expect(defaultYaml).toContain(`theme: ${DEFAULT_THEME}`);
     expect(defaultYaml).toContain('theme: receipt');
+    expect(defaultYaml).not.toContain('include_stats_only:');
 
     for (const theme of SUPPORTED_THEMES) {
       const themedYaml = generateWorkflowYaml({ theme, cronMinute: 17 });
@@ -47,7 +48,7 @@ describe('templates and workflow parser', () => {
       excludeSelfMerged: true,
       excludeRepoIds: [456, 123],
       showStats: true,
-      includeStatsOnly: false,
+      includeStatsOnly: true,
       includeOriginReceipt: false,
       workflowRef: sha,
       cronMinute: 17,
@@ -69,7 +70,7 @@ describe('templates and workflow parser', () => {
     expect(yaml).toContain('top_repos: 8');
     expect(yaml).toContain('exclude_self_merged: true');
     expect(yaml).toContain("exclude_repo_ids: '456,123'");
-    expect(yaml).toContain('include_stats_only: false');
+    expect(yaml).toContain('include_stats_only: true');
     expect(yaml).toContain('include_origin_receipt: false');
     expect(yaml).toContain('show_stats: true');
 

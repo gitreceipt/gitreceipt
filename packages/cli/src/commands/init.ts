@@ -72,7 +72,7 @@ function formatInitHelp(): string {
     '      --exclude-repo-ids <ids>    Comma-separated repository IDs to hide from display',
     '      --show-stats[=bool]         Show unsigned merge rate & median merge time [default: false]',
     '      --no-show-stats             Hide unsigned stats section',
-    '      --include-stats-only=bool   Collect external OPEN/CLOSED PR metadata [default: true]',
+    '      --include-stats-only[=bool] Collect external OPEN/CLOSED PR metadata [default: false]',
     '      --no-stats-only             Disable stats-only metadata collection',
     '      --include-origin-receipt[=bool] Collect GitHub web-flow GPG commit receipts [default: true]',
     '      --no-origin-receipt         Disable GitHub web-flow GPG commit receipt collection',
@@ -123,7 +123,7 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
   let topRepos = 5;
   let excludeSelfMerged = true;
   let excludeRepoIds: number[] = [];
-  let includeStatsOnly = true;
+  let includeStatsOnly = false;
   let showStats = false;
   let includeOriginReceipt = true;
   let injectReadme = true;
@@ -578,6 +578,9 @@ export async function runInitCommand(
     `  - Zero main-branch pollution: all cards and ledger JSON are written exclusively to the orphan "${DATA_BRANCH_NAME}" branch.`,
   );
   stdoutLines.push(
+    '  - Default collection scope: only public external MERGED PRs are collected by default (include_stats_only: false; enable include_stats_only: true + show_stats: true for merge-rate stats).',
+  );
+  stdoutLines.push(
     `  - Workflow ref: ${EMBEDDED_RELEASE.workflowUsesPrefix}${effectiveRef} (verify release: ${EMBEDDED_RELEASE.releaseUrl}).`,
   );
   stdoutLines.push(
@@ -589,9 +592,9 @@ export async function runInitCommand(
 
   stdoutLines.push('');
   stdoutLines.push('Next steps:');
-  stdoutLines.push(`  git add ${touchedFiles.join(' ')}`);
-  stdoutLines.push('  git commit -m "chore: configure GitReceipt profile card"');
-  stdoutLines.push('  git push');
+  stdoutLines.push(
+    `  git add ${touchedFiles.join(' ')} && git commit -m "chore: configure GitReceipt" && git push`,
+  );
   stdoutLines.push(
     `  (Pushing ${WORKFLOW_PATH} to main/master automatically triggers the first sync for an instant initial SVG.)`,
   );

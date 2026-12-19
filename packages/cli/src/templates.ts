@@ -87,7 +87,7 @@ export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): str
     topRepos: options.topRepos ?? 5,
     excludeSelfMerged: options.excludeSelfMerged ?? true,
     excludeRepoIds: options.excludeRepoIds ? [...options.excludeRepoIds] : [],
-    includeStatsOnly: options.includeStatsOnly ?? true,
+    includeStatsOnly: options.includeStatsOnly ?? false,
     showStats: options.showStats ?? false,
     includeOriginReceipt: options.includeOriginReceipt ?? true,
   });
@@ -128,8 +128,8 @@ export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): str
     withLines.push(`      exclude_repo_ids: '${validatedInputs.excludeRepoIds.join(',')}'`);
   }
 
-  if (!validatedInputs.includeStatsOnly) {
-    withLines.push('      include_stats_only: false');
+  if (validatedInputs.includeStatsOnly) {
+    withLines.push('      include_stats_only: true');
   }
 
   if (!validatedInputs.includeOriginReceipt) {

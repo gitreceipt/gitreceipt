@@ -64,7 +64,14 @@ describe('gitreceipt retract', () => {
     expect(res.stderr).toBe('');
     expect(res.stdout).toContain(`Retracted record ${targetRecord.recordId}`);
     expect(res.stdout).toContain('head.json, leaves.json, index.json, and manifest.json were intentionally left untouched');
+    expect(res.stdout).toContain('removes this record from the active ledger and prevents future re-collection');
+    expect(res.stdout).toContain('NOT from historical Git commits');
     expect(res.stdout).toContain('rewrite and force-push the orphan "gitreceipt-data" branch history');
+
+    const helpRes = await runCli(['retract', '--help']);
+    expect(helpRes.exitCode).toBe(0);
+    expect(helpRes.stdout).toContain('removes the record from the active ledger and prevents future re-collection');
+    expect(helpRes.stdout).toContain('NOT remove the record from historical Git commits');
 
     // Record file deleted; pending tombstone written with exact previousLeafDigest
     expect(
