@@ -280,12 +280,18 @@ function validateStagedAuxiliaryProofsAndReceipts(params: {
     if (
       currentHeadSeq !== null &&
       currentHeadDigest !== null &&
-      seq === currentHeadSeq &&
-      encodeHex(parsed.fileDigest) !== currentHeadDigest.toLowerCase()
+      seq === currentHeadSeq
     ) {
-      throw new Error(
-        `Pre-push OTS self-check failed: proofs/head-${seq}.ots digest (${encodeHex(parsed.fileDigest)}) does not match headDigest (${currentHeadDigest})`,
-      );
+      if (parsed.fileHashOp !== 'sha256') {
+        throw new Error(
+          `Pre-push OTS self-check failed: proofs/head-${seq}.ots fileHashOp (${parsed.fileHashOp}) must be sha256`,
+        );
+      }
+      if (encodeHex(parsed.fileDigest) !== currentHeadDigest.toLowerCase()) {
+        throw new Error(
+          `Pre-push OTS self-check failed: proofs/head-${seq}.ots digest (${encodeHex(parsed.fileDigest)}) does not match headDigest (${currentHeadDigest})`,
+        );
+      }
     }
   }
 

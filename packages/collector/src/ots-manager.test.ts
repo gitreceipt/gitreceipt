@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { FetchLike } from './github-client.js';
 import {
+  OTS_MAX_PENDING_UPGRADE_QUERIES,
   buildHeadProofEntry,
   fetchBitcoinHeaderForHeight,
   isSafePublicHttpsUrl,
@@ -75,12 +76,19 @@ describe('ots-manager (v0.2 D1)', () => {
     expect(isSafePublicHttpsUrl('https://mempool.space/api')).toBe(true);
     expect(isSafePublicHttpsUrl('https://alice.btc.calendar.opentimestamps.org:443')).toBe(true);
 
-    // Reject non-HTTPS, credentials, non-443 ports, loopback, link-local, RFC1918, CGNAT, IPv6 local
+    // Reject non-HTTPS, credentials, non-443 ports, query/hash, trailing DNS dots, single-label hosts,
+    // raw IPv6 literals, loopback, link-local, RFC1918, CGNAT
     expect(isSafePublicHttpsUrl('http://a.pool.opentimestamps.org')).toBe(false);
     expect(isSafePublicHttpsUrl('https://user:pass@a.pool.opentimestamps.org')).toBe(false);
     expect(isSafePublicHttpsUrl('https://a.pool.opentimestamps.org:8443')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://a.pool.opentimestamps.org?evil=1')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://a.pool.opentimestamps.org#frag')).toBe(false);
     expect(isSafePublicHttpsUrl('https://localhost/timestamp')).toBe(false);
-    expect(isSafePublicHttpsUrl('https://foo.localhost/timestamp')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://localhost./timestamp')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://foo.localhost./timestamp')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://foo.internal./timestamp')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://foo.local./timestamp')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://metadata/latest')).toBe(false);
     expect(isSafePublicHttpsUrl('https://127.0.0.1/timestamp')).toBe(false);
     expect(isSafePublicHttpsUrl('https://169.254.169.254/latest/meta-data')).toBe(false);
     expect(isSafePublicHttpsUrl('https://10.0.0.1/timestamp')).toBe(false);
@@ -89,6 +97,7 @@ describe('ots-manager (v0.2 D1)', () => {
     expect(isSafePublicHttpsUrl('https://100.64.0.1/timestamp')).toBe(false);
     expect(isSafePublicHttpsUrl('https://[::1]/timestamp')).toBe(false);
     expect(isSafePublicHttpsUrl('https://[::ffff:127.0.0.1]/timestamp')).toBe(false);
+    expect(isSafePublicHttpsUrl('https://[2606:4700:4700::1111]/timestamp')).toBe(false);
     expect(isSafePublicHttpsUrl('https://metadata.internal/timestamp')).toBe(false);
     expect(isSafePublicHttpsUrl('not-a-url')).toBe(false);
   });
@@ -391,5 +400,170 @@ describe('ots-manager (v0.2 D1)', () => {
     expect(sandboxRes.otsChanged).toBe(false);
     expect(sandboxRes.status).toBe('pending');
     expect(sandboxRes.warnings).toEqual([]);
+  });
+
+  it('rejects rogue calendars returning fake Bitcoin attestations, unknown-only responses, or SSRF URIs during stamp & upgrade', async () => {
+    const honestCalA = 'https://a.pool.opentimestamps.org';
+    const honestCalB = 'https://b.pool.opentimestamps.org';
+    const rogueBitcoinCal = 'https://rogue-btc.example.org';
+    const rogueUnknownCal = 'https://rogue-unknown.example.org';
+    const rogueSsrfCal = 'https://rogue-ssrf.example.org';
+
+    const fakeBitcoinNode: OtsTimestampNode = {
+      attestations: [{ type: 'bitcoin', height: 999_999 }],
+      ops: [],
+    };
+    const unknownOnlyNode: OtsTimestampNode = {
+      attestations: [
+        { type: 'unknown', tagHex: '0102030405060708', payload: new Uint8Array([0x42]) },
+      ],
+      ops: [],
+    };
+    const ssrfPendingNode = makePendingCalendarNode(0x09, 'https://localhost.');
+
+    const stampRes = await stampHeadDigest({
+      headDigest: 'ef'.repeat(32),
+      calendars: [rogueBitcoinCal, rogueUnknownCal, rogueSsrfCal, honestCalA, honestCalB],
+      fetchFn: async (input) => {
+        const url = String(input);
+        if (url.startsWith(rogueBitcoinCal)) {
+          return new Response(Buffer.from(serializeOtsTimestamp(fakeBitcoinNode)), { status: 200 });
+        }
+        if (url.startsWith(rogueUnknownCal)) {
+          return new Response(Buffer.from(serializeOtsTimestamp(unknownOnlyNode)), { status: 200 });
+        }
+        if (url.startsWith(rogueSsrfCal)) {
+          return new Response(Buffer.from(serializeOtsTimestamp(ssrfPendingNode)), { status: 200 });
+        }
+        if (url.startsWith(honestCalA)) {
+          return new Response(
+            Buffer.from(
+              serializeOtsTimestamp(
+                makePendingCalendarNode(0x11, 'https://alice.btc.calendar.opentimestamps.org'),
+              ),
+            ),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          Buffer.from(
+            serializeOtsTimestamp(
+              makePendingCalendarNode(0x12, 'https://bob.btc.calendar.opentimestamps.org'),
+            ),
+          ),
+          { status: 200 },
+        );
+      },
+    });
+
+    // Honest calendars succeed cleanly; ZERO bogus bitcoin or SSRF attestations entered the `.ots`!
+    expect(stampRes.ok).toBe(true);
+    expect(stampRes.calendarsUsed).toEqual([honestCalA, honestCalB]);
+    const parsedStamp = parseOtsFile(stampRes.otsBytes!);
+    const stampCommitments = extractOtsCommitments(parsedStamp);
+    expect(stampCommitments.bitcoinAttestations).toEqual([]);
+    expect(stampCommitments.pendingAttestations.map((p) => p.uri).sort()).toEqual([
+      'https://alice.btc.calendar.opentimestamps.org',
+      'https://bob.btc.calendar.opentimestamps.org',
+    ]);
+
+    // During upgrade: rogue calendar A returns bogus Bitcoin height 1, honest calendar B returns
+    // real block #358391 -> rogue calendar A is discarded without contaminating the saved `.ots`!
+    const fullHello = parseOtsFile(HELLO_WORLD_OTS);
+    const firstBranch = fullHello.timestamp.ops[0]!;
+    const rogueUri = 'https://rogue.calendar.example.org';
+    const honestUri = 'https://alice.btc.calendar.opentimestamps.org';
+    const dualPendingTree: OtsTimestampNode = {
+      attestations: [],
+      ops: [
+        {
+          op: { type: 'append', arg: new Uint8Array([0xfe, 0xed]) },
+          next: {
+            attestations: [{ type: 'pending', uri: rogueUri }],
+            ops: [],
+          },
+        },
+        {
+          op: firstBranch.op,
+          next: {
+            attestations: [{ type: 'pending', uri: honestUri }],
+            ops: [],
+          },
+        },
+      ],
+    };
+    const dualPendingFile = createDetachedOtsFile(fullHello.fileDigest, dualPendingTree, 'sha256');
+    const dualPendingBytes = serializeOtsFile(dualPendingFile);
+    const upgradeSuffixBytes = serializeOtsTimestamp(firstBranch.next);
+    const bogusUpgradeBytes = serializeOtsTimestamp({
+      attestations: [],
+      ops: [
+        {
+          op: { type: 'sha256' },
+          next: {
+            attestations: [{ type: 'bitcoin', height: 1 }],
+            ops: [],
+          },
+        },
+      ],
+    });
+
+    const upgradeRes = await upgradePendingOtsProof({
+      headSeq: 1,
+      otsBytes: dualPendingBytes,
+      expectedHeadDigest: HELLO_WORLD_DIGEST,
+      existingHeaders: new Map(),
+      fetchFn: async (input) => {
+        const url = String(input);
+        if (url.startsWith(rogueUri)) {
+          return new Response(Buffer.from(bogusUpgradeBytes), { status: 200 });
+        }
+        if (url.startsWith(honestUri)) {
+          return new Response(Buffer.from(upgradeSuffixBytes), { status: 200 });
+        }
+        if (url.endsWith('/block-height/358391')) {
+          return new Response(`${HEADER_358391.blockHash}\n`, { status: 200 });
+        }
+        if (url.endsWith(`/block/${HEADER_358391.blockHash}/header`)) {
+          return new Response(HEADER_358391.headerHex, { status: 200 });
+        }
+        return new Response('not found', { status: 404 });
+      },
+    });
+
+    expect(upgradeRes.otsChanged).toBe(true);
+    expect(upgradeRes.status).toBe('confirmed');
+    expect(upgradeRes.bitcoinBlockHeight).toBe(358391);
+    expect(upgradeRes.newHeaders.map((h) => h.height)).toEqual([358391]);
+    // Saved `.ots` MUST NOT contain the bogus height=1 Bitcoin attestation!
+    const savedCommitments = extractOtsCommitments(parseOtsFile(upgradeRes.otsBytes));
+    expect(savedCommitments.bitcoinAttestations.map((b) => b.height)).toEqual([358391]);
+  });
+
+  it('caps pending calendar upgrade queries per head to prevent sequential timeout DoS', async () => {
+    const manyBranches: OtsTimestampNode = {
+      attestations: [],
+      ops: Array.from({ length: 15 }, (_, idx) => ({
+        op: { type: 'append' as const, arg: new Uint8Array([idx + 1]) },
+        next: {
+          attestations: [
+            { type: 'pending' as const, uri: `https://cal-${idx}.calendar.example.org` },
+          ],
+          ops: [],
+        },
+      })),
+    };
+    const file = createDetachedOtsFile(decodeHexStrict('22'.repeat(32), 32), manyBranches, 'sha256');
+    const fetchMock = vi.fn<FetchLike>(async () => new Response('pending', { status: 404 }));
+
+    const res = await upgradePendingOtsProof({
+      headSeq: 1,
+      otsBytes: serializeOtsFile(file),
+      existingHeaders: new Map(),
+      fetchFn: fetchMock,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(OTS_MAX_PENDING_UPGRADE_QUERIES);
+    expect(res.warnings.some((w) => w.startsWith('OTS_UPGRADE_QUERY_CAP_REACHED'))).toBe(true);
   });
 });

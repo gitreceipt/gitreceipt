@@ -26,13 +26,15 @@ import type { FetchLike } from './github-client.js';
 export const OTS_CALENDAR_TIMEOUT_MS = 10_000 as const;
 export const OTS_EXPLORER_TIMEOUT_MS = 10_000 as const;
 export const OTS_MIN_STAMP_CALENDARS = 2 as const;
+export const OTS_MAX_PENDING_UPGRADE_QUERIES = 8 as const;
 export const OTS_USER_AGENT = 'gitreceipt-collector/0.2.0' as const;
 
 const SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
 const HEADER_HEX_REGEX = /^[0-9a-f]{160}$/;
+const COMMITMENT_HEX_REGEX = /^[0-9a-f]{2,128}$/;
 
 const PRIVATE_OR_LOCAL_HOST_REGEX =
-  /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|169\.254\.\d+\.\d+|0\.\d+\.\d+\.\d+|\[::1\]|\[::\]|\[::ffff:.*\]|\[fc[0-9a-f]{2}:.*\]|\[fd[0-9a-f]{2}:.*\]|\[fe[89ab][0-9a-f]:.*\])$/i;
+  /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|169\.254\.\d+\.\d+|0\.\d+\.\d+\.\d+)$/i;
 
 const EXPLORER_MAX_TEXT_BYTES = 1024;
 const UTF8_DECODER = new TextDecoder();
@@ -57,9 +59,18 @@ export function isSafePublicHttpsUrl(rawUrl: string): boolean {
   if (parsed.username !== '' || parsed.password !== '') {
     return false;
   }
-  const host = parsed.hostname.toLowerCase();
+  if (parsed.search !== '' || parsed.hash !== '') {
+    return false;
+  }
+  if (parsed.hostname.startsWith('[')) {
+    // Reject all raw IPv6 bracketed literals (loopback, ULA, link-local, IPv4-mapped).
+    return false;
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   if (
     host.length === 0 ||
+    !host.includes('.') ||
+    host.includes('..') ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
     host.endsWith('.localhost')
@@ -202,6 +213,23 @@ export async function stampHeadDigest(
       if (evaluated.length === 0) {
         throw new Error('Calendar returned OTS timestamp with zero attestations');
       }
+      let pendingCount = 0;
+      for (const item of evaluated) {
+        if (item.attestation.type === 'bitcoin') {
+          throw new Error(
+            `Calendar unexpectedly returned Bitcoin attestation (height=${item.attestation.height}) on POST /digest`,
+          );
+        }
+        if (item.attestation.type === 'pending') {
+          if (!isSafePublicHttpsUrl(item.attestation.uri)) {
+            throw new Error(`Calendar returned unsafe pending URI: "${item.attestation.uri}"`);
+          }
+          pendingCount += 1;
+        }
+      }
+      if (pendingCount === 0) {
+        throw new Error('Calendar returned OTS timestamp with zero pending attestations');
+      }
       return { calendarBase: base, node: parsedNode };
     }),
   );
@@ -237,16 +265,41 @@ export async function stampHeadDigest(
     warnings.push(`OTS_STAMP_SINGLE_CALENDAR_ONLY:${calendarsUsed.join(',')}`);
   }
 
-  let merged: OtsTimestampNode;
+  // Incrementally merge validated calendar nodes so one oversized/malicious tree
+  // cannot abort valid responses from other honest calendars.
+  let merged: OtsTimestampNode | null = null;
+  const mergedCalendars: string[] = [];
+  for (let i = 0; i < validNodes.length; i += 1) {
+    const node = validNodes[i]!;
+    const cal = calendarsUsed[i] ?? 'unknown';
+    try {
+      merged = merged === null ? node : mergeOtsTimestamps([merged, node]);
+      mergedCalendars.push(cal);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      warnings.push(`OTS_STAMP_MERGE_SKIPPED:${cal}:${msg}`);
+    }
+  }
+
+  if (merged === null) {
+    warnings.push('OTS_STAMP_ALL_CALENDARS_UNAVAILABLE');
+    return {
+      ok: false,
+      otsBytes: null,
+      file: null,
+      calendarsUsed: [],
+      warnings,
+    };
+  }
+
   let detachedFile: OtsDetachedTimestampFile;
   let otsBytes: Uint8Array;
   try {
-    merged = mergeOtsTimestamps(validNodes);
     detachedFile = createDetachedOtsFile(digestBytes, merged, 'sha256');
     otsBytes = serializeOtsFile(detachedFile);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    warnings.push(`OTS_STAMP_MERGE_FAILED:${msg}`);
+    warnings.push(`OTS_STAMP_SERIALIZE_FAILED:${msg}`);
     return {
       ok: false,
       otsBytes: null,
@@ -260,7 +313,7 @@ export async function stampHeadDigest(
     ok: true,
     otsBytes,
     file: detachedFile,
-    calendarsUsed,
+    calendarsUsed: mergedCalendars,
     warnings,
   };
 }
@@ -499,14 +552,74 @@ export async function upgradePendingOtsProof(
 
   let commitments = extractOtsCommitments(currentFile);
   let upgradedAny = false;
+  const newHeadersByHeight = new Map<number, BitcoinBlockHeaderRecord>();
+  const knownHeaders = new Map<number, BitcoinBlockHeaderRecord>(params.existingHeaders);
+  let confirmedHeight: number | null = null;
+
+  async function resolveVerifiedHeader(
+    height: number,
+    expectedMerkleRootInternalHex: string,
+  ): Promise<BitcoinBlockHeaderRecord | null> {
+    const existingHeader = knownHeaders.get(height);
+    if (existingHeader !== undefined) {
+      const check = verifyBitcoinHeaderPow({
+        header: existingHeader.headerHex,
+        expectedBlockHash: existingHeader.blockHash,
+        expectedMerkleRootInternalHex,
+      });
+      if (check.valid) {
+        return existingHeader;
+      }
+    }
+
+    const fetched = await fetchBitcoinHeaderForHeight({
+      height,
+      expectedMerkleRootInternalHex,
+      ...(params.explorers !== undefined ? { explorers: params.explorers } : {}),
+      fetchFn,
+      timeoutMs,
+    });
+    warnings.push(...fetched.warnings);
+    if (fetched.header !== null) {
+      knownHeaders.set(height, fetched.header);
+      newHeadersByHeight.set(height, fetched.header);
+      return fetched.header;
+    }
+    return null;
+  }
 
   if (commitments.bitcoinAttestations.length === 0 && commitments.pendingAttestations.length > 0) {
+    const seenPairs = new Set<string>();
+    let queryCount = 0;
+
     for (const pending of commitments.pendingAttestations) {
       const baseUri = pending.uri.replace(/\/+$/, '');
       if (!isSafePublicHttpsUrl(baseUri)) {
         warnings.push(`OTS_UNSAFE_PENDING_URI_SKIPPED:head-${params.headSeq}:${pending.uri}`);
         continue;
       }
+      if (
+        !COMMITMENT_HEX_REGEX.test(pending.commitmentHex) ||
+        pending.commitmentHex.length % 2 !== 0
+      ) {
+        warnings.push(
+          `OTS_INVALID_COMMITMENT_HEX_SKIPPED:head-${params.headSeq}:${pending.commitmentHex.slice(0, 32)}`,
+        );
+        continue;
+      }
+
+      const pairKey = `${baseUri}|${pending.commitmentHex}`;
+      if (seenPairs.has(pairKey)) {
+        continue;
+      }
+      if (queryCount >= OTS_MAX_PENDING_UPGRADE_QUERIES) {
+        warnings.push(
+          `OTS_UPGRADE_QUERY_CAP_REACHED:head-${params.headSeq}:cap=${OTS_MAX_PENDING_UPGRADE_QUERIES}`,
+        );
+        break;
+      }
+      seenPairs.add(pairKey);
+      queryCount += 1;
 
       const url = `${baseUri}/timestamp/${pending.commitmentHex}`;
       try {
@@ -541,14 +654,123 @@ export async function upgradePendingOtsProof(
         }
 
         const calBytes = await readResponseBytesBounded(res, OTS_MAX_FILE_BYTES);
-        const { file: nextFile, upgraded } = upgradeOtsFileWithCalendarResponse(
-          currentFile,
-          pending.commitmentHex,
-          calBytes,
-        );
-        if (upgraded) {
-          currentFile = nextFile;
-          upgradedAny = true;
+        // Validate this calendar's response in isolation BEFORE committing it into `currentFile`
+        // so one rogue calendar cannot poison `currentFile` with a bogus Bitcoin attestation or SSRF URI.
+        const calNode = parseOtsTimestamp(calBytes);
+        const commitmentBytes = decodeHexStrict(pending.commitmentHex);
+        const calEvaluated = evaluateOtsTimestamp(commitmentBytes, calNode);
+        if (calEvaluated.length === 0) {
+          warnings.push(`OTS_UPGRADE_EMPTY_RESPONSE:head-${params.headSeq}:${baseUri}`);
+          continue;
+        }
+
+        const calBitcoinAtts: { readonly height: number; readonly merkleRootInternalHex: string }[] =
+          [];
+        let calPendingCount = 0;
+        let hasUnsafePendingUri = false;
+        for (const ev of calEvaluated) {
+          if (ev.attestation.type === 'bitcoin') {
+            if (ev.commitment.byteLength !== 32) {
+              hasUnsafePendingUri = true;
+              break;
+            }
+            calBitcoinAtts.push({
+              height: ev.attestation.height,
+              merkleRootInternalHex: ev.commitmentHex,
+            });
+          } else if (ev.attestation.type === 'pending') {
+            if (!isSafePublicHttpsUrl(ev.attestation.uri)) {
+              warnings.push(
+                `OTS_UPGRADE_UNSAFE_URI_REJECTED:head-${params.headSeq}:${baseUri}:${ev.attestation.uri}`,
+              );
+              hasUnsafePendingUri = true;
+              break;
+            }
+            calPendingCount += 1;
+          }
+        }
+        if (hasUnsafePendingUri) {
+          continue;
+        }
+        if (calBitcoinAtts.length === 0 && calPendingCount === 0) {
+          warnings.push(`OTS_UPGRADE_NO_VALID_ATTESTATIONS:head-${params.headSeq}:${baseUri}`);
+          continue;
+        }
+
+        // If this calendar claims Bitcoin confirmation(s), EVERY claimed Bitcoin attestation
+        // MUST pass local PoW + Merkle-root header verification BEFORE merging into `currentFile`.
+        if (calBitcoinAtts.length > 0) {
+          let allHeadersVerified = true;
+          let minCalHeight: number | null = null;
+          const candidateHeaders: BitcoinBlockHeaderRecord[] = [];
+          for (const att of calBitcoinAtts) {
+            const existingHeader = knownHeaders.get(att.height);
+            let verifiedHeader: BitcoinBlockHeaderRecord | null = null;
+            if (existingHeader !== undefined) {
+              const check = verifyBitcoinHeaderPow({
+                header: existingHeader.headerHex,
+                expectedBlockHash: existingHeader.blockHash,
+                expectedMerkleRootInternalHex: att.merkleRootInternalHex,
+              });
+              if (check.valid) {
+                verifiedHeader = existingHeader;
+              }
+            }
+            if (verifiedHeader === null) {
+              const fetched = await fetchBitcoinHeaderForHeight({
+                height: att.height,
+                expectedMerkleRootInternalHex: att.merkleRootInternalHex,
+                ...(params.explorers !== undefined ? { explorers: params.explorers } : {}),
+                fetchFn,
+                timeoutMs,
+              });
+              warnings.push(...fetched.warnings);
+              if (fetched.header !== null) {
+                verifiedHeader = fetched.header;
+                candidateHeaders.push(fetched.header);
+              }
+            }
+            if (verifiedHeader === null) {
+              warnings.push(
+                `OTS_UPGRADE_DEFERRED_NO_VERIFIED_HEADER:head-${params.headSeq}:height=${att.height}`,
+              );
+              allHeadersVerified = false;
+              break;
+            }
+            if (minCalHeight === null || att.height < minCalHeight) {
+              minCalHeight = att.height;
+            }
+          }
+          if (!allHeadersVerified) {
+            // Discard this calendar's unverified upgrade response; continue checking other honest calendars.
+            continue;
+          }
+          const { file: candidateFile, upgraded } = upgradeOtsFileWithCalendarResponse(
+            currentFile,
+            pending.commitmentHex,
+            calBytes,
+          );
+          if (upgraded) {
+            currentFile = candidateFile;
+            upgradedAny = true;
+            for (const hdr of candidateHeaders) {
+              knownHeaders.set(hdr.height, hdr);
+              newHeadersByHeight.set(hdr.height, hdr);
+            }
+            if (minCalHeight !== null && (confirmedHeight === null || minCalHeight < confirmedHeight)) {
+              confirmedHeight = minCalHeight;
+            }
+          }
+        } else {
+          const { file: candidateFile, upgraded } = upgradeOtsFileWithCalendarResponse(
+            currentFile,
+            pending.commitmentHex,
+            calBytes,
+          );
+          if (upgraded) {
+            currentFile = candidateFile;
+            upgradedAny = true;
+          }
         }
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);
@@ -559,64 +781,21 @@ export async function upgradePendingOtsProof(
     if (upgradedAny) {
       commitments = extractOtsCommitments(currentFile);
     }
-  }
-
-  const newHeaders: BitcoinBlockHeaderRecord[] = [];
-  let confirmedHeight: number | null = null;
-
-  if (commitments.bitcoinAttestations.length > 0) {
-    // Pick the earliest (lowest height) Bitcoin attestation with a PoW-verified header.
+  } else if (commitments.bitcoinAttestations.length > 0) {
+    // Existing `.ots` on disk already had Bitcoin attestation(s): ensure its earliest header is present & verified.
     const sortedAtts = [...commitments.bitcoinAttestations].sort((a, b) => a.height - b.height);
-
     for (const att of sortedAtts) {
-      const existingHeader = params.existingHeaders.get(att.height);
-      if (existingHeader !== undefined) {
-        const check = verifyBitcoinHeaderPow({
-          header: existingHeader.headerHex,
-          expectedBlockHash: existingHeader.blockHash,
-          expectedMerkleRootInternalHex: att.merkleRootInternalHex,
-        });
-        if (check.valid) {
-          confirmedHeight = att.height;
-          break;
-        }
-      }
-
-      const fetched = await fetchBitcoinHeaderForHeight({
-        height: att.height,
-        expectedMerkleRootInternalHex: att.merkleRootInternalHex,
-        ...(params.explorers !== undefined ? { explorers: params.explorers } : {}),
-        fetchFn,
-        timeoutMs,
-      });
-      warnings.push(...fetched.warnings);
-      if (fetched.header !== null) {
-        newHeaders.push(fetched.header);
+      const verifiedHeader = await resolveVerifiedHeader(att.height, att.merkleRootInternalHex);
+      if (verifiedHeader !== null) {
         confirmedHeight = att.height;
         break;
       }
-    }
-
-    // Atomic upgrade invariant: never persist a newly upgraded `.ots` containing a
-    // BitcoinBlockHeaderAttestation without a matching PoW-verified 80-byte header
-    // (otherwise offline verifiers fail closed with missing_block_header). Defer to next run.
-    if (confirmedHeight === null && upgradedAny) {
-      warnings.push(
-        `OTS_UPGRADE_DEFERRED_NO_VERIFIED_HEADER:head-${params.headSeq}:height=${sortedAtts[0]!.height}`,
-      );
-      return {
-        otsBytes: params.otsBytes,
-        otsChanged: false,
-        status: 'pending',
-        bitcoinBlockHeight: null,
-        newHeaders: [],
-        warnings,
-      };
     }
   }
 
   const finalBytes = upgradedAny ? serializeOtsFile(currentFile) : params.otsBytes;
   const otsChanged = upgradedAny && !bytesEqual(finalBytes, params.otsBytes);
+  const newHeaders = [...newHeadersByHeight.values()].sort((a, b) => a.height - b.height);
 
   return {
     otsBytes: finalBytes,
