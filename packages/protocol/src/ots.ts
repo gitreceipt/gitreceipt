@@ -385,6 +385,11 @@ function serializeAttestation(writer: BinaryWriter, att: OtsAttestation): void {
   for (let i = 0; i < 8; i += 1) {
     tagBytes[i] = Number.parseInt(att.tagHex.slice(i * 2, i * 2 + 2), 16);
   }
+  if (att.payload.length > OTS_MAX_ATTESTATION_PAYLOAD_BYTES) {
+    throw new OtsParseError(
+      `Unknown attestation payload length ${att.payload.length} exceeds ${OTS_MAX_ATTESTATION_PAYLOAD_BYTES} bytes`,
+    );
+  }
   writer.writeBytes(tagBytes);
   writer.writeVarBytes(att.payload);
 }
@@ -618,6 +623,9 @@ export function evaluateOtsTimestamp(
   fileDigest: Uint8Array,
   timestamp: OtsTimestampNode,
 ): OtsEvaluatedAttestation[] {
+  if (fileDigest.byteLength > OTS_MAX_MSG_BYTES) {
+    throw new OtsParseError(`OTS file digest exceeds ${OTS_MAX_MSG_BYTES} bytes`);
+  }
   const results: OtsEvaluatedAttestation[] = [];
   const counter = { nodes: 0 };
 
@@ -711,6 +719,29 @@ function opKey(op: OtsOp): string {
   return op.type;
 }
 
+function validateTimestampTreeBounds(
+  node: OtsTimestampNode,
+  depth: number,
+  counter: { nodes: number },
+): void {
+  if (depth > OTS_MAX_DEPTH) {
+    throw new OtsParseError(`OTS timestamp tree exceeds max depth (${OTS_MAX_DEPTH})`);
+  }
+  for (let i = 0; i < node.attestations.length; i += 1) {
+    counter.nodes += 1;
+    if (counter.nodes > OTS_MAX_NODES) {
+      throw new OtsParseError(`OTS timestamp tree exceeds max nodes (${OTS_MAX_NODES})`);
+    }
+  }
+  for (const branch of node.ops) {
+    counter.nodes += 1;
+    if (counter.nodes > OTS_MAX_NODES) {
+      throw new OtsParseError(`OTS timestamp tree exceeds max nodes (${OTS_MAX_NODES})`);
+    }
+    validateTimestampTreeBounds(branch.next, depth + 1, counter);
+  }
+}
+
 function mergeTwoNodes(
   a: OtsTimestampNode,
   b: OtsTimestampNode,
@@ -742,8 +773,10 @@ function mergeTwoNodes(
       if (counter.nodes > OTS_MAX_NODES) {
         throw new OtsParseError(`OTS merge exceeds max nodes (${OTS_MAX_NODES})`);
       }
+      validateTimestampTreeBounds(branch.next, depth + 1, counter);
       opMap.set(key, branch);
     } else {
+      // Branch already counted once when first inserted; recurse on merged child subtree
       opMap.set(key, {
         op: existing.op,
         next: mergeTwoNodes(existing.next, branch.next, depth + 1, counter),
@@ -773,9 +806,11 @@ export function mergeOtsTimestamps(nodes: readonly OtsTimestampNode[]): OtsTimes
     throw new OtsParseError('mergeOtsTimestamps requires at least one timestamp node');
   }
   let acc = nodes[0]!;
+  validateTimestampTreeBounds(acc, 0, { nodes: 0 });
   for (let i = 1; i < nodes.length; i += 1) {
     acc = mergeTwoNodes(acc, nodes[i]!, 0, { nodes: 0 });
   }
+  validateTimestampTreeBounds(acc, 0, { nodes: 0 });
   return acc;
 }
 
@@ -791,6 +826,7 @@ export function upgradeOtsFileWithCalendarResponse(
   const calendarNode = parseOtsTimestamp(calendarTimestampBytes);
   const targetHex = pendingCommitmentHex.toLowerCase();
   let upgraded = false;
+  const counter = { nodes: 0 };
 
   const visit = (msg: Uint8Array, node: OtsTimestampNode, depth: number): OtsTimestampNode => {
     if (depth > OTS_MAX_DEPTH) {
@@ -799,23 +835,37 @@ export function upgradeOtsFileWithCalendarResponse(
     const currentHex = encodeHex(msg);
     const hasPending = node.attestations.some((a) => a.type === 'pending');
 
+    for (let i = 0; i < node.attestations.length; i += 1) {
+      counter.nodes += 1;
+      if (counter.nodes > OTS_MAX_NODES) {
+        throw new OtsParseError(`OTS upgrade exceeds max nodes (${OTS_MAX_NODES})`);
+      }
+    }
+
     let updatedNode: OtsTimestampNode = {
       attestations: node.attestations,
-      ops: node.ops.map((branch) => ({
-        op: branch.op,
-        next: visit(applyOtsOp(branch.op, msg), branch.next, depth + 1),
-      })),
+      ops: node.ops.map((branch) => {
+        counter.nodes += 1;
+        if (counter.nodes > OTS_MAX_NODES) {
+          throw new OtsParseError(`OTS upgrade exceeds max nodes (${OTS_MAX_NODES})`);
+        }
+        return {
+          op: branch.op,
+          next: visit(applyOtsOp(branch.op, msg), branch.next, depth + 1),
+        };
+      }),
     };
 
     if (hasPending && currentHex === targetHex) {
       upgraded = true;
-      updatedNode = mergeTwoNodes(updatedNode, calendarNode, depth, { nodes: 0 });
+      updatedNode = mergeTwoNodes(updatedNode, calendarNode, depth, counter);
     }
 
     return updatedNode;
   };
 
   const nextTimestamp = visit(file.fileDigest, file.timestamp, 0);
+  validateTimestampTreeBounds(nextTimestamp, 0, { nodes: 0 });
   return {
     file: {
       ...file,

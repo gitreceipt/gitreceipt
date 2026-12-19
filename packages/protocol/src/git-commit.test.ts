@@ -133,17 +133,60 @@ describe('Git commit object reconstruction and SHA-1 binding (v0.2 D2)', () => {
       }),
     ).toMatchObject({ valid: false, reason: 'invalid_expected_commit_sha' });
 
-    // Missing separator / missing headers / CRLF in signature / non-PGP text
+    // Missing separator / missing headers / CRLF or NUL / gpgsig-sha256 / malformed PGP framing / Date overflow
     expect(() => parseGitCommitPayloadHeaders('tree ' + 'a'.repeat(40))).toThrow(/separator/);
     expect(() => parseGitCommitPayloadHeaders('author a 1 +0000\ncommitter c 1 +0000\n\nmsg')).toThrow(
       /tree/,
     );
     expect(() =>
+      parseGitCommitPayloadHeaders(
+        `tree ${'a'.repeat(40)}\nauthor a 1 +0000\ncommitter c 1 +0000\ngpgsig\n\nmsg`,
+      ),
+    ).toThrow(/gpgsig/);
+    expect(() =>
+      parseGitCommitPayloadHeaders(
+        `tree ${'a'.repeat(40)}\nauthor a 1 +0000\ncommitter c 1 +0000\ngpgsig-sha256 abc\n\nmsg`,
+      ),
+    ).toThrow(/gpgsig/);
+    expect(() =>
+      parseGitCommitPayloadHeaders(
+        `tree ${'a'.repeat(40)}\r\nauthor a 1 +0000\ncommitter c 1 +0000\n\nmsg`,
+      ),
+    ).toThrow(/CR or NUL/);
+    expect(() =>
+      parseGitCommitPayloadHeaders(
+        `tree ${'a'.repeat(40)}\nauthor a 1 +0000\ncommitter c 1 +0000\0\n\nmsg`,
+      ),
+    ).toThrow(/CR or NUL/);
+    expect(() =>
+      parseGitCommitPayloadHeaders(
+        `tree ${'a'.repeat(40)}\nauthor a 1 +0000\ncommitter c 9999999999999 +0000\n\nmsg`,
+      ),
+    ).toThrow(/overflows ISO-8601/);
+    expect(() =>
       reconstructSignedGitCommit(
         fixture.verification.payload,
         fixture.verification.signature.replaceAll('\n', '\r\n'),
       ),
-    ).toThrow(/CR bytes/);
+    ).toThrow(/CR or NUL/);
+    expect(() =>
+      reconstructSignedGitCommit(
+        fixture.verification.payload,
+        `${fixture.verification.signature}\0`,
+      ),
+    ).toThrow(/CR or NUL/);
+    expect(() =>
+      reconstructSignedGitCommit(
+        fixture.verification.payload,
+        '-----BEGIN PGP SIGNATURE-----JUNK\nbody\n-----END PGP SIGNATURE-----\n',
+      ),
+    ).toThrow(/exact ASCII-armored PGP SIGNATURE header/);
+    expect(() =>
+      reconstructSignedGitCommit(
+        fixture.verification.payload,
+        '-----BEGIN PGP SIGNATURE-----\nbody\n-----END PGP SIGNATURE-----\ntrailing-junk',
+      ),
+    ).toThrow(/exact ASCII-armored PGP SIGNATURE footer/);
     expect(() =>
       reconstructSignedGitCommit(fixture.verification.payload, 'not a pgp signature'),
     ).toThrow(/PGP SIGNATURE/);

@@ -99,6 +99,14 @@ describe('GitHub web-flow public keyring and RFC 4880 v4 fingerprint verificatio
         signedAtIso: 'not-a-date',
       }),
     ).toMatchObject({ valid: false, reason: 'invalid_timestamp' });
+
+    // Timezone-less ISO strings must be rejected so expiry never depends on host TZ
+    expect(
+      evaluateWebFlowKeyValidity({
+        fingerprint: GITHUB_WEB_FLOW_LEGACY_FINGERPRINT,
+        signedAtIso: '2024-01-16T19:59:59',
+      }),
+    ).toMatchObject({ valid: false, reason: 'invalid_timestamp' });
   });
 
   it('rejects corrupted armor CRC-24 checksums and malformed armor blocks', () => {

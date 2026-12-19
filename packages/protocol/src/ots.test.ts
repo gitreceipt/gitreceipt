@@ -359,6 +359,137 @@ describe('OpenTimestamps v1 binary parser, serializer, and op-replay', () => {
         ],
       });
       expect(() => extractOtsCommitments(sha1BtcFile)).toThrow(/must be 32 bytes/);
+
+      // Oversized fileDigest at depth 0 rejected by evaluateOtsTimestamp
+      expect(() =>
+        evaluateOtsTimestamp(new Uint8Array(4097), {
+          attestations: [{ type: 'pending', uri: 'https://example.com' }],
+          ops: [],
+        }),
+      ).toThrow(/4096 bytes/);
+
+      // Oversized unknown attestation payload rejected by serializeOtsTimestamp
+      expect(() =>
+        serializeOtsTimestamp({
+          attestations: [
+            {
+              type: 'unknown',
+              tagHex: '1122334455667788',
+              payload: new Uint8Array(8193),
+            },
+          ],
+          ops: [],
+        }),
+      ).toThrow(/8192 bytes/);
+    });
+
+    it('rejects OTS merge and calendar upgrade DoS bound bypasses (disjoint nodes and combined depth)', () => {
+      // Disjoint trees each ~3000 nodes (<4096) whose merge exceeds OTS_MAX_NODES (4096)
+      const makeForkNode = (prefixByte: number, leafCount: number): OtsTimestampNode => ({
+        attestations: [],
+        ops: [
+          {
+            op: { type: 'append', arg: new Uint8Array([prefixByte]) },
+            next: {
+              attestations: Array.from({ length: leafCount }, (_, i) => ({
+                type: 'bitcoin' as const,
+                height: 100_000 + i,
+              })),
+              ops: [],
+            },
+          },
+        ],
+      });
+      const treeA = makeForkNode(0x01, 2_500);
+      const treeB = makeForkNode(0x02, 2_500);
+      expect(() => mergeOtsTimestamps([treeA, treeB])).toThrow(/max nodes/i);
+
+      // Calendar upgrade whose combined depth (150 existing + 150 calendar = 300 > OTS_MAX_DEPTH=256) must fail
+      const makeChain = (len: number, leaf: OtsTimestampNode): OtsTimestampNode => {
+        let cur = leaf;
+        for (let i = 0; i < len; i += 1) {
+          cur = { attestations: [], ops: [{ op: { type: 'sha256' }, next: cur }] };
+        }
+        return cur;
+      };
+      const digest = sha256Bytes('deep-upgrade');
+      const pendingTree = makeChain(150, {
+        attestations: [{ type: 'pending', uri: 'https://a.pool.opentimestamps.org' }],
+        ops: [],
+      });
+      const pendingFile = createDetachedOtsFile(digest, pendingTree);
+      const pendingCommitment = extractOtsCommitments(pendingFile).pendingAttestations[0]!.commitmentHex;
+
+      const calUpgradeBytes = serializeOtsTimestamp(
+        makeChain(150, { attestations: [{ type: 'bitcoin', height: 900_000 }], ops: [] }),
+      );
+      expect(() =>
+        upgradeOtsFileWithCalendarResponse(pendingFile, pendingCommitment, calUpgradeBytes),
+      ).toThrow(/max depth/i);
+
+      // Multiple matching pending branches multiplying node count beyond OTS_MAX_NODES
+      const multiPendingRoot: OtsTimestampNode = {
+        attestations: [],
+        ops: [
+          {
+            op: { type: 'reverse' },
+            next: {
+              attestations: [],
+              ops: [
+                {
+                  op: { type: 'reverse' },
+                  next: {
+                    attestations: [{ type: 'pending', uri: 'https://a.pool.opentimestamps.org' }],
+                    ops: [],
+                  },
+                },
+              ],
+            },
+          },
+          {
+            op: { type: 'append', arg: new Uint8Array([0x01]) },
+            next: {
+              attestations: [{ type: 'pending', uri: 'https://b.pool.opentimestamps.org' }],
+              ops: [],
+            },
+          },
+        ],
+      };
+      // Build a tree with 3 distinct branches that all collapse to the exact same digest via sha256/reverse tricks
+      const digest2 = sha256Bytes('multi-node-bomb');
+      const d2Hex = encodeHex(digest2);
+      const multiMatchTree: OtsTimestampNode = {
+        attestations: [{ type: 'pending', uri: 'https://a.pool.opentimestamps.org' }],
+        ops: [
+          {
+            op: { type: 'reverse' },
+            next: {
+              attestations: [],
+              ops: [
+                {
+                  op: { type: 'reverse' },
+                  next: {
+                    attestations: [{ type: 'pending', uri: 'https://b.pool.opentimestamps.org' }],
+                    ops: [],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      };
+      void multiPendingRoot;
+      const multiFile = createDetachedOtsFile(digest2, multiMatchTree);
+      const bigCalBytes = serializeOtsTimestamp({
+        attestations: Array.from({ length: 2_500 }, (_, i) => ({
+          type: 'bitcoin' as const,
+          height: 500_000 + i,
+        })),
+        ops: [],
+      });
+      expect(() =>
+        upgradeOtsFileWithCalendarResponse(multiFile, d2Hex, bigCalBytes),
+      ).toThrow(/max nodes/i);
     });
   });
 });

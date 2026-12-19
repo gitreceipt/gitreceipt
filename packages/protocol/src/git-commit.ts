@@ -57,6 +57,9 @@ export function parseGitCommitPayloadHeaders(payload: string): ParsedGitCommitHe
   }
 
   const headerSection = payload.slice(0, sepIndex);
+  if (headerSection.includes('\r') || headerSection.includes('\0')) {
+    throw new Error('Git commit payload headers must not contain CR or NUL bytes');
+  }
   const lines = headerSection.split('\n');
 
   let treeSha: string | null = null;
@@ -69,7 +72,12 @@ export function parseGitCommitPayloadHeaders(payload: string): ParsedGitCommitHe
       // Continuation line of a multi-line header (e.g. mergetag)
       continue;
     }
-    if (line.startsWith('gpgsig ')) {
+    if (
+      line === 'gpgsig' ||
+      line.startsWith('gpgsig ') ||
+      line === 'gpgsig-sha256' ||
+      line.startsWith('gpgsig-sha256 ')
+    ) {
       throw new Error('Git commit payload must not already contain a gpgsig header');
     }
     if (line.startsWith('tree ')) {
@@ -124,6 +132,10 @@ export function parseGitCommitPayloadHeaders(payload: string): ParsedGitCommitHe
   if (!Number.isSafeInteger(committerTimestampSec) || committerTimestampSec < 0) {
     throw new Error(`Invalid committer Unix timestamp: "${tsMatch[1]}"`);
   }
+  const committerDate = new Date(committerTimestampSec * 1000);
+  if (Number.isNaN(committerDate.getTime())) {
+    throw new Error(`Committer Unix timestamp overflows ISO-8601 Date range: "${tsMatch[1]}"`);
+  }
 
   return {
     treeSha,
@@ -131,7 +143,7 @@ export function parseGitCommitPayloadHeaders(payload: string): ParsedGitCommitHe
     authorLine,
     committerLine,
     committerTimestampSec,
-    committerTimestampIso: new Date(committerTimestampSec * 1000).toISOString(),
+    committerTimestampIso: committerDate.toISOString(),
   };
 }
 
@@ -139,17 +151,24 @@ function formatGpgSigHeader(signature: string): string {
   if (signature.length === 0) {
     throw new Error('PGP signature must not be empty');
   }
-  if (signature.includes('\r')) {
-    throw new Error('PGP signature must use LF line endings (no CR bytes)');
-  }
-  if (!signature.startsWith(PGP_SIG_HEADER) || !signature.includes(PGP_SIG_FOOTER)) {
-    throw new Error('Signature is not an ASCII-armored PGP SIGNATURE block');
+  if (signature.includes('\r') || signature.includes('\0')) {
+    throw new Error('PGP signature must use LF line endings (no CR or NUL bytes)');
   }
 
   // Preserve exact newlines verbatim (including trailing `\n` emitted by GitHub web-flow
   // commits, which Git encodes as a trailing `" "` continuation line before `\n\n`).
   const sigLines = signature.split('\n');
   const first = sigLines[0]!;
+  if (first !== PGP_SIG_HEADER) {
+    throw new Error('Signature must begin with exact ASCII-armored PGP SIGNATURE header line');
+  }
+  const hasTrailingNewline = signature.endsWith('\n');
+  const footerLine = hasTrailingNewline
+    ? sigLines[sigLines.length - 2]
+    : sigLines[sigLines.length - 1];
+  if (footerLine !== PGP_SIG_FOOTER) {
+    throw new Error('Signature must end with exact ASCII-armored PGP SIGNATURE footer line');
+  }
   if (sigLines.length === 1) {
     return `gpgsig ${first}`;
   }

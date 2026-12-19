@@ -295,10 +295,13 @@ export function extractArmoredOpenPgpV4Fingerprints(armoredKeyBlock: string): st
   return fingerprints;
 }
 
+const STRICT_ISO_TIMESTAMP_WITH_TZ_REGEX =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+
 /**
  * Determine whether a matched GitHub `web-flow` key was valid at `signedAtIso`.
  * The legacy RSA-2048 key (`5DE3E050...`) is valid ONLY for commits signed strictly
- * before `2024-01-16T20:00:00.000Z`.
+ * before `2024-01-16T20:00:00.000Z`. Requires an explicit ISO-8601 timezone (`Z` or `±HH:MM`).
  */
 export function evaluateWebFlowKeyValidity(params: {
   readonly fingerprint: string;
@@ -319,6 +322,10 @@ export function evaluateWebFlowKeyValidity(params: {
 
   if (entry === null) {
     return { valid: false, entry: null, reason: 'unknown_key' };
+  }
+
+  if (!STRICT_ISO_TIMESTAMP_WITH_TZ_REGEX.test(params.signedAtIso)) {
+    return { valid: false, entry, reason: 'invalid_timestamp' };
   }
 
   const signedAtMs = Date.parse(params.signedAtIso);

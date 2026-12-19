@@ -195,8 +195,9 @@ export function evaluateCollectorTrust(params: {
   const isAnchorConfirmed = params.anchorConfirmed ?? true;
   if (
     isAnchorConfirmed &&
-    params.bitcoinBlockHeight !== undefined &&
-    params.bitcoinBlockHeight !== null &&
+    typeof params.bitcoinBlockHeight === 'number' &&
+    Number.isSafeInteger(params.bitcoinBlockHeight) &&
+    params.bitcoinBlockHeight >= 0 &&
     release.untrustedFromBitcoinHeight !== null &&
     params.bitcoinBlockHeight < release.untrustedFromBitcoinHeight
   ) {
@@ -246,8 +247,9 @@ export function evaluateSignatureAlgorithm(params: {
   const isAnchorConfirmed = params.anchorConfirmed ?? true;
   if (
     isAnchorConfirmed &&
-    params.bitcoinBlockHeight !== undefined &&
-    params.bitcoinBlockHeight !== null &&
+    typeof params.bitcoinBlockHeight === 'number' &&
+    Number.isSafeInteger(params.bitcoinBlockHeight) &&
+    params.bitcoinBlockHeight >= 0 &&
     params.bitcoinBlockHeight < sunset
   ) {
     return 'historical_valid';

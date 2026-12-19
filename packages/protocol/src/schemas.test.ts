@@ -812,6 +812,25 @@ describe('Collector trust and signature algorithm policy evaluation', () => {
           anchorConfirmed: false,
         }),
       ).toMatchObject({ status: 'fail', collectorStatus: 'revoked', reason: 'revoked_collector' });
+
+      // Negative, NaN, and non-integer bitcoinBlockHeight MUST NOT bypass revocation or sunset
+      for (const badHeight of [-1, Number.NaN, 1.5, Number.NEGATIVE_INFINITY]) {
+        expect(
+          evaluateSignatureAlgorithm({
+            policy,
+            algorithm: 'ecdsa-sunset',
+            bitcoinBlockHeight: badHeight,
+          }),
+        ).toBe('rejected_deprecated_algo');
+        expect(
+          evaluateCollectorTrust({
+            policy,
+            workflowRef: `${OFFICIAL_WORKFLOW_REF_PREFIX}${revokedSha}`,
+            workflowSha: revokedSha,
+            bitcoinBlockHeight: badHeight,
+          }),
+        ).toMatchObject({ status: 'fail', collectorStatus: 'revoked', reason: 'revoked_collector' });
+      }
     });
   });
 
