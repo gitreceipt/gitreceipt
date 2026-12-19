@@ -203,6 +203,9 @@ importers:
       '@gitreceipt/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@gitreceipt/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@gitreceipt/verifier-web':
         specifier: workspace:*
         version: link:../../packages/verifier-web
