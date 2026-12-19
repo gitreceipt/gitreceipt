@@ -198,6 +198,19 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2))
 
+  apps/verifier:
+    dependencies:
+      '@gitreceipt/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@gitreceipt/verifier-web':
+        specifier: workspace:*
+        version: link:../../packages/verifier-web
+    devDependencies:
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)
+
   packages/cli:
     dependencies:
       '@gitreceipt/protocol':
@@ -266,6 +279,25 @@ importers:
       '@sigstore/verify':
         specifier: ^4.1.5
         version: 4.1.5
+      openpgp:
+        specifier: ^6.3.3
+        version: 6.3.3
+
+  packages/verifier-web:
+    dependencies:
+      '@gitreceipt/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@noble/hashes':
+        specifier: ~2.5.0
+        version: 2.5.0
+      openpgp:
+        specifier: ^6.3.3
+        version: 6.3.3
+    devDependencies:
+      '@gitreceipt/verifier-node':
+        specifier: workspace:*
+        version: link:../verifier-node
 
 packages:
 
@@ -784,6 +816,9 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
+  eckey-utils@0.7.14:
+    resolution: {integrity: sha512-s/mENS+mMnJjDSydy0muBQQHMTWJ1nPe8EiphANZrf+lv/1u35aP9WvWHTWqCBJ21blNIurGF7UoLjtaOpoCFw==}
+
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
 
@@ -982,6 +1017,15 @@ packages:
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
+
+  openpgp@6.3.3:
+    resolution: {integrity: sha512-W0foQI+Zb7/TCy7Z50gqZejYe3oJkiZJ9OSV4ImuRT8MmoKOJhtAMvRm6w9STlyYluLiuezG7+0Qdqbcmmx7ig==}
+    engines: {node: '>= 18.0.0', typescript: '>= 5.0.0'}
+    peerDependencies:
+      '@openpgp/web-stream-tools': ~0.3.0
+    peerDependenciesMeta:
+      '@openpgp/web-stream-tools':
+        optional: true
 
   p-map@7.1.2:
     resolution: {integrity: sha512-pwkZBFsy3HUZPeQjWLqYeSxW7tZS+3sCitdRIaEgnib19IJOsZIlNfsKr7yHr9pYpJQTbTkzboRLvngjgjv7ag==}
@@ -1493,6 +1537,8 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
+  eckey-utils@0.7.14: {}
+
   es-module-lexer@2.3.2: {}
 
   esbuild@0.28.2:
@@ -1698,6 +1744,10 @@ snapshots:
       content-type: 2.1.0
 
   obug@3.0.0: {}
+
+  openpgp@6.3.3:
+    dependencies:
+      eckey-utils: 0.7.14
 
   p-map@7.1.2: {}
 
