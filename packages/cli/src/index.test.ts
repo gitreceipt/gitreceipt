@@ -7,8 +7,8 @@ describe('gitreceipt CLI router', () => {
     const result = await runCli(['--version']);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(`gitreceipt ${EMBEDDED_RELEASE.version}`);
-    expect(result.stdout).toContain('v0.1-lite');
-    expect(result.stdout).toContain('protocol v0.1');
+    expect(result.stdout).toContain('v0.2-full-proof');
+    expect(result.stdout).toContain('protocol v0.2');
   });
 
   it('prints help with all 6 P0+P1 commands and supported themes', async () => {

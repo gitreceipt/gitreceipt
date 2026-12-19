@@ -2,8 +2,8 @@ import {
   BRAND_NAME,
   CLI_COMMAND,
   DEFAULT_THEME,
-  PROTOCOL_PROFILE,
-  PROTOCOL_VERSION,
+  PROTOCOL_V02_PROFILE,
+  PROTOCOL_V02_VERSION,
   SUPPORTED_THEMES,
 } from '@gitreceipt/protocol';
 
@@ -84,7 +84,7 @@ export { runRetractCommand } from './commands/retract.js';
 
 function formatMainHelp(): string {
   return [
-    `${CLI_COMMAND} ${EMBEDDED_RELEASE.version} — ${BRAND_NAME} ${PROTOCOL_PROFILE} (protocol v${PROTOCOL_VERSION})`,
+    `${CLI_COMMAND} ${EMBEDDED_RELEASE.version} — ${BRAND_NAME} ${PROTOCOL_V02_PROFILE} (protocol v${PROTOCOL_V02_VERSION})`,
     '',
     `Usage: ${CLI_COMMAND} <command> [options]`,
     '',
@@ -114,7 +114,7 @@ export async function runCli(
 
   if (command === '--version' || command === '-v') {
     return {
-      stdout: `${CLI_COMMAND} ${EMBEDDED_RELEASE.version} (${PROTOCOL_PROFILE}, protocol v${PROTOCOL_VERSION})\n`,
+      stdout: `${CLI_COMMAND} ${EMBEDDED_RELEASE.version} (${PROTOCOL_V02_PROFILE}, protocol v${PROTOCOL_V02_VERSION})\n`,
       stderr: '',
       exitCode: 0,
     };

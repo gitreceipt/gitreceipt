@@ -41,7 +41,7 @@ export interface EmbeddedReleaseMetadata {
   readonly collectorRelease: CollectorReleaseEntry | null;
 }
 
-const RELEASE_VERSION = '0.1.0';
+const RELEASE_VERSION = '0.2.0';
 const RELEASE_TAG = `v${RELEASE_VERSION}`;
 const EMBEDDED_WORKFLOW_COMMIT_SHA: string | null = null;
 const EMBEDDED_BUNDLE_COMMIT_SHA: string | null = null;
