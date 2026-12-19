@@ -29,10 +29,10 @@ on:
         type: string
         default: ''
       include_stats_only:
-        description: 'Collect external OPEN/CLOSED PR metadata into unsigned ledger/stats-only.json'
+        description: 'Collect external OPEN/CLOSED PR metadata into unsigned ledger/stats-only.json (opt-in, default false)'
         required: false
         type: boolean
-        default: true
+        default: false
       show_stats:
         description: 'Display unsigned merge-rate and median-merge-time stats on the SVG card'
         required: false

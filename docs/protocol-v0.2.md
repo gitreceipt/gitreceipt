@@ -71,7 +71,7 @@ gitreceipt-data (orphan branch)
     │   └── snapshot-bundle.json         # v0.2 adds optional `proofs` & `receipts`
     └── [UNSIGNED AUXILIARY DOMAIN]
         ├── receipts/<recordId>.json     # [SELF-AUTHENTICATING — D2] GitHub web-flow GPG receipt
-        ├── stats-only.json              # External OPEN/CLOSED PR stats
+        ├── stats-only.json              # Optional external OPEN/CLOSED PR stats (opt-in: include_stats_only defaults to false)
         └── retained-unverified.json     # Unverified P0 migration records
 ```
 

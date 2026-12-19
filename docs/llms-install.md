@@ -3,7 +3,7 @@
 > **Document-Version:** `0.2.0` (`v0.2-full-proof`, Stage 3 / P2)
 > **Canonical-Repository:** `https://github.com/gitreceipt/gitreceipt`
 > **Release-Tag:** `v0.2.0`
-> **Document-SHA256:** `209ced310073ea7694b236965cd99a55182743308122786f3e6532cd453bddcd`
+> **Document-SHA256:** `d0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022`
 > **Integrity Note:** `Document-SHA256` is the SHA-256 hex digest of the canonical body below this metadata header block, stamped and verified via `node scripts/release.mjs stamp-llms --version v0.2.0 --check`. The copy hosted at `https://gitreceipt.dev/llms-install.md` MUST match the exact SHA-256 of `docs/llms-install.md` in signed git tag `v0.2.0`.
 
 This document is a deterministic, zero-ambiguity installation protocol for AI coding assistants (Claude Code, Cursor, Codex, etc.) configuring **GitReceipt** in a user's GitHub profile repository.
@@ -80,7 +80,8 @@ Optional user-requested flags (only include if requested by the user):
 - `--top-repos=<1-20>` (default: `5`)
 - `--no-exclude-self-merged` (default excludes self-merged PRs from card display)
 - `--exclude-repo-ids=<id1,id2>` (comma-separated numeric repository IDs)
-- `--show-stats` (displays unsigned merge rate & median merge time with explicit unsigned label; default: `false`)
+- `--include-stats-only` (opt-in: collect external OPEN/CLOSED PR metadata into unsigned `ledger/stats-only.json`; default: `false` — default collection is strictly public external `MERGED` PRs)
+- `--show-stats` (displays unsigned merge rate & median merge time with explicit unsigned label; requires `--include-stats-only`; default: `false`)
 - `--no-origin-receipt` (skip collecting GitHub `web-flow` GPG commit receipts into `ledger/receipts/*.json`; default collects them)
 - `--no-readme` (skip editing `README.md`)
 - `--dependabot` (explicitly opt into `.github/dependabot.yml` for weekly `github-actions` updates)
@@ -186,7 +187,7 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
    - Download & triple-hash-verify local `.diff` archives outside GitHub: `npx gitreceipt@0.2.0 archive`
    - Export a self-contained single-record offline proof JSON (including Head `.ots` proof and `web-flow` receipt when present): `npx gitreceipt@0.2.0 export <recordId> --out proof.json`
    - Verify a downloaded `snapshot-bundle.json` or exported proof completely offline (no Bitcoin explorer lookups): `npx gitreceipt@0.2.0 verify snapshot-bundle.json --offline`
-   - Retract a record via pending tombstone: `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy`
+   - Retract a record from the active ledger via pending tombstone (does NOT erase historical Git commits unless the orphan branch is rewritten): `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy`
 
 ---
 

@@ -622,6 +622,36 @@ describe('.github/workflows/release.yml & docs/protocol-v0.1.md compliance', () 
     expect(workflow).toContain('npm publish "$TARBALL_PATH" --provenance --access public');
   });
 
+  it('enforces Day-0 tag policy sync, main path triggers, node24 actions, and zero run: interpolation in pages.yml', () => {
+    const pages = readFileSync(path.join(DEFAULT_ROOT_DIR, '.github/workflows/pages.yml'), 'utf8');
+
+    expect(pages).toContain('branches:\n      - main');
+    expect(pages).toContain("- 'apps/verifier/**'");
+    expect(pages).toContain("- 'packages/protocol/src/schemas/policy.ts'");
+    expect(pages).toContain("tags:\n      - 'v*.*.*'");
+    expect(pages).toContain('workflow_dispatch:');
+    expect(pages).toContain('fetch-depth: 0');
+    expect(pages).toContain('uses: actions/checkout@v7');
+    expect(pages).toContain('uses: actions/setup-node@v7');
+    expect(pages).toContain('uses: actions/configure-pages@v6');
+    expect(pages).toContain('uses: actions/upload-pages-artifact@v5');
+    expect(pages).toContain('uses: actions/deploy-pages@v5');
+    expect(pages).not.toMatch(/actions\/checkout@v[1-6]\b/);
+    expect(pages).not.toMatch(/actions\/setup-node@v[1-6]\b/);
+    expect(pages).not.toMatch(/actions\/configure-pages@v[1-5]\b/);
+    expect(pages).not.toMatch(/actions\/upload-pages-artifact@v[1-4]\b/);
+    expect(pages).not.toMatch(/actions\/deploy-pages@v[1-4]\b/);
+    expect(pages).toContain('node scripts/release.mjs extract-bundle-sha');
+    expect(pages).toContain('node scripts/release.mjs update-policy');
+
+    // Assert zero ${{ }} interpolation inside any run: block in pages.yml
+    const runBlocks = [...pages.matchAll(/run:\s*\|\n((?:[ \t]+[^\n]*\n?)*)/g)];
+    expect(runBlocks.length).toBeGreaterThanOrEqual(3);
+    for (const block of runBlocks) {
+      expect(block[1]).not.toContain('${{');
+    }
+  });
+
   it('includes all mandatory normative sections and OIDs in docs/protocol-v0.1.md', () => {
     const spec = readFileSync(path.join(DEFAULT_ROOT_DIR, 'docs/protocol-v0.1.md'), 'utf8');
 

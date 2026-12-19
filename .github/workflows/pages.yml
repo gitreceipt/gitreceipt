@@ -7,6 +7,14 @@ name: Deploy Verifier Site (GitHub Pages)
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - 'apps/verifier/**'
+      - 'packages/verifier-web/**'
+      - 'packages/protocol/src/schemas/policy.ts'
+      - 'packages/renderer/**'
+      - '.github/workflows/pages.yml'
     tags:
       - 'v*.*.*'
   workflow_dispatch:
@@ -29,6 +37,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js 24
@@ -46,6 +55,40 @@ jobs:
 
       - name: Install workspace dependencies
         run: corepack pnpm install --frozen-lockfile
+
+      - name: Sync Day-0 release collector policy on signed release tags
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          RELEASE_TAG="$REF_NAME"
+          if ! [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::Invalid release tag '$RELEASE_TAG' (expected vX.Y.Z)"
+            exit 1
+          fi
+
+          RELEASE_SHA="$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")"
+          if [ "$RELEASE_SHA" != "$EVENT_SHA" ]; then
+            echo "::error::Tag $RELEASE_TAG resolved to $RELEASE_SHA, expected github.sha=$EVENT_SHA"
+            exit 1
+          fi
+
+          BUNDLE_SHA="$(node scripts/release.mjs extract-bundle-sha)"
+          RELEASED_AT="$(git show -s --format=%cI "$RELEASE_SHA")"
+          echo "[pages] Ensuring Day-0 collector policy includes ${RELEASE_TAG} (C_release=${RELEASE_SHA}, C_bundle=${BUNDLE_SHA}, releasedAt=${RELEASED_AT})"
+
+          if ! node scripts/release.mjs update-policy \
+            --release-sha "$RELEASE_SHA" \
+            --bundle-sha "$BUNDLE_SHA" \
+            --version "$RELEASE_TAG" \
+            --check >/dev/null 2>&1; then
+            node scripts/release.mjs update-policy \
+              --release-sha "$RELEASE_SHA" \
+              --bundle-sha "$BUNDLE_SHA" \
+              --version "$RELEASE_TAG"
+          fi
 
       - name: Build protocol, verifier-web, and verifier app
         run: |
