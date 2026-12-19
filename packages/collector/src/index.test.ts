@@ -90,7 +90,7 @@ describe('collector metadata & config', () => {
       topRepos: 5,
       excludeSelfMerged: true,
       excludeRepoIds: [],
-      includeStatsOnly: true,
+      includeStatsOnly: false,
       showStats: false,
       includeOriginReceipt: true,
     });
@@ -109,7 +109,7 @@ describe('collector metadata & config', () => {
       INPUT_TOP_REPOS: '8',
       INPUT_EXCLUDE_SELF_MERGED: 'false',
       INPUT_EXCLUDE_REPO_IDS: '999, 123, 999',
-      INPUT_INCLUDE_STATS_ONLY: 'false',
+      INPUT_INCLUDE_STATS_ONLY: 'true',
       INPUT_SHOW_STATS: 'true',
       INPUT_INCLUDE_ORIGIN_RECEIPT: 'false',
     });
@@ -121,7 +121,7 @@ describe('collector metadata & config', () => {
       topRepos: 8,
       excludeSelfMerged: false,
       excludeRepoIds: [123, 999],
-      includeStatsOnly: false,
+      includeStatsOnly: true,
       showStats: true,
       includeOriginReceipt: false,
     });

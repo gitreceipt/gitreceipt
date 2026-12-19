@@ -393,6 +393,7 @@ interface MockGitHubScenario {
   probeNodes?: (ids: string[]) => unknown[];
   diffRequests?: string[];
   gitCommitRequests?: string[];
+  unmergedSearchQueries?: string[];
 }
 
 function createMockClient(scenario: MockGitHubScenario, nowFn: () => number): GitHubClient {
@@ -491,6 +492,7 @@ function createMockClient(scenario: MockGitHubScenario, nowFn: () => number): Gi
 
         const q = body.variables.query ?? '';
         if (q.includes('is:unmerged')) {
+          scenario.unmergedSearchQueries?.push(q);
           const list = scenario.statsOnlyPrs ?? [];
           return new Response(
             JSON.stringify({
@@ -958,6 +960,56 @@ describe('Collector Stage 1 (P0) E2E pipeline with real bare git repository', ()
     const darkSvg = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-dark.svg');
     expect(lightSvg.toLowerCase()).toContain('self-merged');
     expect(darkSvg.toLowerCase()).toContain('self-merged');
+  });
+
+  it('(e0) defaults to MERGED PRs only (includeStatsOnly=false): skips unmerged queries and omits ledger/stats-only.json', async () => {
+    const { bareDir } = createBareRepoWithMain();
+    const clock = Date.parse('2026-01-12T02:00:00Z');
+    const unmergedSearchQueries: string[] = [];
+
+    const scenario: MockGitHubScenario = {
+      mergedPrs: [
+        makePrNode({
+          id: 'PR_kwDOMergedDefault1',
+          number: 11,
+          repoId: 7011,
+          repoFullName: 'oss/merged-only',
+          ownerId: 9211,
+          createdAt: '2025-11-01T00:00:00Z',
+          mergedAt: '2025-11-01T04:00:00Z',
+        }),
+      ],
+      statsOnlyPrs: [
+        makePrNode({
+          id: 'PR_kwDOUnmergedShouldSkip',
+          number: 22,
+          repoId: 7012,
+          repoFullName: 'oss/open-repo',
+          ownerId: 9212,
+          state: 'OPEN',
+        }),
+      ],
+      unmergedSearchQueries,
+    };
+
+    const config = loadCollectorConfig({
+      GITHUB_REPOSITORY_OWNER_ID: '1001',
+      GITHUB_REPOSITORY: 'alice/alice',
+      GITHUB_TOKEN: 'ghs_e2e_token',
+    });
+    expect(config.inputs.includeStatsOnly).toBe(false);
+
+    const run = await runCollectorPipeline({
+      config,
+      attestationMode: 'p0-collected',
+      client: createMockClient(scenario, () => clock),
+      remoteUrl: bareDir,
+      nowFn: () => clock,
+    });
+    expect(run.committed).toBe(true);
+    expect(run.statsOnlyChanged).toBe(false);
+    expect(unmergedSearchQueries).toEqual([]);
+    expect(listBareFiles(bareDir, 'gitreceipt-data')).not.toContain('ledger/stats-only.json');
   });
 
   it('(e) writes OPEN/CLOSED stats-only PRs strictly to ledger/stats-only.json (never ledger/index.json) without fetching diffs', async () => {

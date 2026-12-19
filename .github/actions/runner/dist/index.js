@@ -63115,7 +63115,7 @@ var SyncWorkflowInputsSchema = external_exports.object({
   topRepos: external_exports.number().int().min(1).max(20).default(5),
   excludeSelfMerged: external_exports.boolean().default(true),
   excludeRepoIds: external_exports.array(external_exports.number().int().positive()).default([]),
-  includeStatsOnly: external_exports.boolean().default(true),
+  includeStatsOnly: external_exports.boolean().default(false),
   showStats: external_exports.boolean().default(false),
   includeOriginReceipt: external_exports.boolean().default(true)
 }).strict();
@@ -63161,7 +63161,7 @@ function parseSyncWorkflowInputsFromEnv(env) {
     excludeRepoIds: parseRepoIdList(env["INPUT_EXCLUDE_REPO_IDS"] ?? ""),
     includeStatsOnly: parseStrictBoolean(
       env["INPUT_INCLUDE_STATS_ONLY"],
-      true,
+      false,
       "include_stats_only"
     ),
     showStats: parseStrictBoolean(env["INPUT_SHOW_STATS"], false, "show_stats"),
