@@ -44,6 +44,7 @@ interface ParsedInitOptions {
   readonly excludeRepoIds: readonly number[];
   readonly includeStatsOnly: boolean;
   readonly showStats: boolean;
+  readonly includeOriginReceipt: boolean;
   readonly injectReadme: boolean;
   readonly readmeExplicit: boolean;
   readonly dependabot: boolean;
@@ -73,6 +74,8 @@ function formatInitHelp(): string {
     '      --no-show-stats             Hide unsigned stats section',
     '      --include-stats-only=bool   Collect external OPEN/CLOSED PR metadata [default: true]',
     '      --no-stats-only             Disable stats-only metadata collection',
+    '      --include-origin-receipt[=bool] Collect GitHub web-flow GPG commit receipts [default: true]',
+    '      --no-origin-receipt         Disable GitHub web-flow GPG commit receipt collection',
     '      --no-readme                 Skip inserting/updating README.md card snippet',
     '      --dependabot                Create .github/dependabot.yml for weekly Action updates',
     '      --workflow-ref <ref>        Override official sync.yml commit SHA or Git ref',
@@ -122,6 +125,7 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
   let excludeRepoIds: number[] = [];
   let includeStatsOnly = true;
   let showStats = false;
+  let includeOriginReceipt = true;
   let injectReadme = true;
   let readmeExplicit = false;
   let dependabot = false;
@@ -162,6 +166,10 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     }
     if (arg === '--no-stats-only') {
       includeStatsOnly = false;
+      continue;
+    }
+    if (arg === '--no-origin-receipt') {
+      includeOriginReceipt = false;
       continue;
     }
 
@@ -245,6 +253,10 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
         showStats = readOptionalBooleanValue('--show-stats');
         break;
       }
+      case '--include-origin-receipt': {
+        includeOriginReceipt = readOptionalBooleanValue('--include-origin-receipt');
+        break;
+      }
       case '--workflow-ref': {
         workflowRef = readRequiredValue('--workflow-ref').trim();
         break;
@@ -279,6 +291,7 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     excludeRepoIds,
     includeStatsOnly,
     showStats,
+    includeOriginReceipt,
     injectReadme,
     readmeExplicit,
     dependabot,
@@ -473,6 +486,7 @@ export async function runInitCommand(
       excludeRepoIds: options.excludeRepoIds,
       includeStatsOnly: options.includeStatsOnly,
       showStats: options.showStats,
+      includeOriginReceipt: options.includeOriginReceipt,
       ...(options.workflowRef !== undefined ? { workflowRef: options.workflowRef } : {}),
       cronMinute: effectiveCronMinute,
       ...(deps.randomInt !== undefined ? { randomInt: deps.randomInt } : {}),

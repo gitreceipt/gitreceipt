@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   README_MARKER_END,
   README_MARKER_START,
+  VERIFIER_BASE_URL,
   WORKFLOW_PATH,
 } from '@gitreceipt/protocol';
 
@@ -111,6 +112,8 @@ describe('gitreceipt init', () => {
     expect(readme).toContain('https://raw.githubusercontent.com/Alice/alice/gitreceipt-data/cards/summary-dark.svg');
     expect(readme).toContain('https://raw.githubusercontent.com/Alice/alice/gitreceipt-data/cards/summary-light.svg');
     expect(readme).toContain('https://github.com/Alice/alice/tree/gitreceipt-data');
+    expect(readme).toContain(`${VERIFIER_BASE_URL}?u=Alice`);
+    expect(readme).toContain('Verify this receipt');
     expect(readme).toContain(
       'https://raw.githubusercontent.com/Alice/alice/gitreceipt-data/ledger/snapshot-bundle.json',
     );
@@ -170,6 +173,7 @@ describe('gitreceipt init', () => {
         'false',
         '--show-stats',
         'true',
+        '--no-origin-receipt',
         '--cwd',
         dir,
       ],
@@ -180,6 +184,7 @@ describe('gitreceipt init', () => {
     expect(thirdWorkflow).toContain('theme: rail');
     expect(thirdWorkflow).toContain('min_stars: 100');
     expect(thirdWorkflow).toContain('exclude_self_merged: false');
+    expect(thirdWorkflow).toContain('include_origin_receipt: false');
     expect(thirdWorkflow).toContain('show_stats: true');
 
     const thirdReadme = await readFile(path.join(dir, 'README.md'), 'utf8');

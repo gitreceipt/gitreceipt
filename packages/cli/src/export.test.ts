@@ -1,11 +1,24 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SingleRecordExportSchema, VerificationReportSchema } from '@gitreceipt/protocol';
+import {
+  GITHUB_WEB_FLOW_CURRENT_FINGERPRINT,
+  SCHEMA_URIS,
+  SingleRecordExportSchema,
+  VerificationReportSchema,
+  computeHeadBundleDigest,
+  createDetachedOtsFile,
+  decodeHexStrict,
+  serializeOtsFile,
+  type BitcoinBlockHeaderRecord,
+  type OriginReceiptFile,
+  type SnapshotBundle,
+} from '@gitreceipt/protocol';
 
 import { SNAPSHOT_CLAIM_SCOPE_NOTICE, runCli } from './index.js';
 import {
@@ -216,5 +229,123 @@ describe('gitreceipt export', () => {
       expect(report.recordId).toBe(id);
       expect(report.overallGrade).toBe('partial');
     }
+  });
+
+  it('bundles head .ots proof, Bitcoin block header, and record origin receipt into a self-contained v0.2 export', async () => {
+    const conformanceDir = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      '..',
+      'fixtures',
+      'conformance',
+    );
+    const sourceDir = await makeTempDir('gitreceipt-export-v02-src-');
+    const outDir = await makeTempDir('gitreceipt-export-v02-out-');
+    await cp(path.join(conformanceDir, 'sandbox-ledger'), sourceDir, { recursive: true });
+    const policyPath = path.join(conformanceDir, 'sandbox-policy.json');
+
+    const sandboxSnap = JSON.parse(
+      await readFile(path.join(sourceDir, 'ledger', 'snapshot-bundle.json'), 'utf8'),
+    ) as SnapshotBundle;
+    const headDigest = computeHeadBundleDigest(sandboxSnap.head);
+
+    const height = 920000;
+    const header: BitcoinBlockHeaderRecord = {
+      schema: SCHEMA_URIS.bitcoinHeader,
+      height,
+      headerHex:
+        '0000002000000000000000000000000000000000000000000000000000000000000000005d04fb9bbcff82da68365b160d1f1671617ae022df5a72c28945ce0cbf9dadee8058256bffff001d02c43d6f',
+      blockHash: '000000001c15a701d55e01d0dfc4f8fbef975c0abe6a7f1e368c529eba9d4b7f',
+    };
+    const confirmedOtsBytes = serializeOtsFile(
+      createDetachedOtsFile(decodeHexStrict(headDigest, 32), {
+        attestations: [{ type: 'bitcoin', height }],
+        ops: [],
+      }),
+    );
+
+    await mkdir(path.join(sourceDir, 'proofs', 'headers'), { recursive: true });
+    await writeFile(path.join(sourceDir, 'proofs', 'head-1.ots'), confirmedOtsBytes);
+    await writeFile(
+      path.join(sourceDir, 'proofs', 'headers', `${String(height)}.json`),
+      JSON.stringify(header, null, 2),
+      'utf8',
+    );
+
+    const rawCommit = JSON.parse(
+      await readFile(
+        path.join(conformanceDir, 'receipts', 'github-commit-pr667-rsa4096.json'),
+        'utf8',
+      ),
+    ) as { sha: string; verification: { payload: string; signature: string } };
+    const recordId = 'PR_kwDOKMOiQ88AAAABX2a_DA';
+    const receipt: OriginReceiptFile = {
+      schema: SCHEMA_URIS.originReceipt,
+      recordId,
+      commitSha: rawCommit.sha,
+      payload: rawCommit.verification.payload,
+      signature: rawCommit.verification.signature,
+    };
+    await mkdir(path.join(sourceDir, 'ledger', 'receipts'), { recursive: true });
+    await writeFile(
+      path.join(sourceDir, 'ledger', 'receipts', `${recordId}.json`),
+      JSON.stringify(receipt, null, 2),
+      'utf8',
+    );
+
+    const outFile = path.join(outDir, 'full-proof-export.json');
+    const exportRes = await runCli(['export', recordId, '--out', outFile, '--dir', sourceDir]);
+    expect(exportRes.exitCode).toBe(0);
+    expect(exportRes.stdout).toContain('Head OTS:');
+    expect(exportRes.stdout).toContain('confirmed');
+    expect(exportRes.stdout).toContain('OriginReceipt: included');
+
+    const exported = SingleRecordExportSchema.parse(JSON.parse(await readFile(outFile, 'utf8')));
+    expect(exported.schema).toBe(SCHEMA_URIS.singleRecordExportV02);
+    expect(exported.headProof?.headSeq).toBe(1);
+    expect(exported.headProof?.headDigest).toBe(headDigest);
+    expect(exported.blockHeader?.height).toBe(height);
+    expect(exported.receipt?.commitSha).toBe(rawCommit.sha);
+
+    // Delete source ledger and verify offline + online!
+    await rm(sourceDir, { recursive: true, force: true });
+
+    const offlineVerify = await runCli(
+      ['verify', outFile, '--policy', policyPath, '--offline', '--json'],
+      {
+        now: () => new Date('2026-12-19T00:00:00Z'),
+        fetchFn: async () => {
+          throw new Error('Network forbidden in --offline');
+        },
+      },
+    );
+    expect(offlineVerify.exitCode).toBe(0);
+    const offlineReport = VerificationReportSchema.parse(JSON.parse(offlineVerify.stdout));
+    expect(offlineReport.overallGrade).toBe('partial');
+    expect(offlineReport.dimensions.temporalAnchor.status).toBe('confirmed_offline');
+    expect(offlineReport.dimensions.originReceipt.status).toBe('verified');
+    expect(offlineReport.dimensions.originReceipt.keyFingerprint).toBe(
+      GITHUB_WEB_FLOW_CURRENT_FINGERPRINT,
+    );
+
+    const onlineVerify = await runCli(
+      ['verify', outFile, '--policy', policyPath, '--json'],
+      {
+        now: () => new Date('2026-12-19T00:00:00Z'),
+        fetchFn: async (input) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          if (url.endsWith(`/block-height/${String(height)}`)) {
+            return new Response(`${header.blockHash}\n`, { status: 200 });
+          }
+          return new Response('not found', { status: 404 });
+        },
+      },
+    );
+    expect(onlineVerify.exitCode).toBe(0);
+    const onlineReport = VerificationReportSchema.parse(JSON.parse(onlineVerify.stdout));
+    expect(onlineReport.overallGrade).toBe('verified');
+    expect(onlineReport.dimensions.temporalAnchor.status).toBe('confirmed');
+    expect(onlineReport.dimensions.originReceipt.status).toBe('verified');
   });
 });

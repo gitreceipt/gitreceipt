@@ -41,6 +41,18 @@ export interface WorkflowStateResult {
   readonly error?: string;
 }
 
+export interface OtsProofInfo {
+  readonly headSeq: number;
+  readonly path: string;
+  readonly bytes: Uint8Array;
+  readonly createdAt?: string | null;
+}
+
+export interface OtsCalendarsCheckResult {
+  readonly reachable: readonly string[];
+  readonly unreachable: readonly string[];
+}
+
 export interface PromptAdapter {
   ask(question: string): Promise<string>;
   close(): void;
@@ -59,6 +71,7 @@ export interface CliDeps {
     args: readonly string[],
     options: { readonly cwd: string },
   ) => Promise<CommandExecResult>;
+  readonly readGitBinary?: (cwd: string, gitSpec: string) => Promise<Uint8Array | null>;
   readonly fetchFn?: typeof fetch;
   readonly policy?: AlgorithmPolicy;
   readonly trustedRoot?: LoadedTrustedRoot;
@@ -68,6 +81,11 @@ export interface CliDeps {
     cwd: string,
     repo: GitHubRepoRef | null,
   ) => Promise<ManifestReadResult | null>;
+  readonly readOtsProofs?: (
+    cwd: string,
+    repo: GitHubRepoRef | null,
+  ) => Promise<readonly OtsProofInfo[] | null>;
+  readonly checkOtsCalendars?: () => Promise<OtsCalendarsCheckResult>;
   readonly getWorkflowState?: (
     cwd: string,
     repo: GitHubRepoRef,
@@ -193,6 +211,27 @@ export async function defaultExecCommand(
           : (err.message ?? 'Command execution failed'),
       exitCode,
     };
+  }
+}
+
+export async function defaultReadGitBinary(
+  cwd: string,
+  gitSpec: string,
+): Promise<Uint8Array | null> {
+  try {
+    const { stdout } = await execFileAsync('git', ['show', gitSpec], {
+      cwd,
+      encoding: 'buffer',
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: 15_000,
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+      },
+    });
+    return new Uint8Array(stdout.buffer, stdout.byteOffset, stdout.byteLength);
+  } catch {
+    return null;
   }
 }
 

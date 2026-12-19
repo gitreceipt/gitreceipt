@@ -16,6 +16,8 @@ export interface WorkflowInspection {
   readonly hasWriteAllPermissions: boolean;
   /** All reusable workflow `uses:` references found under `jobs:`. */
   readonly usesRefs: readonly ParsedUsesReference[];
+  /** Extracted `with:` input key/value scalars (keys lowercased). */
+  readonly withInputs: Readonly<Record<string, string>>;
 }
 
 function unquoteYamlScalar(raw: string): string {
@@ -58,7 +60,7 @@ function splitYamlComment(line: string): { readonly code: string; readonly comme
   return { code: line.trimEnd(), comment: null };
 }
 
-function parseFlowPermissions(raw: string, out: Record<string, string>): void {
+function parseFlowMapping(raw: string, out: Record<string, string>, lowercaseValue: boolean): void {
   const inner = raw.slice(1, -1).trim();
   if (inner.length === 0) {
     return;
@@ -69,7 +71,8 @@ function parseFlowPermissions(raw: string, out: Record<string, string>): void {
       continue;
     }
     const key = unquoteYamlScalar(pair.slice(0, colonIdx)).toLowerCase();
-    const value = unquoteYamlScalar(pair.slice(colonIdx + 1)).toLowerCase();
+    const rawVal = unquoteYamlScalar(pair.slice(colonIdx + 1));
+    const value = lowercaseValue ? rawVal.toLowerCase() : rawVal;
     if (key.length > 0 && value.length > 0) {
       out[key] = value;
     }
@@ -77,16 +80,19 @@ function parseFlowPermissions(raw: string, out: Record<string, string>): void {
 }
 
 /**
- * Inspect a GitHub Actions workflow YAML file for `permissions:` and job `uses:` references.
- * Uses strict indentation tracking and quote-aware comment stripping without external YAML deps.
+ * Inspect a GitHub Actions workflow YAML file for `permissions:`, job `uses:` references,
+ * and `with:` inputs. Uses strict indentation tracking and quote-aware comment stripping
+ * without external YAML deps.
  */
 export function inspectWorkflowYaml(yamlContent: string): WorkflowInspection {
   const lines = yamlContent.split(/\r?\n/);
   const permissions: Record<string, string> = {};
+  const withInputs: Record<string, string> = {};
   let hasWriteAllPermissions = false;
   const usesRefs: ParsedUsesReference[] = [];
 
   let permissionsBlockIndent: number | null = null;
+  let withBlockIndent: number | null = null;
 
   for (const rawLine of lines) {
     const { code, comment } = splitYamlComment(rawLine);
@@ -99,6 +105,9 @@ export function inspectWorkflowYaml(yamlContent: string): WorkflowInspection {
 
     if (permissionsBlockIndent !== null && indent <= permissionsBlockIndent) {
       permissionsBlockIndent = null;
+    }
+    if (withBlockIndent !== null && indent <= withBlockIndent) {
+      withBlockIndent = null;
     }
 
     if (permissionsBlockIndent !== null) {
@@ -113,18 +122,41 @@ export function inspectWorkflowYaml(yamlContent: string): WorkflowInspection {
       continue;
     }
 
+    if (withBlockIndent !== null) {
+      const colonIdx = trimmed.indexOf(':');
+      if (colonIdx > 0) {
+        const key = unquoteYamlScalar(trimmed.slice(0, colonIdx)).toLowerCase();
+        const value = unquoteYamlScalar(trimmed.slice(colonIdx + 1));
+        if (key.length > 0) {
+          withInputs[key] = value;
+        }
+      }
+      continue;
+    }
+
     const permMatch = /^permissions\s*:(.*)$/.exec(trimmed);
     if (permMatch !== null) {
       const rest = (permMatch[1] ?? '').trim();
       if (rest.length === 0) {
         permissionsBlockIndent = indent;
       } else if (rest.startsWith('{') && rest.endsWith('}')) {
-        parseFlowPermissions(rest, permissions);
+        parseFlowMapping(rest, permissions, true);
       } else {
         const scalar = unquoteYamlScalar(rest).toLowerCase();
         if (scalar === 'write-all') {
           hasWriteAllPermissions = true;
         }
+      }
+      continue;
+    }
+
+    const withMatch = /^with\s*:(.*)$/.exec(trimmed);
+    if (withMatch !== null) {
+      const rest = (withMatch[1] ?? '').trim();
+      if (rest.length === 0) {
+        withBlockIndent = indent;
+      } else if (rest.startsWith('{') && rest.endsWith('}')) {
+        parseFlowMapping(rest, withInputs, false);
       }
       continue;
     }
@@ -150,5 +182,6 @@ export function inspectWorkflowYaml(yamlContent: string): WorkflowInspection {
     permissions,
     hasWriteAllPermissions,
     usesRefs,
+    withInputs,
   };
 }

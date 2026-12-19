@@ -36,6 +36,7 @@ interface ParsedVerifyOptions {
   readonly pinHeadPath: string | undefined;
   readonly recordId: string | undefined;
   readonly policyPath: string | undefined;
+  readonly offline: boolean;
   readonly json: boolean;
   readonly cwd: string | undefined;
 }
@@ -57,6 +58,7 @@ function formatVerifyHelp(): string {
     '      --pin-head <file>   Verify monotonic head chain & anti-shrinkage against a pinned head.json',
     '      --record <id>       Focus verification (and optional --diff) on a specific recordId',
     '      --policy <file>     Use an explicit local algorithm-policy JSON file',
+    '      --offline           Disable online Bitcoin explorer lookups (verify OTS PoW offline only)',
     '      --json              Output structured JSON verification report',
     '      --cwd <path>        Working directory for resolving relative paths',
     '  -h, --help              Show this help message',
@@ -71,6 +73,7 @@ function parseVerifyArgs(argv: readonly string[]): ParsedVerifyOptions {
   let pinHeadPath: string | undefined;
   let recordId: string | undefined;
   let policyPath: string | undefined;
+  let offline = false;
   let json = false;
   let cwd: string | undefined;
 
@@ -86,6 +89,10 @@ function parseVerifyArgs(argv: readonly string[]): ParsedVerifyOptions {
     }
     if (arg === '--json') {
       json = true;
+      continue;
+    }
+    if (arg === '--offline') {
+      offline = true;
       continue;
     }
 
@@ -150,6 +157,7 @@ function parseVerifyArgs(argv: readonly string[]): ParsedVerifyOptions {
     pinHeadPath,
     recordId,
     policyPath,
+    offline,
     json,
     cwd,
   };
@@ -205,7 +213,6 @@ async function loadPinnedHeadFile(filePath: string): Promise<LedgerHeadEnvelope>
   if (direct.success) {
     return direct.data;
   }
-  // Also accept a snapshot-bundle.json file as --pin-head by extracting its `.head`
   if (parsed !== null && typeof parsed === 'object' && 'head' in parsed) {
     const nested = LedgerHeadEnvelopeSchema.safeParse(
       (parsed as { readonly head: unknown }).head,
@@ -247,6 +254,45 @@ async function readRecordFromLedgerDir(
   return null;
 }
 
+function formatTemporalAnchorDetail(
+  anchor: VerificationReport['dimensions']['temporalAnchor'],
+): string {
+  const parts: string[] = [
+    `bitcoinBlock=${anchor.bitcoinBlockHeight !== null ? `#${String(anchor.bitcoinBlockHeight)}` : 'none'}`,
+    `source=${anchor.blockHeaderSource}`,
+    `coversFullBundle=${String(anchor.coversFullBundle)}`,
+  ];
+  if (anchor.bitcoinBlockTime !== null) {
+    parts.push(`blockTime=${anchor.bitcoinBlockTime}`);
+  }
+  if (anchor.bitcoinBlockHash !== undefined && anchor.bitcoinBlockHash !== null) {
+    parts.push(`blockHash=${anchor.bitcoinBlockHash.slice(0, 12)}...`);
+  }
+  if (anchor.confirmedExplorers !== undefined && anchor.confirmedExplorers.length > 0) {
+    parts.push(`explorers=${anchor.confirmedExplorers.join(',')}`);
+  }
+  if (anchor.pendingCalendars !== undefined && anchor.pendingCalendars.length > 0) {
+    parts.push(`pendingCalendars=${anchor.pendingCalendars.join(',')}`);
+  }
+  return parts.join(', ');
+}
+
+function formatOriginReceiptDetail(
+  receipt: VerificationReport['dimensions']['originReceipt'],
+): string {
+  const parts: string[] = [`type=${receipt.type}`];
+  if (receipt.keyFingerprint !== undefined && receipt.keyFingerprint !== null) {
+    parts.push(`keyFingerprint=${receipt.keyFingerprint}`);
+  }
+  if (receipt.commitSha !== undefined && receipt.commitSha !== null) {
+    parts.push(`commitSha=${receipt.commitSha.slice(0, 12)}`);
+  }
+  if (receipt.reason !== undefined && receipt.reason !== null) {
+    parts.push(`reason=${receipt.reason}`);
+  }
+  return parts.join(', ');
+}
+
 function formatDimensionsLines(report: VerificationReport): string[] {
   const { collectorIntegrity, cryptographicSignature, temporalAnchor, originReceipt, upstreamStatus } =
     report.dimensions;
@@ -255,12 +301,27 @@ function formatDimensionsLines(report: VerificationReport): string[] {
     '5-Dimension Verification:',
     `  1. Collector Integrity:     ${collectorIntegrity.status.toUpperCase()} (collector=${collectorIntegrity.collectorStatus}, runner=${collectorIntegrity.runnerEnvironment ?? 'unknown'}, ownerMatch=${String(collectorIntegrity.ownerMatchesContributor)}${collectorIntegrity.workflowSha !== null ? `, sha=${collectorIntegrity.workflowSha.slice(0, 12)}` : ''}${collectorIntegrity.reason !== null ? `, reason=${collectorIntegrity.reason}` : ''})`,
     `  2. Cryptographic Signature: ${cryptographicSignature.status.toUpperCase()} (algos=${cryptographicSignature.algorithms.join(',') || 'none'}, timeSource=${cryptographicSignature.trustedTimeSource ?? 'none'}, trustedTime=${cryptographicSignature.trustedTime ?? 'none'}, root=${cryptographicSignature.trustedRootDate}/v${cryptographicSignature.tufRootVersion})`,
-    `  3. Temporal Anchor:         ${temporalAnchor.status.toUpperCase()} (bitcoinBlock=${temporalAnchor.bitcoinBlockHeight !== null ? String(temporalAnchor.bitcoinBlockHeight) : 'none'}, coversFullBundle=${String(temporalAnchor.coversFullBundle)})`,
-    `  4. Origin Receipt:          ${originReceipt.status.toUpperCase()} (type=${originReceipt.type})`,
+    `  3. Temporal Anchor:         ${temporalAnchor.status.toUpperCase()} (${formatTemporalAnchorDetail(temporalAnchor)})`,
+    `  4. Origin Receipt:          ${originReceipt.status.toUpperCase()} (${formatOriginReceiptDetail(originReceipt)})`,
     `  5. Upstream Status:         ${upstreamStatus.status.toUpperCase()} (checkedAt=${upstreamStatus.checkedAt ?? 'unknown'}${upstreamStatus.goneDetectedAt !== null ? `, goneDetectedAt=${upstreamStatus.goneDetectedAt}` : ''})`,
   ];
 
   return lines;
+}
+
+function formatEvidenceAgeLine(evidenceAge: VerificationReport['evidenceAge']): string {
+  const parts = [
+    `mode=${evidenceAge.captureMode}`,
+    `capturedAt=${evidenceAge.capturedAt}`,
+    `prMergedAt=${evidenceAge.prMergedAt}`,
+  ];
+  if (evidenceAge.anchoredAt !== null) {
+    parts.push(`anchoredAt=${evidenceAge.anchoredAt}`);
+  }
+  if (evidenceAge.mergedToAnchorGapDays !== null) {
+    parts.push(`mergedToAnchorGapDays=${String(evidenceAge.mergedToAnchorGapDays)}`);
+  }
+  return parts.join(', ');
 }
 
 function formatSingleRecordHumanOutput(
@@ -274,7 +335,7 @@ function formatSingleRecordHumanOutput(
     `Overall Grade: ${report.overallGrade.toUpperCase()}`,
     `Claim Scope:   ${SNAPSHOT_CLAIM_SCOPE_NOTICE}`,
     `Ledger Head:   status=${report.ledger.headStatus}, seq=${report.ledger.headSeq !== null ? String(report.ledger.headSeq) : 'none'}, anchored=${String(report.ledger.headAnchored)}`,
-    `Evidence Age:  mode=${report.evidenceAge.captureMode}, capturedAt=${report.evidenceAge.capturedAt}, prMergedAt=${report.evidenceAge.prMergedAt}`,
+    `Evidence Age:  ${formatEvidenceAgeLine(report.evidenceAge)}`,
     '',
     ...formatDimensionsLines(report),
   ];
@@ -307,7 +368,7 @@ function formatSnapshotHumanOutput(
     `GitReceipt Verify — ${targetLabel}`,
     `Overall Grade:    ${report.overallGrade.toUpperCase()}`,
     `Claim Scope:      ${SNAPSHOT_CLAIM_SCOPE_NOTICE}`,
-    `Ledger Head:      status=${report.ledger.headStatus}, seq=${report.ledger.headSeq !== null ? String(report.ledger.headSeq) : 'none'}, verifiedRecords=${String(report.ledger.verifiedRecordCount)}/${String(report.records.length)}`,
+    `Ledger Head:      status=${report.ledger.headStatus}, seq=${report.ledger.headSeq !== null ? String(report.ledger.headSeq) : 'none'}, anchored=${String(report.ledger.headAnchored)}, verifiedRecords=${String(report.ledger.verifiedRecordCount)}/${String(report.records.length)}`,
   ];
 
   const sampleRecord =
@@ -335,7 +396,7 @@ function formatSnapshotHumanOutput(
     lines.push(`Records (${String(report.records.length)}):`);
     for (const rec of report.records.slice(0, 20)) {
       lines.push(
-        `  - ${rec.recordId}: grade=${rec.overallGrade}, mode=${rec.evidenceAge.captureMode}, upstream=${rec.dimensions.upstreamStatus.status}`,
+        `  - ${rec.recordId}: grade=${rec.overallGrade}, mode=${rec.evidenceAge.captureMode}, receipt=${rec.dimensions.originReceipt.status}, upstream=${rec.dimensions.upstreamStatus.status}`,
       );
     }
     if (report.records.length > 20) {
@@ -355,7 +416,12 @@ function formatSnapshotHumanOutput(
 }
 
 function isGradeValid(grade: VerificationReport['overallGrade']): boolean {
-  return grade === 'strong' || grade === 'partial' || grade === 'historical_valid';
+  return (
+    grade === 'verified' ||
+    grade === 'strong' ||
+    grade === 'partial' ||
+    grade === 'historical_valid'
+  );
 }
 
 function applyDiffToRecordReport(
@@ -467,6 +533,8 @@ export async function runVerifyCommand(
   const verifyOptions: VerifyLedgerOptions = {
     policy,
     trustedRoot,
+    offline: options.offline,
+    ...(options.offline ? {} : { fetch: fetchFn }),
     ...(deps.bundleVerifier !== undefined ? { bundleVerifier: deps.bundleVerifier } : {}),
     ...(deps.now !== undefined ? { now: deps.now() } : {}),
     ...(pinnedHead !== undefined ? { pinnedHead } : {}),
@@ -477,7 +545,7 @@ export async function runVerifyCommand(
 
   // Case 1: Local ledger directory
   if (localStat !== null && localStat.isDirectory()) {
-    const report = verifyLedgerDirectory(resolvedLocalTarget, verifyOptions);
+    const report = await verifyLedgerDirectory(resolvedLocalTarget, verifyOptions);
     return finalizeSnapshotVerification({
       targetLabel: options.target,
       report,
@@ -510,7 +578,7 @@ export async function runVerifyCommand(
         ('record' in parsedJson && 'merklePath' in parsedJson));
 
     if (isSingleRecord) {
-      const detailed = verifySingleRecordExportDetailed(parsedJson, {
+      const detailed = await verifySingleRecordExportDetailed(parsedJson, {
         ...verifyOptions,
         ...(diffBytes !== undefined ? { diffBytes } : {}),
       });
@@ -543,7 +611,7 @@ export async function runVerifyCommand(
     }
 
     // Snapshot bundle file
-    const report = verifySnapshotBundle(parsedJson, verifyOptions);
+    const report = await verifySnapshotBundle(parsedJson, verifyOptions);
     const parsedBundle = SnapshotBundleSchema.safeParse(parsedJson);
     const bundleRecords = parsedBundle.success ? parsedBundle.data.records : [];
 
@@ -563,6 +631,14 @@ export async function runVerifyCommand(
     return {
       stdout: '',
       stderr: `gitreceipt verify: target path not found: "${options.target}".\n`,
+      exitCode: 1,
+    };
+  }
+
+  if (options.offline) {
+    return {
+      stdout: '',
+      stderr: `gitreceipt verify: cannot fetch remote GitHub target "${options.target}" with --offline. Provide a local ledger directory, snapshot-bundle.json, or single-record export file.\n`,
       exitCode: 1,
     };
   }
@@ -602,7 +678,7 @@ export async function runVerifyCommand(
     };
   }
 
-  const report = verifySnapshotBundle(remoteJson, verifyOptions);
+  const report = await verifySnapshotBundle(remoteJson, verifyOptions);
   const parsedBundle = SnapshotBundleSchema.safeParse(remoteJson);
   const bundleRecords = parsedBundle.success ? parsedBundle.data.records : [];
 

@@ -10,6 +10,7 @@ import {
   README_MARKER_END,
   README_MARKER_START,
   SUPPORTED_THEMES,
+  VERIFIER_BASE_URL,
   WORKFLOW_PATH,
   evaluateCollectorTrust,
 } from '@gitreceipt/protocol';
@@ -47,6 +48,7 @@ describe('templates and workflow parser', () => {
       excludeRepoIds: [456, 123],
       showStats: true,
       includeStatsOnly: false,
+      includeOriginReceipt: false,
       workflowRef: sha,
       cronMinute: 17,
     });
@@ -68,6 +70,7 @@ describe('templates and workflow parser', () => {
     expect(yaml).toContain('exclude_self_merged: true');
     expect(yaml).toContain("exclude_repo_ids: '456,123'");
     expect(yaml).toContain('include_stats_only: false');
+    expect(yaml).toContain('include_origin_receipt: false');
     expect(yaml).toContain('show_stats: true');
 
     expect(extractExistingCronMinute(yaml)).toBe(17);
@@ -100,6 +103,9 @@ describe('templates and workflow parser', () => {
     );
     expect(snippet).toContain(
       'media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/alice/alice/gitreceipt-data/cards/summary-light.svg"',
+    );
+    expect(snippet).toContain(
+      `href="${VERIFIER_BASE_URL}?u=alice">Verify this receipt</a>`,
     );
     expect(snippet).toContain(
       'href="https://raw.githubusercontent.com/alice/alice/gitreceipt-data/ledger/snapshot-bundle.json">Download offline snapshot</a>',
@@ -176,6 +182,14 @@ describe('templates and workflow parser', () => {
     expect(inspected.usesRefs).toHaveLength(1);
     expect(inspected.usesRefs[0]?.ref).toBe('b'.repeat(40));
     expect(inspected.usesRefs[0]?.versionComment).toBe(EMBEDDED_RELEASE.tag);
+    expect(inspected.withInputs['theme']).toBe(DEFAULT_THEME);
+
+    const yamlWithOptOut = generateWorkflowYaml({
+      workflowRef: 'b'.repeat(40),
+      cronMinute: 42,
+      includeOriginReceipt: false,
+    });
+    expect(inspectWorkflowYaml(yamlWithOptOut).withInputs['include_origin_receipt']).toBe('false');
 
     const inlinePerm = inspectWorkflowYaml(
       'permissions: { contents: write, id-token: write }\njobs:\n  sync:\n    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@main # v0.1.0\n',

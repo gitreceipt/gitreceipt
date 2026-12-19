@@ -7,10 +7,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_ALGORITHM_POLICY,
+  DEFAULT_OTS_CALENDARS,
   DEFAULT_POLICY_VERSION,
   OFFICIAL_WORKFLOW_REF_PREFIX,
   SCHEMA_URIS,
   WORKFLOW_PATH,
+  createDetachedOtsFile,
+  decodeHexStrict,
+  serializeOtsFile,
   type AlgorithmPolicy,
   type Manifest,
 } from '@gitreceipt/protocol';
@@ -140,6 +144,11 @@ function makeHealthyDeps(overrides: Partial<CliDeps> = {}): CliDeps {
     readManifest: async () => ({
       raw: JSON.stringify(makeManifest()),
       source: 'git:origin/gitreceipt-data:ledger/manifest.json',
+    }),
+    readOtsProofs: async () => [],
+    checkOtsCalendars: async () => ({
+      reachable: [...DEFAULT_OTS_CALENDARS],
+      unreachable: [],
     }),
     getWorkflowState: async () => ({
       available: true,
@@ -466,7 +475,7 @@ describe('gitreceipt doctor', () => {
 
     // Real git checkDataBranch (local orphan branch) + real git readManifest + default CLI policy
     // Works both pre-release (EMBEDDED_RELEASE.workflowCommitSha === null) and post-inject-cli!
-    const defaultPolicyRes = await runCli(['doctor', '--json', '--cwd', dir], {
+    const defaultPolicyRes = await runCli(['doctor', '--offline', '--json', '--cwd', dir], {
       now: () => new Date('2026-12-18T12:00:00Z'),
       execCommand: offlineLocalGitExec,
       getWorkflowState: async () => ({ available: false, state: null }),
@@ -476,6 +485,7 @@ describe('gitreceipt doctor', () => {
     expect(defaultPolicyReport.healthy).toBe(true);
     expect(defaultPolicyReport.checks.find((c) => c.id === 'data-branch')?.status).toBe('ok');
     expect(defaultPolicyReport.checks.find((c) => c.id === 'manifest')?.status).toBe('ok');
+    expect(defaultPolicyReport.checks.find((c) => c.id === 'ots-calendars')?.status).toBe('skipped');
 
     // Against a published policy that does NOT include `workflowSha`, warns as unknown_collector
     const otherSha = workflowSha === 'd'.repeat(40) ? 'e'.repeat(40) : 'd'.repeat(40);
@@ -496,7 +506,7 @@ describe('gitreceipt doctor', () => {
         },
       ],
     };
-    const unknownRes = await runCli(['doctor', '--json', '--cwd', dir], {
+    const unknownRes = await runCli(['doctor', '--offline', '--json', '--cwd', dir], {
       now: () => new Date('2026-12-18T12:00:00Z'),
       policy: otherPublishedPolicy,
       execCommand: offlineLocalGitExec,
@@ -507,5 +517,107 @@ describe('gitreceipt doctor', () => {
     const collectorCheck = unknownReport.checks.find((c) => c.id === 'workflow-collector');
     expect(collectorCheck?.status).toBe('warn');
     expect(collectorCheck?.message).toContain('unknown_collector');
+  });
+
+  it('checks OTS pending >24h warnings, confirmed OTS proofs, unreachable calendars, and include_origin_receipt state', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({
+        workflowRef: ACTIVE_SHA,
+        cronMinute: 17,
+        includeOriginReceipt: false,
+      }),
+    );
+
+    const sampleDigest = decodeHexStrict('a'.repeat(64), 32);
+    const pendingOtsBytes = serializeOtsFile(
+      createDetachedOtsFile(sampleDigest, {
+        attestations: [{ type: 'pending', uri: 'https://a.pool.opentimestamps.org' }],
+        ops: [],
+      }),
+    );
+    const confirmedOtsBytes = serializeOtsFile(
+      createDetachedOtsFile(sampleDigest, {
+        attestations: [{ type: 'bitcoin', height: 920000 }],
+        ops: [],
+      }),
+    );
+
+    const p1Manifest = makeManifest({
+      attestationMode: 'p1-attested',
+      generatedAt: '2026-12-18T00:00:00Z',
+    });
+
+    // 1. Confirmed OTS + reachable calendars + include_origin_receipt: false -> healthy
+    const confirmedRes = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        now: () => new Date('2026-12-18T12:00:00Z'),
+        readManifest: async () => ({ raw: JSON.stringify(p1Manifest), source: 'mock' }),
+        readOtsProofs: async () => [
+          {
+            headSeq: 1,
+            path: 'proofs/head-1.ots',
+            bytes: confirmedOtsBytes,
+            createdAt: '2026-12-18T00:00:00Z',
+          },
+        ],
+      }),
+    );
+    expect(confirmedRes.exitCode).toBe(0);
+    const confirmedReport = JSON.parse(confirmedRes.stdout) as DoctorReport;
+    expect(confirmedReport.checks.find((c) => c.id === 'workflow-origin-receipt')?.message).toContain(
+      'include_origin_receipt: false',
+    );
+    expect(confirmedReport.checks.find((c) => c.id === 'ots-proofs')?.status).toBe('ok');
+    expect(confirmedReport.checks.find((c) => c.id === 'ots-proofs')?.message).toContain('#920000');
+    expect(confirmedReport.checks.find((c) => c.id === 'ots-calendars')?.status).toBe('ok');
+
+    // 2. Pending OTS >24h old -> warns (exit 1)
+    const stalePendingRes = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        now: () => new Date('2026-12-19T12:00:00Z'), // 36h after 2026-12-18T00:00:00Z
+        readManifest: async () => ({ raw: JSON.stringify(p1Manifest), source: 'mock' }),
+        readOtsProofs: async () => [
+          {
+            headSeq: 1,
+            path: 'proofs/head-1.ots',
+            bytes: pendingOtsBytes,
+            createdAt: '2026-12-18T00:00:00Z',
+          },
+        ],
+      }),
+    );
+    expect(stalePendingRes.exitCode).toBe(1);
+    const stalePendingReport = JSON.parse(stalePendingRes.stdout) as DoctorReport;
+    const otsCheck = stalePendingReport.checks.find((c) => c.id === 'ots-proofs');
+    expect(otsCheck?.status).toBe('warn');
+    expect(otsCheck?.message).toContain('>24h');
+    expect(otsCheck?.message).toContain('proofs/head-1.ots');
+
+    // 3. Calendars unreachable -> warns (exit 1)
+    const unreachableCalRes = await runCli(
+      ['doctor', '--json', '--cwd', dir],
+      makeHealthyDeps({
+        readManifest: async () => ({ raw: JSON.stringify(p1Manifest), source: 'mock' }),
+        readOtsProofs: async () => [
+          {
+            headSeq: 1,
+            path: 'proofs/head-1.ots',
+            bytes: confirmedOtsBytes,
+            createdAt: '2026-12-18T00:00:00Z',
+          },
+        ],
+        checkOtsCalendars: async () => ({
+          reachable: [],
+          unreachable: [...DEFAULT_OTS_CALENDARS],
+        }),
+      }),
+    );
+    expect(unreachableCalRes.exitCode).toBe(1);
+    const unreachableCalReport = JSON.parse(unreachableCalRes.stdout) as DoctorReport;
+    const calCheck = unreachableCalReport.checks.find((c) => c.id === 'ots-calendars');
+    expect(calCheck?.status).toBe('warn');
+    expect(calCheck?.message).toContain('unreachable');
   });
 });

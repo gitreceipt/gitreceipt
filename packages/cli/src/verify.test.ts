@@ -1,16 +1,24 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  GITHUB_WEB_FLOW_CURRENT_FINGERPRINT,
   SCHEMA_URIS,
   SnapshotVerificationReportSchema,
   VerificationReportSchema,
   computeHeadBundleDigest,
+  createDetachedOtsFile,
+  decodeHexStrict,
   generateRecordAuditPath,
+  serializeOtsFile,
+  type BitcoinBlockHeaderRecord,
+  type OriginReceiptFile,
   type SingleRecordExport,
+  type SnapshotBundle,
   type SnapshotVerificationReport,
   type VerificationReport,
 } from '@gitreceipt/protocol';
@@ -412,5 +420,130 @@ describe('gitreceipt verify', () => {
       makeVerifyDeps(),
     );
     expect(traversalRes.exitCode).toBe(1);
+  });
+
+  it('verifies v0.2 Full-Proof conformance ledger with real Sigstore, OTS Bitcoin anchor, web-flow GPG receipt, and --offline flag', async () => {
+    const conformanceDir = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      '..',
+      'fixtures',
+      'conformance',
+    );
+    const workDir = await makeTempDir('gitreceipt-verify-v02-');
+    await cp(path.join(conformanceDir, 'sandbox-ledger'), workDir, { recursive: true });
+    const policyPath = path.join(conformanceDir, 'sandbox-policy.json');
+
+    const sandboxSnap = JSON.parse(
+      await readFile(path.join(workDir, 'ledger', 'snapshot-bundle.json'), 'utf8'),
+    ) as SnapshotBundle;
+    const headDigest = computeHeadBundleDigest(sandboxSnap.head);
+
+    // Real difficulty-1 PoW header over sandbox-ledger's exact headDigest (height 920000)
+    const height = 920000;
+    const header: BitcoinBlockHeaderRecord = {
+      schema: SCHEMA_URIS.bitcoinHeader,
+      height,
+      headerHex:
+        '0000002000000000000000000000000000000000000000000000000000000000000000005d04fb9bbcff82da68365b160d1f1671617ae022df5a72c28945ce0cbf9dadee8058256bffff001d02c43d6f',
+      blockHash: '000000001c15a701d55e01d0dfc4f8fbef975c0abe6a7f1e368c529eba9d4b7f',
+    };
+    const confirmedOtsBytes = serializeOtsFile(
+      createDetachedOtsFile(decodeHexStrict(headDigest, 32), {
+        attestations: [{ type: 'bitcoin', height }],
+        ops: [],
+      }),
+    );
+
+    await mkdir(path.join(workDir, 'proofs', 'headers'), { recursive: true });
+    await writeFile(path.join(workDir, 'proofs', 'head-1.ots'), confirmedOtsBytes);
+    await writeFile(
+      path.join(workDir, 'proofs', 'headers', `${String(height)}.json`),
+      JSON.stringify(header, null, 2),
+      'utf8',
+    );
+
+    // Attach real RSA-4096 GitHub web-flow origin receipt for PR #667
+    const rawCommit = JSON.parse(
+      await readFile(path.join(conformanceDir, 'receipts', 'github-commit-pr667-rsa4096.json'), 'utf8'),
+    ) as { sha: string; verification: { payload: string; signature: string } };
+    const receipt: OriginReceiptFile = {
+      schema: SCHEMA_URIS.originReceipt,
+      recordId: 'PR_kwDOKMOiQ88AAAABX2a_DA',
+      commitSha: rawCommit.sha,
+      payload: rawCommit.verification.payload,
+      signature: rawCommit.verification.signature,
+    };
+    await mkdir(path.join(workDir, 'ledger', 'receipts'), { recursive: true });
+    await writeFile(
+      path.join(workDir, 'ledger', 'receipts', `${receipt.recordId}.json`),
+      JSON.stringify(receipt, null, 2),
+      'utf8',
+    );
+
+    // 1. Online verification with confirming explorers -> overallGrade = verified, anchor = confirmed, receipt = verified
+    const confirmingFetch: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith(`/block-height/${String(height)}`)) {
+        return new Response(`${header.blockHash}\n`, { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const onlineHuman = await runCli(
+      ['verify', workDir, '--policy', policyPath, '--record', receipt.recordId],
+      { fetchFn: confirmingFetch, now: () => new Date('2026-12-19T00:00:00Z') },
+    );
+    expect(onlineHuman.exitCode).toBe(0);
+    expect(onlineHuman.stdout).toContain('Overall Grade: VERIFIED');
+    expect(onlineHuman.stdout).toContain('3. Temporal Anchor:         CONFIRMED');
+    expect(onlineHuman.stdout).toContain(`bitcoinBlock=#${String(height)}`);
+    expect(onlineHuman.stdout).toContain('4. Origin Receipt:          VERIFIED');
+    expect(onlineHuman.stdout).toContain(GITHUB_WEB_FLOW_CURRENT_FINGERPRINT);
+
+    const onlineJson = await runCli(
+      ['verify', workDir, '--policy', policyPath, '--json'],
+      { fetchFn: confirmingFetch, now: () => new Date('2026-12-19T00:00:00Z') },
+    );
+    expect(onlineJson.exitCode).toBe(0);
+    const onlineReport = SnapshotVerificationReportSchema.parse(JSON.parse(onlineJson.stdout));
+    expect(onlineReport.overallGrade).toBe('verified');
+    expect(onlineReport.ledger.headAnchored).toBe(true);
+    const rec667 = onlineReport.records.find((r) => r.recordId === receipt.recordId);
+    expect(rec667?.dimensions.temporalAnchor.status).toBe('confirmed');
+    expect(rec667?.dimensions.originReceipt.status).toBe('verified');
+
+    // 2. --offline forces ZERO explorer lookups -> confirmed_offline + partial + ANCHOR_OFFLINE_POW_ONLY
+    let explorerCalls = 0;
+    const forbiddenFetch: typeof fetch = async () => {
+      explorerCalls += 1;
+      throw new Error('Explorer lookup forbidden under --offline');
+    };
+    const offlineJson = await runCli(
+      ['verify', workDir, '--policy', policyPath, '--offline', '--json'],
+      { fetchFn: forbiddenFetch, now: () => new Date('2026-12-19T00:00:00Z') },
+    );
+    expect(offlineJson.exitCode).toBe(0);
+    expect(explorerCalls).toBe(0);
+    const offlineReport = SnapshotVerificationReportSchema.parse(JSON.parse(offlineJson.stdout));
+    expect(offlineReport.overallGrade).toBe('partial');
+    expect(offlineReport.ledger.headAnchored).toBe(false);
+    expect(offlineReport.warnings).toContain('ANCHOR_OFFLINE_POW_ONLY');
+    expect(
+      offlineReport.records.find((r) => r.recordId === receipt.recordId)?.dimensions.temporalAnchor
+        .status,
+    ).toBe('confirmed_offline');
+    expect(
+      offlineReport.records.find((r) => r.recordId === receipt.recordId)?.dimensions.originReceipt
+        .status,
+    ).toBe('verified');
+
+    // 3. --offline rejects remote GitHub username cleanly
+    const offlineRemote = await runCli(['verify', 'alice', '--offline'], {
+      fetchFn: forbiddenFetch,
+    });
+    expect(offlineRemote.exitCode).toBe(1);
+    expect(offlineRemote.stderr).toContain('--offline');
   });
 });

@@ -30,6 +30,7 @@ export {
 export {
   checkGhAvailability,
   defaultExecCommand,
+  defaultReadGitBinary,
   getOriginRemoteUrl,
   isInsideGitRepo,
   isSafeRecordId,
@@ -40,6 +41,8 @@ export {
   type DataBranchCheckResult,
   type GitHubRepoRef,
   type ManifestReadResult,
+  type OtsCalendarsCheckResult,
+  type OtsProofInfo,
   type PromptAdapter,
   type WorkflowStateResult,
 } from './git-utils.js';

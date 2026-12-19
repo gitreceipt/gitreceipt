@@ -6,6 +6,7 @@ import {
   README_MARKER_END,
   README_MARKER_START,
   SyncWorkflowInputsSchema,
+  VERIFIER_BASE_URL,
   WORKFLOW_PATH,
   type ThemeName,
 } from '@gitreceipt/protocol';
@@ -20,6 +21,7 @@ export interface WorkflowTemplateOptions {
   readonly excludeRepoIds?: readonly number[];
   readonly includeStatsOnly?: boolean;
   readonly showStats?: boolean;
+  readonly includeOriginReceipt?: boolean;
   readonly workflowRef?: string;
   readonly versionComment?: string;
   readonly cronMinute?: number;
@@ -87,6 +89,7 @@ export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): str
     excludeRepoIds: options.excludeRepoIds ? [...options.excludeRepoIds] : [],
     includeStatsOnly: options.includeStatsOnly ?? true,
     showStats: options.showStats ?? false,
+    includeOriginReceipt: options.includeOriginReceipt ?? true,
   });
 
   const cronMinute =
@@ -127,6 +130,10 @@ export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): str
 
   if (!validatedInputs.includeStatsOnly) {
     withLines.push('      include_stats_only: false');
+  }
+
+  if (!validatedInputs.includeOriginReceipt) {
+    withLines.push('      include_origin_receipt: false');
   }
 
   withLines.push(`      show_stats: ${String(validatedInputs.showStats)}`);
@@ -176,6 +183,7 @@ export function generateReadmeSnippet(options: ReadmeSnippetOptions): string {
   const darkUrl = `${rawBaseUrl}/cards/summary-dark.svg`;
   const lightUrl = `${rawBaseUrl}/cards/summary-light.svg`;
   const snapshotUrl = `${rawBaseUrl}/ledger/snapshot-bundle.json`;
+  const verifierUrl = `${VERIFIER_BASE_URL}?u=${encodeURIComponent(owner)}`;
 
   return [
     README_MARKER_START,
@@ -186,7 +194,7 @@ export function generateReadmeSnippet(options: ReadmeSnippetOptions): string {
     `    <img alt="GitReceipt external merged PRs summary for ${owner}" src="${lightUrl}" />`,
     '  </picture>',
     '</a>',
-    `<p><sub><a href="${snapshotUrl}">Download offline snapshot</a></sub></p>`,
+    `<p><sub><a href="${verifierUrl}">Verify this receipt</a> · <a href="${snapshotUrl}">Download offline snapshot</a></sub></p>`,
     README_MARKER_END,
   ].join('\n');
 }

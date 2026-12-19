@@ -3,18 +3,25 @@ import path from 'node:path';
 
 import {
   DATA_BRANCH_NAME,
+  DEFAULT_OTS_CALENDARS,
   ManifestSchema,
+  OTS_PENDING_WARNING_HOURS,
   STALE_WARNING_DAYS,
+  SnapshotBundleSchema,
   WORKFLOW_FILENAME,
   WORKFLOW_PATH,
   evaluateCollectorTrust,
+  extractOtsCommitments,
   normalizeWorkflowRef,
+  parseOtsFile,
   type AlgorithmPolicy,
+  type Manifest,
 } from '@gitreceipt/protocol';
 
 import { EMBEDDED_RELEASE, getCliAlgorithmPolicy } from '../embedded-release.js';
 import {
   defaultExecCommand,
+  defaultReadGitBinary,
   getOriginRemoteUrl,
   parseGitHubRemoteUrl,
   type CliDeps,
@@ -22,6 +29,8 @@ import {
   type DataBranchCheckResult,
   type GitHubRepoRef,
   type ManifestReadResult,
+  type OtsCalendarsCheckResult,
+  type OtsProofInfo,
   type WorkflowStateResult,
 } from '../git-utils.js';
 import { inspectWorkflowYaml } from '../workflow-parser.js';
@@ -53,19 +62,23 @@ export interface DoctorReport {
 interface ParsedDoctorOptions {
   readonly help: boolean;
   readonly json: boolean;
+  readonly offline: boolean;
   readonly cwd: string | undefined;
 }
 
 const COMMIT_SHA_40_REGEX = /^[0-9a-f]{40}$/;
+const HEAD_OTS_FILENAME_REGEX = /(?:^|\/)head-(\d+)\.ots$/;
 
 function formatDoctorHelp(): string {
   return [
     'Usage: gitreceipt doctor [options]',
     '',
-    'Inspect GitReceipt workflow permissions, collector pinning, data branch, manifest freshness, and Actions state.',
+    'Inspect GitReceipt workflow permissions, collector pinning, origin receipt config,',
+    'data branch, manifest freshness, OpenTimestamps proofs & calendars, and Actions state.',
     '',
     'Options:',
     '      --json          Output structured JSON report',
+    '      --offline       Skip online OpenTimestamps calendar reachability probes',
     '      --cwd <path>    Target repository directory [default: current directory]',
     '  -h, --help          Show this help message',
     '',
@@ -75,6 +88,7 @@ function formatDoctorHelp(): string {
 function parseDoctorArgs(argv: readonly string[]): ParsedDoctorOptions {
   let help = false;
   let json = false;
+  let offline = false;
   let cwd: string | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -89,6 +103,10 @@ function parseDoctorArgs(argv: readonly string[]): ParsedDoctorOptions {
     }
     if (arg === '--json') {
       json = true;
+      continue;
+    }
+    if (arg === '--offline') {
+      offline = true;
       continue;
     }
     if (arg.startsWith('--cwd=')) {
@@ -112,7 +130,7 @@ function parseDoctorArgs(argv: readonly string[]): ParsedDoctorOptions {
     throw new Error(`Unknown option "${arg}". Run "gitreceipt doctor --help" for valid flags.`);
   }
 
-  return { help, json, cwd };
+  return { help, json, offline, cwd };
 }
 
 async function defaultCheckDataBranch(
@@ -203,6 +221,107 @@ async function defaultReadManifest(
   return null;
 }
 
+async function defaultReadOtsProofs(
+  cwd: string,
+  repo: GitHubRepoRef | null,
+  offline: boolean,
+  execCommand: NonNullable<CliDeps['execCommand']>,
+  readGitBinary: NonNullable<CliDeps['readGitBinary']>,
+  fetchFn: typeof fetch,
+): Promise<readonly OtsProofInfo[] | null> {
+  // 1. Try local git branch (`origin/gitreceipt-data` or `gitreceipt-data`)
+  for (const ref of [`origin/${DATA_BRANCH_NAME}`, DATA_BRANCH_NAME]) {
+    const lsRes = await execCommand('git', ['ls-tree', '--name-only', ref, 'proofs/'], { cwd });
+    if (lsRes.exitCode !== 0) {
+      continue;
+    }
+    const paths = lsRes.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => HEAD_OTS_FILENAME_REGEX.test(line));
+    if (paths.length === 0) {
+      continue;
+    }
+    const proofs: OtsProofInfo[] = [];
+    for (const relPath of paths) {
+      const match = HEAD_OTS_FILENAME_REGEX.exec(relPath);
+      if (match === null || match[1] === undefined) {
+        continue;
+      }
+      const headSeq = Number(match[1]);
+      const bytes = await readGitBinary(cwd, `${ref}:${relPath}`);
+      if (bytes === null) {
+        continue;
+      }
+      const logRes = await execCommand('git', ['log', '-1', '--format=%cI', ref, '--', relPath], {
+        cwd,
+      });
+      const createdAt =
+        logRes.exitCode === 0 && logRes.stdout.trim().length > 0 ? logRes.stdout.trim() : null;
+      proofs.push({ headSeq, path: relPath, bytes, createdAt });
+    }
+    return proofs.sort((a, b) => a.headSeq - b.headSeq);
+  }
+
+  // 2. Fallback: read from remote `snapshot-bundle.json` when online
+  if (!offline && repo !== null) {
+    const url = `https://raw.githubusercontent.com/${repo.owner}/${repo.repo}/${DATA_BRANCH_NAME}/ledger/snapshot-bundle.json`;
+    try {
+      const response = await fetchFn(url, {
+        headers: { accept: 'application/json' },
+      });
+      if (response.ok) {
+        const parsed = SnapshotBundleSchema.safeParse(JSON.parse(await response.text()));
+        if (parsed.success && parsed.data.proofs !== undefined) {
+          return parsed.data.proofs.heads.map((entry) => {
+            const buf = Buffer.from(entry.otsBase64, 'base64');
+            return {
+              headSeq: entry.headSeq,
+              path: `proofs/head-${String(entry.headSeq)}.ots`,
+              bytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+              createdAt: parsed.data.generatedAt,
+            };
+          });
+        }
+      }
+    } catch {
+      // Ignore network errors
+    }
+  }
+
+  return [];
+}
+
+async function defaultCheckOtsCalendars(fetchFn: typeof fetch): Promise<OtsCalendarsCheckResult> {
+  const reachable: string[] = [];
+  const unreachable: string[] = [];
+
+  await Promise.all(
+    DEFAULT_OTS_CALENDARS.map(async (calendar) => {
+      try {
+        const response = await fetchFn(`${calendar}/`, {
+          method: 'GET',
+          signal: AbortSignal.timeout(4_000),
+        });
+        if (response.status < 500) {
+          reachable.push(calendar);
+        } else {
+          unreachable.push(calendar);
+        }
+      } catch {
+        unreachable.push(calendar);
+      }
+    }),
+  );
+
+  // Sort deterministically by DEFAULT_OTS_CALENDARS order
+  const order = new Map<string, number>(DEFAULT_OTS_CALENDARS.map((c, idx) => [c, idx]));
+  reachable.sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99));
+  unreachable.sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99));
+
+  return { reachable, unreachable };
+}
+
 async function defaultGetWorkflowState(
   cwd: string,
   repo: GitHubRepoRef,
@@ -223,13 +342,6 @@ async function defaultGetWorkflowState(
     const stderrLower = apiRes.stderr.toLowerCase();
     if (stderrLower.includes('404') || stderrLower.includes('not found')) {
       return { available: true, state: 'not_found' };
-    }
-    if (
-      stderrLower.includes('not logged into') ||
-      stderrLower.includes('authentication') ||
-      stderrLower.includes('gh auth login')
-    ) {
-      return { available: false, state: null, error: apiRes.stderr.trim() };
     }
     return { available: false, state: null, error: apiRes.stderr.trim() };
   }
@@ -349,6 +461,140 @@ function inspectCollectorCheck(
   };
 }
 
+function inspectOriginReceiptInputCheck(
+  withInputs: Readonly<Record<string, string>>,
+): DoctorCheckResult {
+  const raw = withInputs['include_origin_receipt'];
+  if (raw === undefined || raw.trim() === '') {
+    return {
+      id: 'workflow-origin-receipt',
+      status: 'ok',
+      message: 'Origin receipts enabled (include_origin_receipt: true by default).',
+    };
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'true') {
+    return {
+      id: 'workflow-origin-receipt',
+      status: 'ok',
+      message: 'Origin receipts enabled (include_origin_receipt: true).',
+    };
+  }
+  if (normalized === 'false') {
+    return {
+      id: 'workflow-origin-receipt',
+      status: 'ok',
+      message: 'Origin receipts disabled by workflow configuration (include_origin_receipt: false).',
+    };
+  }
+  return {
+    id: 'workflow-origin-receipt',
+    status: 'fail',
+    message: `Invalid value for with.include_origin_receipt in ${WORKFLOW_PATH}: "${raw}" (expected true or false).`,
+    remediation: `Set "include_origin_receipt: true" or "include_origin_receipt: false" in ${WORKFLOW_PATH}.`,
+  };
+}
+
+function evaluateOtsProofsCheck(params: {
+  readonly branchExists: boolean;
+  readonly manifest: Manifest | null;
+  readonly proofs: readonly OtsProofInfo[] | null;
+  readonly now: Date;
+}): DoctorCheckResult {
+  const { branchExists, manifest, proofs, now } = params;
+  if (!branchExists) {
+    return {
+      id: 'ots-proofs',
+      status: 'skipped',
+      message: `Skipped OpenTimestamps proof check because "${DATA_BRANCH_NAME}" does not exist yet.`,
+    };
+  }
+
+  if (proofs === null || proofs.length === 0) {
+    if (manifest === null || manifest.attestationMode === 'p0-collected') {
+      return {
+        id: 'ots-proofs',
+        status: 'skipped',
+        message: 'Skipped OpenTimestamps proof check (no OTS proofs in p0-collected mode).',
+      };
+    }
+    return {
+      id: 'ots-proofs',
+      status: 'warn',
+      message: 'No OpenTimestamps proofs found under proofs/head-*.ots (ledger is not yet Bitcoin-anchored).',
+      remediation: `Trigger "gh workflow run ${WORKFLOW_FILENAME}" to stamp the current Ledger Head with OTS calendars.`,
+    };
+  }
+
+  const malformed: string[] = [];
+  const stalePending: string[] = [];
+  let recentPendingCount = 0;
+  let confirmedCount = 0;
+  let highestBlockHeight: number | null = null;
+
+  for (const proof of proofs) {
+    try {
+      const parsed = parseOtsFile(proof.bytes);
+      const commitments = extractOtsCommitments(parsed);
+      if (commitments.bitcoinAttestations.length > 0) {
+        confirmedCount += 1;
+        for (const att of commitments.bitcoinAttestations) {
+          if (highestBlockHeight === null || att.height > highestBlockHeight) {
+            highestBlockHeight = att.height;
+          }
+        }
+      } else if (commitments.pendingAttestations.length > 0) {
+        const refTimeStr = proof.createdAt ?? manifest?.generatedAt ?? null;
+        const refMs = refTimeStr !== null ? Date.parse(refTimeStr) : Number.NaN;
+        const ageHours = Number.isFinite(refMs) ? (now.getTime() - refMs) / 3_600_000 : 0;
+        if (ageHours > OTS_PENDING_WARNING_HOURS) {
+          stalePending.push(`${proof.path} (${String(Math.floor(ageHours))}h pending)`);
+        } else {
+          recentPendingCount += 1;
+        }
+      } else {
+        malformed.push(`${proof.path} (contains no Bitcoin or pending attestations)`);
+      }
+    } catch (error: unknown) {
+      malformed.push(
+        `${proof.path} (${error instanceof Error ? error.message : String(error)})`,
+      );
+    }
+  }
+
+  if (malformed.length > 0) {
+    return {
+      id: 'ots-proofs',
+      status: 'fail',
+      message: `Malformed OpenTimestamps proof(s): ${malformed.join('; ')}.`,
+      remediation: `Re-run "${WORKFLOW_FILENAME}" or inspect corrupted .ots files on "${DATA_BRANCH_NAME}".`,
+    };
+  }
+
+  if (stalePending.length > 0) {
+    return {
+      id: 'ots-proofs',
+      status: 'warn',
+      message: `OpenTimestamps proof(s) pending for >${String(OTS_PENDING_WARNING_HOURS)}h: ${stalePending.join(', ')}.`,
+      remediation: `Run "gh workflow run ${WORKFLOW_FILENAME}" to upgrade pending proofs via OTS calendars.`,
+    };
+  }
+
+  if (recentPendingCount > 0 && confirmedCount === 0) {
+    return {
+      id: 'ots-proofs',
+      status: 'ok',
+      message: `${String(recentPendingCount)} OpenTimestamps proof(s) pending Bitcoin confirmation (<=${String(OTS_PENDING_WARNING_HOURS)}h old).`,
+    };
+  }
+
+  return {
+    id: 'ots-proofs',
+    status: 'ok',
+    message: `OpenTimestamps proofs healthy (${String(confirmedCount)} confirmed${highestBlockHeight !== null ? `, latest Bitcoin block #${String(highestBlockHeight)}` : ''}${recentPendingCount > 0 ? `, ${String(recentPendingCount)} pending <=${String(OTS_PENDING_WARNING_HOURS)}h` : ''}).`,
+  };
+}
+
 function formatHumanReport(report: DoctorReport): string {
   const lines: string[] = [];
   const repoLabel =
@@ -406,6 +652,7 @@ export async function runDoctorCommand(
 
   const targetCwd = path.resolve(options.cwd ?? deps.cwd ?? process.cwd());
   const execCommand = deps.execCommand ?? defaultExecCommand;
+  const readGitBinary = deps.readGitBinary ?? defaultReadGitBinary;
   const fetchFn = deps.fetchFn ?? fetch;
   const now = (deps.now ?? (() => new Date()))();
   const policy = deps.policy ?? getCliAlgorithmPolicy();
@@ -494,9 +741,12 @@ export async function runDoctorCommand(
 
     // 3. Collector workflow ref & policy check
     checks.push(inspectCollectorCheck(parsed.usesRefs, policy));
+
+    // 4. Workflow include_origin_receipt input state
+    checks.push(inspectOriginReceiptInputCheck(parsed.withInputs));
   }
 
-  // 4. Data branch (`gitreceipt-data`) presence
+  // 5. Data branch (`gitreceipt-data`) presence
   const branchCheck =
     deps.checkDataBranch !== undefined
       ? await deps.checkDataBranch(targetCwd)
@@ -517,7 +767,8 @@ export async function runDoctorCommand(
     });
   }
 
-  // 5. Manifest validation, 45-day freshness & backfill status
+  // 6. Manifest validation, 45-day freshness & backfill status
+  let validManifest: Manifest | null = null;
   const manifestData =
     deps.readManifest !== undefined
       ? await deps.readManifest(targetCwd, repo)
@@ -567,6 +818,7 @@ export async function runDoctorCommand(
         });
       } else {
         const manifest = validation.data;
+        validManifest = manifest;
         const generatedMs = Date.parse(manifest.generatedAt);
         const ageDays = (now.getTime() - generatedMs) / 86_400_000;
         const roundedAgeDays = Math.max(0, Math.floor(ageDays));
@@ -611,7 +863,68 @@ export async function runDoctorCommand(
     }
   }
 
-  // 6. Optional GitHub Actions workflow state check via `gh api`
+  // 7. OpenTimestamps proofs check (pending > 24h warn, malformed fail, confirmed ok)
+  const otsProofs =
+    deps.readOtsProofs !== undefined
+      ? await deps.readOtsProofs(targetCwd, repo)
+      : branchCheck.exists
+        ? await defaultReadOtsProofs(
+            targetCwd,
+            repo,
+            options.offline,
+            execCommand,
+            readGitBinary,
+            fetchFn,
+          )
+        : null;
+
+  checks.push(
+    evaluateOtsProofsCheck({
+      branchExists: branchCheck.exists,
+      manifest: validManifest,
+      proofs: otsProofs,
+      now,
+    }),
+  );
+
+  // 8. OpenTimestamps calendar reachability check
+  if (options.offline) {
+    checks.push({
+      id: 'ots-calendars',
+      status: 'skipped',
+      message: 'Skipped OpenTimestamps calendar reachability check (--offline).',
+    });
+  } else {
+    const calResult =
+      deps.checkOtsCalendars !== undefined
+        ? await deps.checkOtsCalendars()
+        : await defaultCheckOtsCalendars(fetchFn);
+    const total = calResult.reachable.length + calResult.unreachable.length;
+
+    if (calResult.reachable.length >= 2) {
+      checks.push({
+        id: 'ots-calendars',
+        status: 'ok',
+        message: `OpenTimestamps calendars reachable (${String(calResult.reachable.length)}/${String(total)}).`,
+      });
+    } else if (calResult.reachable.length === 1) {
+      checks.push({
+        id: 'ots-calendars',
+        status: 'warn',
+        message: `Only 1/${String(total)} OpenTimestamps calendars reachable (at least 2 recommended); unreachable: ${calResult.unreachable.join(', ')}.`,
+        remediation: 'Check outbound HTTPS connectivity to OpenTimestamps calendar pools.',
+      });
+    } else {
+      checks.push({
+        id: 'ots-calendars',
+        status: 'warn',
+        message: `OpenTimestamps calendars unreachable (0/${String(total)}): ${calResult.unreachable.join(', ')}.`,
+        remediation: 'Check outbound HTTPS connectivity to OpenTimestamps calendars or pass --offline.',
+      });
+    }
+  }
+
+  // 9. Optional GitHub Actions workflow state check via `gh api`
   if (repo === null) {
     checks.push({
       id: 'workflow-state',

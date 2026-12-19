@@ -2,21 +2,37 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
+  BitcoinBlockHeaderRecordSchema,
   DATA_BRANCH_NAME,
   LeavesFileSchema,
   LedgerHeadEnvelopeSchema,
   LedgerHeadStatementSchema,
+  OriginReceiptFileSchema,
   RecordEnvelopeSchema,
   SCHEMA_URIS,
   SingleRecordExportSchema,
+  computeHeadBundleDigest,
   computeStatementLeafDigest,
+  encodeHex,
+  extractOtsCommitments,
   generateRecordAuditPath,
+  parseOtsFile,
+  type BitcoinBlockHeaderRecord,
+  type HeadProofEntry,
   type LeavesFile,
   type LedgerHeadEnvelope,
+  type LedgerHeadStatement,
+  type OriginReceiptFile,
   type RecordEnvelope,
 } from '@gitreceipt/protocol';
 
-import { defaultExecCommand, isSafeRecordId, type CliDeps, type CliOutput } from '../git-utils.js';
+import {
+  defaultExecCommand,
+  defaultReadGitBinary,
+  isSafeRecordId,
+  type CliDeps,
+  type CliOutput,
+} from '../git-utils.js';
 
 interface ParsedExportOptions {
   readonly help: boolean;
@@ -26,12 +42,22 @@ interface ParsedExportOptions {
   readonly cwd: string | undefined;
 }
 
+interface ExportSourceHandle {
+  readonly sourceLabel: string;
+  readonly headRaw: string;
+  readonly leavesRaw: string;
+  readonly recordRaw: string;
+  readonly readOptionalText: (relPathFromWorktreeRoot: string) => Promise<string | null>;
+  readonly readOptionalBinary: (relPathFromWorktreeRoot: string) => Promise<Uint8Array | null>;
+}
+
 function formatExportHelp(): string {
   return [
     'Usage: gitreceipt export <recordId> --out <file> [options]',
     '',
     'Export a self-contained single-record proof JSON with a freshly computed RFC 6962',
-    'Merkle audit path, verifiable completely offline via "gitreceipt verify <file>".',
+    'Merkle audit path, optional head OpenTimestamps (.ots) proof + Bitcoin block header,',
+    'and optional GitHub web-flow origin receipt, verifiable offline via "gitreceipt verify <file>".',
     '',
     'Options:',
     '  -o, --out <file>      Destination JSON path (required)',
@@ -122,15 +148,18 @@ async function tryStat(filePath: string): Promise<Awaited<ReturnType<typeof stat
   }
 }
 
-async function resolveDiskLedgerDir(baseDir: string): Promise<string | null> {
+async function resolveDiskLocations(
+  baseDir: string,
+): Promise<{ readonly worktreeRoot: string; readonly ledgerDir: string } | null> {
   const nested = path.join(baseDir, 'ledger');
   const nestedHead = await tryStat(path.join(nested, 'head.json'));
   if (nestedHead !== null && nestedHead.isFile()) {
-    return nested;
+    return { worktreeRoot: baseDir, ledgerDir: nested };
   }
   const directHead = await tryStat(path.join(baseDir, 'head.json'));
   if (directHead !== null && directHead.isFile()) {
-    return baseDir;
+    const worktreeRoot = path.basename(baseDir) === 'ledger' ? path.dirname(baseDir) : baseDir;
+    return { worktreeRoot, ledgerDir: baseDir };
   }
   return null;
 }
@@ -139,27 +168,48 @@ async function readExportArtifacts(
   sourceDir: string,
   recordId: string,
   execCommand: NonNullable<CliDeps['execCommand']>,
-): Promise<{
-  readonly headRaw: string;
-  readonly leavesRaw: string;
-  readonly recordRaw: string;
-  readonly sourceLabel: string;
-}> {
-  const diskLedgerDir = await resolveDiskLedgerDir(sourceDir);
-  if (diskLedgerDir !== null) {
-    const headPath = path.join(diskLedgerDir, 'head.json');
-    const leavesPath = path.join(diskLedgerDir, 'leaves.json');
-    const recordPath = path.join(diskLedgerDir, 'records', `${recordId}.json`);
+  readGitBinary: NonNullable<CliDeps['readGitBinary']>,
+): Promise<ExportSourceHandle> {
+  const disk = await resolveDiskLocations(sourceDir);
+  if (disk !== null) {
+    const headPath = path.join(disk.ledgerDir, 'head.json');
+    const leavesPath = path.join(disk.ledgerDir, 'leaves.json');
+    const recordPath = path.join(disk.ledgerDir, 'records', `${recordId}.json`);
     const [headRaw, leavesRaw, recordRaw] = await Promise.all([
       readFile(headPath, 'utf8'),
       readFile(leavesPath, 'utf8'),
       readFile(recordPath, 'utf8'),
     ]);
+
+    const resolveRelPath = (relPath: string): string => {
+      if (relPath.startsWith('ledger/')) {
+        return path.join(disk.ledgerDir, relPath.slice('ledger/'.length));
+      }
+      return path.join(disk.worktreeRoot, relPath);
+    };
+
     return {
       headRaw,
       leavesRaw,
       recordRaw,
-      sourceLabel: diskLedgerDir,
+      sourceLabel: disk.ledgerDir,
+      readOptionalText: async (relPath) => {
+        const abs = resolveRelPath(relPath);
+        const info = await tryStat(abs);
+        if (info === null || !info.isFile()) {
+          return null;
+        }
+        return readFile(abs, 'utf8');
+      },
+      readOptionalBinary: async (relPath) => {
+        const abs = resolveRelPath(relPath);
+        const info = await tryStat(abs);
+        if (info === null || !info.isFile()) {
+          return null;
+        }
+        const buf = await readFile(abs);
+        return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+      },
     };
   }
 
@@ -190,6 +240,11 @@ async function readExportArtifacts(
       leavesRaw: leavesRes.stdout,
       recordRaw: recordRes.stdout,
       sourceLabel: `git:${ref}`,
+      readOptionalText: async (relPath) => {
+        const res = await execCommand('git', ['show', `${ref}:${relPath}`], { cwd: sourceDir });
+        return res.exitCode === 0 && res.stdout.trim().length > 0 ? res.stdout : null;
+      },
+      readOptionalBinary: async (relPath) => readGitBinary(sourceDir, `${ref}:${relPath}`),
     };
   }
 
@@ -199,32 +254,32 @@ async function readExportArtifacts(
 }
 
 /**
- * Best-effort sanity check of the DSSE payload inside `head.json` (when present)
- * to catch stale/mismatched `leaves.json` before emitting a broken export.
+ * Decode and sanity-check the DSSE LedgerHeadStatement inside `head.json` (when present)
+ * to catch stale/mismatched `leaves.json` and obtain `headSeq` for OTS proof lookup.
  */
-function crossCheckHeadDsseRoot(
+function extractAndCheckHeadStatement(
   headEnvelope: LedgerHeadEnvelope,
   expectedMerkleRoot: string,
   expectedTreeSize: number,
-): void {
+): LedgerHeadStatement | null {
   const dsse = headEnvelope.bundle['dsseEnvelope'];
   if (dsse === null || typeof dsse !== 'object' || !('payload' in dsse)) {
-    return;
+    return null;
   }
   const rawPayload = (dsse as { readonly payload?: unknown }).payload;
   if (typeof rawPayload !== 'string' || rawPayload.length === 0) {
-    return;
+    return null;
   }
   let parsedPayload: unknown;
   try {
     const decoded = Buffer.from(rawPayload, 'base64').toString('utf8');
     parsedPayload = JSON.parse(decoded);
   } catch {
-    return;
+    return null;
   }
   const parsedStmt = LedgerHeadStatementSchema.safeParse(parsedPayload);
   if (!parsedStmt.success) {
-    return;
+    return null;
   }
   const pred = parsedStmt.data.predicate;
   if (pred.recordsMerkleRoot !== expectedMerkleRoot) {
@@ -237,6 +292,78 @@ function crossCheckHeadDsseRoot(
       `Record count mismatch between leaves.json (${String(expectedTreeSize)}) and head.json (${String(pred.recordCount)})`,
     );
   }
+  return parsedStmt.data;
+}
+
+async function readOptionalV02Attachments(params: {
+  readonly artifacts: ExportSourceHandle;
+  readonly recordId: string;
+  readonly headEnvelope: LedgerHeadEnvelope;
+  readonly headStatement: LedgerHeadStatement | null;
+}): Promise<{
+  readonly headProof?: HeadProofEntry;
+  readonly blockHeader?: BitcoinBlockHeaderRecord;
+  readonly receipt?: OriginReceiptFile;
+}> {
+  const { artifacts, recordId, headEnvelope, headStatement } = params;
+  let headProof: HeadProofEntry | undefined;
+  let blockHeader: BitcoinBlockHeaderRecord | undefined;
+  let receipt: OriginReceiptFile | undefined;
+
+  // 1. Optional head OTS proof (`proofs/head-<headSeq>.ots`) + Bitcoin header (`proofs/headers/<height>.json`)
+  if (headStatement !== null) {
+    const headSeq = headStatement.predicate.headSeq;
+    const headDigest = computeHeadBundleDigest(headEnvelope);
+    const otsBytes = await artifacts.readOptionalBinary(`proofs/head-${String(headSeq)}.ots`);
+    if (otsBytes !== null && otsBytes.byteLength > 0) {
+      const parsedOts = parseOtsFile(otsBytes);
+      const otsDigestHex = encodeHex(parsedOts.fileDigest);
+      if (otsDigestHex !== headDigest) {
+        throw new Error(
+          `OTS proof proofs/head-${String(headSeq)}.ots file digest (${otsDigestHex}) does not match headDigest (${headDigest})`,
+        );
+      }
+      const commitments = extractOtsCommitments(parsedOts);
+      let matchedHeight: number | null = commitments.bitcoinAttestations[0]?.height ?? null;
+
+      for (const att of commitments.bitcoinAttestations) {
+        const headerRaw = await artifacts.readOptionalText(
+          `proofs/headers/${String(att.height)}.json`,
+        );
+        if (headerRaw !== null) {
+          blockHeader = BitcoinBlockHeaderRecordSchema.parse(JSON.parse(headerRaw));
+          matchedHeight = att.height;
+          break;
+        }
+      }
+
+      headProof = {
+        headSeq,
+        headDigest,
+        otsBase64: Buffer.from(otsBytes).toString('base64'),
+        status: commitments.bitcoinAttestations.length > 0 ? 'confirmed' : 'pending',
+        bitcoinBlockHeight: matchedHeight,
+      };
+    }
+  }
+
+  // 2. Optional GitHub web-flow origin receipt (`ledger/receipts/<recordId>.json`)
+  const receiptRaw = await artifacts.readOptionalText(`ledger/receipts/${recordId}.json`);
+  if (receiptRaw !== null) {
+    const parsedReceipt = OriginReceiptFileSchema.parse(JSON.parse(receiptRaw));
+    if (parsedReceipt.recordId !== recordId) {
+      throw new Error(
+        `Origin receipt ledger/receipts/${recordId}.json contains recordId "${parsedReceipt.recordId}", expected "${recordId}"`,
+      );
+    }
+    receipt = parsedReceipt;
+  }
+
+  return {
+    ...(headProof !== undefined ? { headProof } : {}),
+    ...(blockHeader !== undefined ? { blockHeader } : {}),
+    ...(receipt !== undefined ? { receipt } : {}),
+  };
 }
 
 export async function runExportCommand(
@@ -293,11 +420,12 @@ export async function runExportCommand(
   const sourceDir = path.resolve(baseCwd, options.dirPath ?? '.');
   const outAbsPath = path.resolve(baseCwd, options.outPath);
   const execCommand = deps.execCommand ?? defaultExecCommand;
+  const readGitBinary = deps.readGitBinary ?? defaultReadGitBinary;
   const now = (deps.now ?? (() => new Date()))();
 
-  let artifacts: Awaited<ReturnType<typeof readExportArtifacts>>;
+  let artifacts: ExportSourceHandle;
   try {
-    artifacts = await readExportArtifacts(sourceDir, options.recordId, execCommand);
+    artifacts = await readExportArtifacts(sourceDir, options.recordId, execCommand, readGitBinary);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -360,8 +488,13 @@ export async function runExportCommand(
     };
   }
 
+  let headStatement: LedgerHeadStatement | null;
   try {
-    crossCheckHeadDsseRoot(headEnvelope, auditProof.merkleRoot, auditProof.treeSize);
+    headStatement = extractAndCheckHeadStatement(
+      headEnvelope,
+      auditProof.merkleRoot,
+      auditProof.treeSize,
+    );
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -371,8 +504,30 @@ export async function runExportCommand(
     };
   }
 
+  let attachments: Awaited<ReturnType<typeof readOptionalV02Attachments>>;
+  try {
+    attachments = await readOptionalV02Attachments({
+      artifacts,
+      recordId: options.recordId,
+      headEnvelope,
+      headStatement,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      stdout: '',
+      stderr: `gitreceipt export: ${message}\n`,
+      exitCode: 1,
+    };
+  }
+
+  const hasV02Proofs =
+    attachments.headProof !== undefined ||
+    attachments.blockHeader !== undefined ||
+    attachments.receipt !== undefined;
+
   const singleRecordExport = SingleRecordExportSchema.parse({
-    schema: SCHEMA_URIS.singleRecordExport,
+    schema: hasV02Proofs ? SCHEMA_URIS.singleRecordExportV02 : SCHEMA_URIS.singleRecordExport,
     format: 'single-record',
     exportedAt: now.toISOString(),
     head: headEnvelope,
@@ -380,20 +535,37 @@ export async function runExportCommand(
     leafIndex: auditProof.leafIndex,
     treeSize: auditProof.treeSize,
     merklePath: [...auditProof.merklePath],
+    ...(attachments.headProof !== undefined ? { headProof: attachments.headProof } : {}),
+    ...(attachments.blockHeader !== undefined ? { blockHeader: attachments.blockHeader } : {}),
+    ...(attachments.receipt !== undefined ? { receipt: attachments.receipt } : {}),
   });
 
   await mkdir(path.dirname(outAbsPath), { recursive: true });
   await writeFile(outAbsPath, `${JSON.stringify(singleRecordExport, null, 2)}\n`, 'utf8');
 
+  const otsLabel =
+    attachments.headProof === undefined
+      ? 'none'
+      : attachments.headProof.status === 'confirmed'
+        ? `confirmed (head #${String(attachments.headProof.headSeq)}, block #${String(attachments.headProof.bitcoinBlockHeight ?? 'unknown')}${attachments.blockHeader !== undefined ? ', header included' : ''})`
+        : `pending (head #${String(attachments.headProof.headSeq)})`;
+  const receiptLabel =
+    attachments.receipt !== undefined
+      ? `included (commit ${attachments.receipt.commitSha.slice(0, 12)})`
+      : 'none';
+
   const stdout = [
     `Exported single-record proof for ${options.recordId}`,
-    `  Source:     ${artifacts.sourceLabel}`,
-    `  Output:     ${outAbsPath}`,
-    `  Leaf:       index ${String(auditProof.leafIndex)} of ${String(auditProof.treeSize)} (path length: ${String(auditProof.merklePath.length)})`,
-    `  MerkleRoot: ${auditProof.merkleRoot.slice(0, 16)}...`,
+    `  Source:        ${artifacts.sourceLabel}`,
+    `  Output:        ${outAbsPath}`,
+    `  Schema:        ${singleRecordExport.schema}`,
+    `  Leaf:          index ${String(auditProof.leafIndex)} of ${String(auditProof.treeSize)} (path length: ${String(auditProof.merklePath.length)})`,
+    `  MerkleRoot:    ${auditProof.merkleRoot.slice(0, 16)}...`,
+    `  Head OTS:      ${otsLabel}`,
+    `  OriginReceipt: ${receiptLabel}`,
     '',
     `Verify completely offline with:`,
-    `  gitreceipt verify ${options.outPath}`,
+    `  gitreceipt verify ${options.outPath} --offline`,
     '',
   ].join('\n');
 
