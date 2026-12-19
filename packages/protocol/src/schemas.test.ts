@@ -20,10 +20,13 @@ import {
 } from './schemas/inputs.js';
 import { exportJsonSchemas } from './schemas/json-schema.js';
 import {
+  BitcoinBlockHeaderRecordSchema,
   LedgerHeadEnvelopeSchema,
   ManifestSchema,
+  OriginReceiptFileSchema,
   ProofIndexSchema,
   RecordEnvelopeSchema,
+  SingleRecordExportSchema,
   SnapshotBundleSchema,
   StatsOnlyLedgerSchema,
   TombstoneSchema,
@@ -31,6 +34,7 @@ import {
 import {
   AlgorithmPolicySchema,
   DEFAULT_ALGORITHM_POLICY,
+  computeOverallGrade,
   evaluateCollectorTrust,
   evaluateSignatureAlgorithm,
   normalizeWorkflowRef,
@@ -789,12 +793,219 @@ describe('Collector trust and signature algorithm policy evaluation', () => {
       // Reserved & unknown -> fail
       expect(evaluateSignatureAlgorithm({ policy, algorithm: 'ml-dsa-65' })).toBe('fail');
       expect(evaluateSignatureAlgorithm({ policy, algorithm: 'unknown-algo' })).toBe('fail');
+
+      // Offline-only anchor (anchorConfirmed: false) MUST NOT bypass sunset or revocation
+      expect(
+        evaluateSignatureAlgorithm({
+          policy,
+          algorithm: 'ecdsa-sunset',
+          bitcoinBlockHeight: 899_999,
+          anchorConfirmed: false,
+        }),
+      ).toBe('rejected_deprecated_algo');
+      expect(
+        evaluateCollectorTrust({
+          policy,
+          workflowRef: `${OFFICIAL_WORKFLOW_REF_PREFIX}${revokedSha}`,
+          workflowSha: revokedSha,
+          bitcoinBlockHeight: 879_999,
+          anchorConfirmed: false,
+        }),
+      ).toMatchObject({ status: 'fail', collectorStatus: 'revoked', reason: 'revoked_collector' });
+    });
+  });
+
+  describe('v0.2 schemas, inputs, and computeOverallGrade (D5)', () => {
+    it('parses INPUT_INCLUDE_ORIGIN_RECEIPT=false and rejects invalid values', () => {
+      expect(
+        parseSyncWorkflowInputsFromEnv({ INPUT_INCLUDE_ORIGIN_RECEIPT: 'false' })
+          .includeOriginReceipt,
+      ).toBe(false);
+      expect(() =>
+        parseSyncWorkflowInputsFromEnv({ INPUT_INCLUDE_ORIGIN_RECEIPT: 'maybe' }),
+      ).toThrow();
+    });
+
+    it('validates v0.2 BitcoinBlockHeaderRecordSchema, OriginReceiptFileSchema, SnapshotBundle v0.2, and SingleRecordExport v0.2', () => {
+      const headerRec = BitcoinBlockHeaderRecordSchema.parse({
+        schema: SCHEMA_URIS.bitcoinHeader,
+        height: 358391,
+        headerHex: 'a'.repeat(160),
+        blockHash: SHA256_A,
+      });
+      expect(headerRec.height).toBe(358391);
+      // schema field is optional on header JSON
+      expect(
+        BitcoinBlockHeaderRecordSchema.parse({
+          height: 358391,
+          headerHex: 'a'.repeat(160),
+          blockHash: SHA256_A,
+        }).height,
+      ).toBe(358391);
+
+      const receipt = OriginReceiptFileSchema.parse({
+        schema: SCHEMA_URIS.originReceipt,
+        recordId: 'PR_kwDO_001',
+        commitSha: GIT_SHA_1,
+        payload: 'tree ' + GIT_SHA_2 + '\n\nmsg',
+        signature: '-----BEGIN PGP SIGNATURE-----\n-----END PGP SIGNATURE-----',
+      });
+      expect(receipt.commitSha).toBe(GIT_SHA_1);
+
+      const envelope = makeRecordEnvelope();
+      const leafDigest = computeStatementLeafDigest(envelope.statement);
+      const head = LedgerHeadEnvelopeSchema.parse({
+        schema: SCHEMA_URIS.envelope,
+        canonicalization: 'rfc8785',
+        bundle: { mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json' },
+      });
+
+      const snapshotV02 = SnapshotBundleSchema.parse({
+        schema: SCHEMA_URIS.snapshotBundleV02,
+        format: 'snapshot',
+        generatedAt: ISO_NOW,
+        head,
+        manifest: makeManifest(),
+        index: makeProofIndex(),
+        leaves: {
+          schema: SCHEMA_URIS.leaves,
+          hashAlgorithm: 'sha256',
+          leaves: [{ recordId: 'PR_kwDO_001', leafDigest }],
+        },
+        tombstones: [],
+        records: [envelope],
+        proofs: {
+          heads: [
+            {
+              headSeq: 1,
+              headDigest: SHA256_B,
+              otsBase64: 'AAAA',
+              status: 'confirmed',
+              bitcoinBlockHeight: 358391,
+            },
+          ],
+          headers: [headerRec],
+        },
+        receipts: [receipt],
+      });
+      expect(snapshotV02.proofs?.heads).toHaveLength(1);
+      expect(snapshotV02.receipts).toHaveLength(1);
+
+      const exportV02 = SingleRecordExportSchema.parse({
+        schema: SCHEMA_URIS.singleRecordExportV02,
+        format: 'single-record',
+        exportedAt: ISO_NOW,
+        head,
+        record: envelope,
+        leafIndex: 0,
+        treeSize: 1,
+        merklePath: [],
+        headProof: {
+          headSeq: 1,
+          headDigest: SHA256_B,
+          otsBase64: 'AAAA',
+          status: 'confirmed',
+          bitcoinBlockHeight: 358391,
+        },
+        blockHeader: headerRec,
+        receipt,
+      });
+      expect(exportV02.receipt?.recordId).toBe('PR_kwDO_001');
+    });
+
+    it('computes v0.2 overallGrade per D5 across all anchor, receipt, signature, and integrity states', () => {
+      // Confirmed anchor + passing sig/collector/ledger -> verified
+      expect(
+        computeOverallGrade({
+          headStatus: 'consistent',
+          collectorStatus: 'pass',
+          signatureStatus: 'pass',
+          anchorStatus: 'confirmed',
+          originReceiptStatus: 'absent',
+        }),
+      ).toBe('verified');
+
+      // Confirmed anchor + historical_valid signature -> historical_valid
+      expect(
+        computeOverallGrade({
+          headStatus: 'consistent',
+          collectorStatus: 'pass',
+          signatureStatus: 'historical_valid',
+          anchorStatus: 'confirmed',
+          originReceiptStatus: 'verified',
+        }),
+      ).toBe('historical_valid');
+
+      // confirmed_offline, pending, missing -> partial
+      for (const anchorStatus of ['confirmed_offline', 'pending', 'missing'] as const) {
+        expect(
+          computeOverallGrade({
+            headStatus: 'consistent',
+            collectorStatus: 'pass',
+            signatureStatus: 'pass',
+            anchorStatus,
+            originReceiptStatus: 'absent',
+          }),
+        ).toBe('partial');
+      }
+
+      // Any integrity failure -> invalid
+      expect(
+        computeOverallGrade({
+          headStatus: 'consistent',
+          collectorStatus: 'pass',
+          signatureStatus: 'pass',
+          anchorStatus: 'invalid',
+        }),
+      ).toBe('invalid');
+      expect(
+        computeOverallGrade({
+          headStatus: 'consistent',
+          collectorStatus: 'pass',
+          signatureStatus: 'pass',
+          anchorStatus: 'confirmed',
+          originReceiptStatus: 'invalid',
+        }),
+      ).toBe('invalid');
+      expect(
+        computeOverallGrade({
+          headStatus: 'merkle_mismatch',
+          collectorStatus: 'pass',
+          signatureStatus: 'pass',
+          anchorStatus: 'confirmed',
+        }),
+      ).toBe('invalid');
+      expect(
+        computeOverallGrade({
+          headStatus: 'consistent',
+          collectorStatus: 'fail',
+          signatureStatus: 'pass',
+          anchorStatus: 'confirmed',
+        }),
+      ).toBe('invalid');
+      expect(
+        computeOverallGrade({
+          headStatus: 'consistent',
+          collectorStatus: 'pass',
+          signatureStatus: 'rejected_deprecated_algo',
+          anchorStatus: 'confirmed',
+        }),
+      ).toBe('invalid');
+      expect(
+        computeOverallGrade({
+          headStatus: 'consistent',
+          collectorStatus: 'pass',
+          signatureStatus: 'pass',
+          anchorStatus: 'confirmed',
+          merkleVerified: false,
+        }),
+      ).toBe('invalid');
     });
   });
 });
 
 describe('exportJsonSchemas', () => {
-  it('exports valid JSON Schema Draft 2020-12 documents for all 9 key protocol schemas', () => {
+  it('exports valid JSON Schema Draft 2020-12 documents for all 12 key protocol schemas', () => {
     const schemas = exportJsonSchemas();
     const expectedKeys = [
       'recordEnvelope',
