@@ -690,19 +690,19 @@ describe('.github/workflows/release.yml & docs/protocol-v0.1.md compliance', () 
       expect(spec).toContain(required);
     }
   });
-  it('keeps Chinese theme previews inline and localized in both READMEs', () => {
+  it('links the two READMEs and keeps Chinese previews on the Chinese page', () => {
     const read = (file: string) => readFileSync(path.join(DEFAULT_ROOT_DIR, file), 'utf8');
-    const intro = read('README.md').split('**Show the world')[0]!;
-    expect(intro).toMatch(/<details>\s*<summary><strong>简体中文[^<]*<\/strong><\/summary>/);
-    expect(intro).toContain('[单独打开完整中文文档 ↗](./README.zh-CN.md)');
-    for (const section of [intro, read('README.zh-CN.md')]) {
-      expect(section).not.toMatch(/previews\/\w+-(light|dark)\.svg/);
-      for (const theme of ['receipt', 'github', 'rail', 'emission']) {
-        for (const mode of ['light', 'dark']) {
-          const asset = `docs/assets/previews/${theme}-${mode}.zh-CN.svg`;
-          expect(section).toContain(asset);
-          expect(read(asset)).toContain('外部仓库已合并 PR');
-        }
+    const english = read('README.md');
+    const chinese = read('README.zh-CN.md');
+    expect(english).toContain('**English** · [简体中文](./README.zh-CN.md)');
+    expect(chinese).toContain('[English](./README.md) · **简体中文**');
+    expect(chinese).not.toMatch(/previews\/\w+-(light|dark)\.svg/);
+    for (const theme of ['receipt', 'github', 'rail', 'emission']) {
+      for (const mode of ['light', 'dark']) {
+        const asset = `docs/assets/previews/${theme}-${mode}.zh-CN.svg`;
+        expect(chinese).toContain(asset);
+        expect(english).not.toContain(asset);
+        expect(read(asset)).toContain('外部仓库已合并 PR');
       }
     }
   });

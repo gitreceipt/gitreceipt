@@ -2,66 +2,7 @@
 
 # GitReceipt
 
-<details>
-<summary><strong>简体中文 · 展开快速入门和四套主题预览</strong></summary>
-
-<div align="left">
-
-GitReceipt 把你在外部公开仓库中已合并的 PR 做成一张 GitHub 个人主页卡片。GitHub Actions 会定时更新卡片，无需个人访问令牌。你还可以下载签名快照，离线验证贡献记录。
-
-**安装中文卡片**（需 Node.js 22.22.2 或更高版本）
-
-当前版本尚未发布。待 npm 发布 `0.2.0` 后，进入本地的 GitHub 个人主页仓库（仓库名与用户名相同），在默认分支上运行以下命令。
-
-```bash
-npx gitreceipt@0.2.0 init --locale=zh-CN
-git add .github/workflows/gitreceipt.yml README.md
-git commit -m "chore: configure GitReceipt"
-git push
-```
-
-推送后首次同步会自动启动。等 `GitReceipt Sync` 运行成功，刷新个人主页即可看到卡片。默认使用下方的小票主题，想换样式可在初始化命令后加上 `--theme=github`、`--theme=emission` 或 `--theme=rail`。
-
-</div>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.zh-CN.svg" />
-  <img alt="GitReceipt 中文小票预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
-</picture>
-
-<details>
-<summary>GitHub 原生卡片 · <code>github</code></summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/github-dark.zh-CN.svg" />
-  <img alt="GitReceipt 中文GitHub 原生卡片预览" src="docs/assets/previews/github-light.zh-CN.svg" />
-</picture>
-
-</details>
-
-<details>
-<summary>光谱卡片 · <code>emission</code></summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/emission-dark.zh-CN.svg" />
-  <img alt="GitReceipt 中文光谱卡片预览" src="docs/assets/previews/emission-light.zh-CN.svg" />
-</picture>
-
-</details>
-
-<details>
-<summary>分栏账本 · <code>rail</code></summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/rail-dark.zh-CN.svg" />
-  <img alt="GitReceipt 中文分栏账本预览" src="docs/assets/previews/rail-light.zh-CN.svg" />
-</picture>
-
-</details>
-
-[单独打开完整中文文档 ↗](./README.zh-CN.md)
-
-</details>
+**English** · [简体中文](./README.zh-CN.md)
 
 **Show the world where your pull requests landed.**
 
@@ -191,7 +132,7 @@ official workflow reference, and run `npx gitreceipt@0.2.0 doctor` after pushing
 
 ## Four Native SVG Themes
 
-All four themes and the compact card support English (default) and Simplified Chinese in light and dark modes. Run `npx gitreceipt@0.2.0 init --theme=rail --locale=zh-CN` for a new installation. To switch an existing card, set `locale: zh-CN` under `jobs.sync.with` and sync. The image URLs and signed ledger stay the same. Expand **简体中文** at the top of this page to preview all four themes in Chinese.
+All four themes and the compact card support English (default) and Simplified Chinese in light and dark modes. Run `npx gitreceipt@0.2.0 init --theme=rail --locale=zh-CN` for a new installation. To switch an existing card, set `locale: zh-CN` under `jobs.sync.with` and sync. The image URLs and signed ledger stay the same. [Preview all four themes in Chinese](./README.zh-CN.md#四套原生-svg-主题).
 
 Every theme ships paired light and dark static SVGs tuned for GitHub's `#ffffff` and `#0d1117` README canvases at WCAG 2.1 AA (`>= 4.5:1`) contrast—pure system typography, authored SVG star `<path>` icons, zero external fonts, and zero nested KPI boxes. Select your theme in `.github/workflows/gitreceipt.yml`:
 
