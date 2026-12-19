@@ -12,6 +12,7 @@ import {
   type Locale,
 } from './lib/i18n.js';
 import { fetchGitHubSnapshot, parseArtifactJson } from './lib/loader.js';
+import { buildRecordExport } from './lib/record-export.js';
 import { buildSampleSnapshotArtifact } from './lib/sample-snapshot.js';
 import { THEME_SPECIMENS } from './lib/specimen.js';
 import { VerifierWorkerClient } from './lib/worker-client.js';
@@ -301,19 +302,40 @@ async function checkLocalDiffFile(recordId: string, file: File): Promise<void> {
   });
 }
 
-function downloadJsonReport(): void {
-  if (!state.session) return;
-  const blob = new Blob([JSON.stringify(state.session.report, null, 2)], {
+function downloadJson(data: unknown, filename: string): void {
+  const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `gitreceipt-verification-${state.session.contributorLogin}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  a.download = filename.replace(/[^a-zA-Z0-9_.-]/g, '-');
+  try {
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+function downloadRecordProof(button: HTMLElement): void {
+  const recordId = button.dataset['recordId'];
+  if (!recordId || state.status !== 'ready' || !state.session) return;
+  const error = button.parentElement?.querySelector<HTMLElement>('.proof-export-error');
+  if (error) error.hidden = true;
+  try {
+    const proof = buildRecordExport(state.session, recordId);
+    const predicate = proof?.record.statement?.predicate;
+    if (predicate) {
+      const repo = predicate.repository.fullNameAtCapture;
+      downloadJson(proof, `gitreceipt-${repo}-pr-${predicate.pullRequest.number}.export.json`);
+      return;
+    }
+  } catch {
+    // Keep the report open and surface a local error next to the button.
+  }
+  if (error) error.hidden = false;
 }
 
 function scrollToVerifyWorkbench(): void {
@@ -430,7 +452,13 @@ appRoot.addEventListener('click', (event) => {
       break;
     }
     case 'download-report': {
-      downloadJsonReport();
+      if (state.session) {
+        downloadJson(state.session.report, `gitreceipt-verification-${state.session.contributorLogin}.json`);
+      }
+      break;
+    }
+    case 'download-proof': {
+      downloadRecordProof(target);
       break;
     }
   }

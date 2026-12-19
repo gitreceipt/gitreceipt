@@ -26,8 +26,11 @@ import {
   CLI_QUICKSTART_COMMANDS,
   LLMS_INSTALL_RAW_URL,
   LLMS_INSTALL_SHA256,
+  MANUAL_YAML_EN_URL,
+  MANUAL_YAML_ZH_URL,
   PROTOCOL_V02_URL,
 } from '../lib/quickstart.js';
+import { canExportRecord } from '../lib/record-export.js';
 import {
   extractRecordFilterOptions,
   filterVerificationRecords,
@@ -419,6 +422,11 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
               </div>
               <div class="micro-trust-strip">
                 <span>${escapeHtml(copy.hero.cliMicroTrust)}</span>
+                <a
+                  href="${state.locale === 'zh-CN' ? MANUAL_YAML_ZH_URL : MANUAL_YAML_EN_URL}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >${escapeHtml(copy.hero.noNodeLinkLabel)}</a>
               </div>
             </div>`
           : `<div id="panel-track-agent" class="tab-panel" role="tabpanel" aria-labelledby="tab-track-agent">
@@ -734,7 +742,11 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
 
   const trustedTime = firstRec?.dimensions.cryptographicSignature.trustedTime ?? null;
   const isSingleRecord = state.activeArtifact?.kind === 'single-record';
-  const scopeStatement = isSingleRecord ? copy.report.scopeSingle : copy.report.scopeSnapshot;
+  const scopeStatement = !report
+    ? copy.report.scopePending
+    : grade === 'invalid'
+      ? copy.report.scopeInvalid
+      : isSingleRecord ? copy.report.scopeSingle : copy.report.scopeSnapshot;
 
   const codePrefix = headDigest ? headDigest.slice(0, 8) : login;
   const barcodeCode = `${formatSnapshotCode(codePrefix)} · HEAD-${String(headSeq ?? 0).padStart(3, '0')}`;
@@ -963,6 +975,7 @@ function renderWarningsBox(state: AppState, copy: UiCopy): string {
 
 function renderMerkleTraceHtml(
   trace: RecordMerkleTrace | null,
+  invalid: boolean,
   copiedKey: string | null,
   copy: UiCopy,
 ): string {
@@ -970,6 +983,10 @@ function renderMerkleTraceHtml(
     return `<div class="merkle-box">${escapeHtml(copy.report.merkleUnavailable)}</div>`;
   }
 
+  const verdict = !trace.verified
+    ? copy.report.merkleFail
+    : invalid ? copy.report.merkleMatchOnly : copy.report.merkleOk;
+  const passed = trace.verified && !invalid;
   const copyBtn = (key: string, value: string): string => `
     <button type="button" class="copy-btn" data-action="copy-text" data-copy-key="${escapeHtml(key)}" data-copy-value="${escapeHtml(value)}" aria-label="${escapeHtml(copy.hero.copyLabel)}">
       ${icon(copiedKey === key ? 'check' : 'copy', '', 11)}
@@ -1008,9 +1025,9 @@ function renderMerkleTraceHtml(
         <span class="merkle-hash">${escapeHtml(trace.expectedRoot)}</span>
         ${copyBtn(`root-${trace.recordId}`, trace.expectedRoot)}
       </div>
-      <div class="merkle-verdict ${trace.verified ? 'is-ok' : 'is-fail'}">
-        ${icon(trace.verified ? 'check-circle' : 'x-circle', '', 14)}
-        <span>${escapeHtml(trace.verified ? copy.report.merkleOk : copy.report.merkleFail)}</span>
+      <div class="merkle-verdict ${passed ? 'is-ok' : 'is-fail'}">
+        ${icon(passed ? 'check-circle' : 'x-circle', '', 14)}
+        <span>${escapeHtml(verdict)}</span>
       </div>
     </div>
   `;
@@ -1148,6 +1165,8 @@ function renderRecordDrawer(
     }
   }
 
+  const invalid = session.report.overallGrade === 'invalid' || recReport.overallGrade === 'invalid';
+  const showExport = state.status === 'ready' && merkleTrace?.verified && canExportRecord(session, recReport);
   const anchor = recReport.dimensions.temporalAnchor;
   const mempoolUrl = buildMempoolBlockUrl(anchor.bitcoinBlockHash ?? null, anchor.bitcoinBlockHeight);
   const blockstreamUrl = buildBlockstreamBlockUrl(anchor.bitcoinBlockHash ?? null, anchor.bitcoinBlockHeight);
@@ -1158,8 +1177,20 @@ function renderRecordDrawer(
   return `
     <div id="${escapeHtml(drawerId)}" class="record-drawer">
       <div class="drawer-scope-note">
-        ${icon('info', '', 14)}
-        <span><strong>${escapeHtml(copy.report.drawerScopePrefix)}</strong> ${escapeHtml(copy.report.drawerScopeText)}</span>
+        <div class="drawer-scope-text">
+          ${icon(invalid ? 'warn-triangle' : 'info', '', 14)}
+          <span><strong>${escapeHtml(copy.report.drawerScopePrefix)}</strong> ${escapeHtml(invalid ? copy.report.scopeInvalid : copy.report.drawerScopeText)}</span>
+        </div>
+        ${
+          showExport
+            ? `<button type="button" class="btn-secondary" data-action="download-proof"
+                 data-record-id="${escapeHtml(recReport.recordId)}" title="${escapeHtml(copy.report.downloadProofHint)}">
+                 ${icon('download', '', 13)} ${escapeHtml(copy.report.downloadProofBtn)}
+                 <span class="sr-only">${escapeHtml(meta ? `${meta.repoFullName} #${meta.prNumber}` : recReport.recordId)}</span>
+               </button>
+               <span class="proof-export-error" role="alert" hidden>${escapeHtml(copy.report.downloadProofError)}</span>`
+            : ''
+        }
       </div>
 
       <div class="drawer-section">
@@ -1249,7 +1280,7 @@ function renderRecordDrawer(
 
       <div class="drawer-section">
         <h3 class="drawer-section-title">${escapeHtml(copy.report.merkleTitle)}</h3>
-        ${renderMerkleTraceHtml(merkleTrace, state.copiedKey, copy)}
+        ${renderMerkleTraceHtml(merkleTrace, invalid, state.copiedKey, copy)}
       </div>
 
       ${renderDiffVerifySection(state, recReport.recordId, meta, copy)}

@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { AlgorithmPolicySchema } from '@gitreceipt/protocol';
 import { describe, expect, it } from 'vitest';
 
+import { parseArtifactJson } from '../lib/loader.js';
 import {
   AI_AGENT_PROMPT,
   CLI_QUICKSTART_COMMANDS,
@@ -40,12 +45,23 @@ function baseState(overrides?: Partial<AppState>): AppState {
 describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
   it('renders dual-audience overview with CLI quickstart, live 4-theme specimen, 5-layer proof chain, and embedded verifier', () => {
     const html = renderApp(baseState());
-    expect(html).toContain('STATIC · ZERO-PAT · CRYPTOGRAPHICALLY VERIFIABLE');
-    expect(html).toContain('Verifiable receipts for your external GitHub PRs.');
+    expect(html).toContain('STATIC · ZERO-PAT · OFFLINE VERIFIABLE');
+    expect(html).toContain('Show the world where your pull requests landed.');
     expect(html).toContain('Manual (CLI)');
     expect(html).toContain('AI Install');
     expect(html).toContain('npx gitreceipt@0.2.0 init');
-    expect(html).toContain('data-copy-value="' + CLI_QUICKSTART_COMMANDS.replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '"');
+    expect(html).toContain('git add .github/workflows/gitreceipt.yml README.md');
+    expect(html).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
+    expect(html).toContain('README.md#no-nodejs-manual-yaml-setup');
+    expect(html).toContain('include_stats_only: false');
+    expect(html).toContain('does not erase historical Git commits');
+    expect(html).toContain(
+      'data-copy-value="' +
+        CLI_QUICKSTART_COMMANDS.replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;') +
+        '"',
+    );
     expect(html).toContain('Live SVG · light');
     expect(html).toContain('raw.githubusercontent.com');
     expect(html).toContain('Drop JSON bundle anywhere on this page');
@@ -86,14 +102,50 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
 
     expect(html).toContain('VERIFIED');
     expect(html).toContain('<span>Overview</span>');
-    expect(html).not.toContain('Verifiable receipts for your external GitHub PRs.');
+    expect(html).not.toContain('Show the world where your pull requests landed.');
     expect(html).toContain('not a claim of completeness');
     expect(html).toContain('https://mempool.space/block/');
     expect(html).toContain('https://blockstream.info/block/');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain('RFC 6962 inclusion proof verified against signed Ledger Head');
     expect(html).toContain('GPG verified');
+    expect(html).not.toContain('data-action="download-proof"');
     expect(html).not.toContain('★');
+  });
+
+  it('offers the selected PR proof in both languages only after trusted verification', async () => {
+    const fixtures = resolve(import.meta.dirname, '../../../../fixtures/conformance');
+    const artifact = parseArtifactJson(
+      readFileSync(resolve(fixtures, 'sandbox-ledger/ledger/snapshot-bundle.json'), 'utf8'),
+      { sourceLabel: 'snapshot-bundle.json' },
+    );
+    const policy = AlgorithmPolicySchema.parse(
+      JSON.parse(readFileSync(resolve(fixtures, 'sandbox-policy.json'), 'utf8')),
+    );
+    const params = { artifact, offline: true, onStep: () => {} };
+    const session = await runWebVerification({ ...params, options: { policy } });
+    const selected = session.report.records[1]!.recordId;
+    const state = baseState({
+      status: 'ready',
+      activeArtifact: artifact,
+      session,
+      recordQuery: selected,
+      expandedRecords: new Set([selected]),
+    });
+    const html = renderApp(state);
+    expect(html).toContain('Download PR proof');
+    expect(html).toMatch(new RegExp(`data-action="download-proof"\\s+data-record-id="${selected}"`));
+    expect(renderApp({ ...state, locale: 'zh-CN' })).toContain('下载单条 PR 证明');
+
+    const checking = renderApp({ ...state, status: 'verifying', session: null });
+    expect(checking).toContain('Checking membership');
+    expect(checking).not.toContain('data-action="download-proof"');
+    const untrusted = await runWebVerification(params);
+    const invalid = renderApp({ ...state, session: untrusted });
+    expect(invalid).not.toContain('data-action="download-proof"');
+    expect(invalid).not.toContain('This record belongs to the signed snapshot');
+    expect(invalid).toContain('The path matches the supplied Merkle root, but verification failed.');
+    expect(invalid).toContain('data-action="download-report"');
   });
 
   it('escapes hostile PR titles against HTML/XSS injection', async () => {

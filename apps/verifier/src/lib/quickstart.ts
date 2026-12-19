@@ -1,14 +1,22 @@
 export const LLMS_INSTALL_VERSION = '0.2.0' as const;
 export const LLMS_INSTALL_SHA256 =
-  '209ced310073ea7694b236965cd99a55182743308122786f3e6532cd453bddcd' as const;
+  'd0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022' as const;
 export const LLMS_INSTALL_RAW_URL =
   'https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md' as const;
 export const PROTOCOL_V02_URL =
   'https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md' as const;
+export const MANUAL_YAML_EN_URL =
+  'https://github.com/gitreceipt/gitreceipt/blob/main/README.md#no-nodejs-manual-yaml-setup' as const;
+export const MANUAL_YAML_ZH_URL =
+  'https://github.com/gitreceipt/gitreceipt/blob/main/README.zh-CN.md#无-nodejs-纯网页手动配置' as const;
 
 export const CLI_QUICKSTART_COMMANDS = `cd <login>/<login>
 npx gitreceipt@0.2.0 init
+git add .github/workflows/gitreceipt.yml README.md
+git commit -m "chore: configure GitReceipt"
 git push`;
+
+export const CLI_EXPORT_COMMAND = 'npx gitreceipt@0.2.0 export <recordId> --out proof.json';
 
 export const AI_AGENT_PROMPT = `Install GitReceipt v0.2.0 in my GitHub profile repository (<login>/<login>) by following the canonical protocol at:
 ${LLMS_INSTALL_RAW_URL}
@@ -26,7 +34,7 @@ export interface SecondaryCliCommand {
 export const SECONDARY_CLI_COMMANDS: readonly SecondaryCliCommand[] = [
   { cmd: 'npx gitreceipt@0.2.0 verify <login | file> [--offline]', desc: 'Verify ledger, OTS anchor & GPG receipts' },
   { cmd: 'npx gitreceipt@0.2.0 doctor', desc: 'Audit workflow pin, OTS proofs & calendar health' },
-  { cmd: 'npx gitreceipt@0.2.0 export <recordId>', desc: 'Bundle a standalone offline single-record proof' },
+  { cmd: CLI_EXPORT_COMMAND, desc: 'Export an offline proof for one PR' },
 ];
 
 export interface ProofLayer {
@@ -89,7 +97,7 @@ export const WORKFLOW_COMPARISON_ROWS: readonly WorkflowComparisonRow[] = [
   {
     aspect: 'Integrity check',
     cli: 'Exact npm version pin + SHA-pinned workflow',
-    agent: 'SHA-256 verified document body (209ced31…53bddcd)',
+    agent: 'SHA-256 verified document body (d0ab7e41…b219022)',
   },
   {
     aspect: 'Idempotency',

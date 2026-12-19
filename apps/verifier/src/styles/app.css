@@ -1841,8 +1841,21 @@ button:disabled {
   font-size: 0.78rem;
   color: var(--ink-secondary);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.drawer-scope-text {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 8px;
+}
+
+.proof-export-error {
+  flex-basis: 100%;
+  color: var(--status-fail);
 }
 
 .drawer-section {
