@@ -51,7 +51,8 @@ a:hover {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -1639,6 +1640,29 @@ button:disabled {
   color: var(--ink-muted);
 }
 
+.records-facets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.records-select {
+  height: 30px;
+  padding: 0 24px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.records-select:hover {
+  border-color: var(--ink-secondary);
+}
+
 .filter-group {
   display: flex;
   align-items: center;
@@ -1928,6 +1952,148 @@ button:disabled {
   color: var(--status-fail);
 }
 
+/* In-browser Local .diff Triple-Hash Verification */
+.diff-verify-box {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.diff-verify-box.is-dragover {
+  border-color: var(--accent-link);
+  background: var(--status-info-bg);
+}
+
+.diff-verify-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.diff-verify-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+  flex: 1 1 220px;
+}
+
+.diff-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.diff-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.diff-verdict.is-ok {
+  color: var(--status-ok);
+}
+
+.diff-verdict.is-fail {
+  color: var(--status-fail);
+}
+
+.diff-file-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  word-break: break-all;
+}
+
+.diff-algo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.diff-algo-row {
+  display: grid;
+  grid-template-columns: 74px 66px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding-top: 5px;
+  border-top: 1px dashed var(--divider);
+}
+
+.diff-algo-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.diff-algo-name {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.diff-algo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.diff-algo-badge.is-ok {
+  color: var(--status-ok);
+  border-color: var(--status-ok-border);
+  background: var(--status-ok-bg);
+}
+
+.diff-algo-badge.is-fail {
+  color: var(--status-fail);
+  border-color: var(--status-fail-border);
+  background: var(--status-fail-bg);
+}
+
+.diff-algo-hashes {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  word-break: break-all;
+}
+
+.diff-algo-expected {
+  color: var(--ink-muted);
+}
+
+.diff-non-hashed-note {
+  padding: 10px 12px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
 .empty-filter {
   padding: 24px 16px;
   text-align: center;
@@ -2174,6 +2340,23 @@ button:disabled {
   .merkle-node {
     grid-template-columns: 1fr;
     gap: 3px;
+  }
+
+  .diff-algo-row {
+    grid-template-columns: 70px 1fr;
+  }
+
+  .diff-algo-hashes {
+    grid-column: 1 / -1;
+  }
+
+  .records-facets {
+    width: 100%;
+  }
+
+  .records-select {
+    flex: 1 1 130px;
+    min-width: 0;
   }
 }
 

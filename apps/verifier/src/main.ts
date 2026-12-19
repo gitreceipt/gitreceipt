@@ -3,6 +3,7 @@ import './styles/app.css';
 
 import type { ThemeName } from '@gitreceipt/protocol';
 
+import { checkLocalDiffBytes } from './lib/diff-verify.js';
 import { parseUrlUserParam } from './lib/format.js';
 import {
   getCopy,
@@ -111,6 +112,10 @@ let state: AppState = {
   expandedRecords: new Set<string>(),
   recordQuery: '',
   recordFilter: 'all',
+  recordYearFilter: '',
+  recordLanguageFilter: '',
+  diffChecksByRecordId: {},
+  draggingDiffRecordId: null,
   copiedKey: null,
   isDraggingFile: false,
 };
@@ -150,6 +155,10 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
     expandedRecords: initialExpandedRecords,
     recordQuery: '',
     recordFilter: 'all',
+    recordYearFilter: '',
+    recordLanguageFilter: '',
+    diffChecksByRecordId: {},
+    draggingDiffRecordId: null,
   });
   window.scrollTo(0, 0);
 
@@ -276,6 +285,22 @@ function copyWithFeedback(key: string, value: string): void {
   }, 1600);
 }
 
+async function checkLocalDiffFile(recordId: string, file: File): Promise<void> {
+  const session = state.session;
+  if (!session) return;
+  const envelope = session.recordMetaById[recordId]?.recordEnvelope ?? null;
+  const buf = await file.arrayBuffer();
+  const entry = await checkLocalDiffBytes(envelope, file.name, new Uint8Array(buf));
+  if (!entry) return;
+  setState({
+    diffChecksByRecordId: {
+      ...state.diffChecksByRecordId,
+      [recordId]: entry,
+    },
+    draggingDiffRecordId: null,
+  });
+}
+
 function downloadJsonReport(): void {
   if (!state.session) return;
   const blob = new Blob([JSON.stringify(state.session.report, null, 2)], {
@@ -386,6 +411,14 @@ appRoot.addEventListener('click', (event) => {
       setState({ recordFilter: filter });
       break;
     }
+    case 'clear-diff-check': {
+      const recordId = target.dataset['recordId'];
+      if (!recordId) return;
+      const next = { ...state.diffChecksByRecordId };
+      delete next[recordId];
+      setState({ diffChecksByRecordId: next });
+      break;
+    }
     case 'copy-text': {
       const key = target.dataset['copyKey'];
       const val = target.dataset['copyValue'];
@@ -480,10 +513,72 @@ appRoot.addEventListener('input', (event) => {
 });
 
 appRoot.addEventListener('change', (event) => {
-  const el = event.target as HTMLInputElement | null;
-  if (el?.dataset['input'] === 'file-picker' && el.files?.[0]) {
-    void loadFromFile(el.files[0]);
-    el.value = '';
+  const target = event.target as HTMLElement | null;
+  if (target instanceof HTMLInputElement) {
+    if (target.dataset['input'] === 'file-picker' && target.files?.[0]) {
+      void loadFromFile(target.files[0]);
+      target.value = '';
+    } else if (target.dataset['input'] === 'diff-file' && target.files?.[0]) {
+      const recordId = target.dataset['recordId'];
+      if (recordId) {
+        void checkLocalDiffFile(recordId, target.files[0]);
+      }
+      target.value = '';
+    }
+  } else if (target instanceof HTMLSelectElement) {
+    if (target.dataset['select'] === 'record-year') {
+      setState({ recordYearFilter: target.value }, target.id);
+    } else if (target.dataset['select'] === 'record-language') {
+      setState({ recordLanguageFilter: target.value }, target.id);
+    }
+  }
+});
+
+// Isolated drag-and-drop for per-record .diff verification boxes
+// Stops propagation so the global JSON snapshot dropzone never hijacks .diff drops.
+appRoot.addEventListener('dragenter', (event) => {
+  const dropzone = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-diff-dropzone]');
+  if (!dropzone || !event.dataTransfer?.types.includes('Files')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const recordId = dropzone.dataset['diffDropzone'] ?? null;
+  if (recordId && state.draggingDiffRecordId !== recordId) {
+    setState({ draggingDiffRecordId: recordId, isDraggingFile: false });
+  }
+});
+
+appRoot.addEventListener('dragover', (event) => {
+  const dropzone = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-diff-dropzone]');
+  if (!dropzone || !event.dataTransfer?.types.includes('Files')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.dataTransfer.dropEffect = 'copy';
+});
+
+appRoot.addEventListener('dragleave', (event) => {
+  const dropzone = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-diff-dropzone]');
+  if (!dropzone) return;
+  const related = event.relatedTarget as Node | null;
+  if (related && dropzone.contains(related)) return;
+  event.stopPropagation();
+  if (state.draggingDiffRecordId !== null) {
+    setState({ draggingDiffRecordId: null });
+  }
+});
+
+appRoot.addEventListener('drop', (event) => {
+  const dropzone = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-diff-dropzone]');
+  if (!dropzone) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dragDepth = 0;
+  const recordId = dropzone.dataset['diffDropzone'];
+  const file = event.dataTransfer?.files?.[0];
+  if (state.draggingDiffRecordId !== null || state.isDraggingFile) {
+    setState({ draggingDiffRecordId: null, isDraggingFile: false });
+  }
+  if (recordId && file) {
+    void checkLocalDiffFile(recordId, file);
   }
 });
 

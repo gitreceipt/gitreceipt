@@ -179,6 +179,10 @@ export interface UiCopy {
     readonly recordsTitle: string;
     readonly recordsMeta: string;
     readonly searchPlaceholder: string;
+    readonly allYears: string;
+    readonly allLanguages: string;
+    readonly yearFilterAria: string;
+    readonly languageFilterAria: string;
     readonly filterAll: (n: number) => string;
     readonly filterReceipt: (n: number) => string;
     readonly filterArchived: (n: number) => string;
@@ -220,6 +224,17 @@ export interface UiCopy {
     readonly merkleSignedRootRole: string;
     readonly merkleOk: string;
     readonly merkleFail: string;
+    readonly diffSectionTitle: string;
+    readonly diffDropHint: string;
+    readonly diffChooseBtn: string;
+    readonly diffMatchVerdict: string;
+    readonly diffMismatchVerdict: string;
+    readonly diffClearBtn: string;
+    readonly diffAlgoMatch: string;
+    readonly diffAlgoMismatch: string;
+    readonly diffComputedLabel: string;
+    readonly diffExpectedLabel: string;
+    readonly diffNonHashedNote: (status: string) => string;
   };
   readonly footer: {
     readonly summary: string;
@@ -461,6 +476,10 @@ const EN_COPY: UiCopy = {
     recordsTitle: 'External Merged PRs',
     recordsMeta: 'Select any record to inspect its Merkle path & commit receipt',
     searchPlaceholder: 'Filter by repo, title, or PR #…',
+    allYears: 'All years',
+    allLanguages: 'All languages',
+    yearFilterAria: 'Filter pull requests by merge year',
+    languageFilterAria: 'Filter pull requests by repository language',
     filterAll: (n) => `All (${n})`,
     filterReceipt: (n) => `GPG receipt (${n})`,
     filterArchived: (n) => `Archived (${n})`,
@@ -503,6 +522,18 @@ const EN_COPY: UiCopy = {
     merkleSignedRootRole: 'Signed root',
     merkleOk: 'RFC 6962 inclusion proof verified against signed Ledger Head',
     merkleFail: 'RFC 6962 inclusion proof failed against signed Ledger Head',
+    diffSectionTitle: 'Verify local .diff patch',
+    diffDropHint: 'Drop a local .diff or .patch file here — bytes are hashed locally and never leave your browser.',
+    diffChooseBtn: 'Choose .diff file…',
+    diffMatchVerdict: 'All 3 digests match',
+    diffMismatchVerdict: 'Digest mismatch',
+    diffClearBtn: 'Clear',
+    diffAlgoMatch: 'match',
+    diffAlgoMismatch: 'mismatch',
+    diffComputedLabel: 'computed',
+    diffExpectedLabel: 'expected',
+    diffNonHashedNote: (status) =>
+      `No diff digests were captured for this PR (diffStatus: ${status}); statement uses gitCommit digest fallback only.`,
   },
   footer: {
     summary: 'GitReceipt · Static client-side verification · Zero analytics · Zero server storage',
@@ -744,6 +775,10 @@ const ZH_COPY: UiCopy = {
     recordsTitle: '外部已合并 PR 记录',
     recordsMeta: '点击任意记录展开 RFC 6962 Merkle 证明路径与 GPG 回执详情',
     searchPlaceholder: '按仓库名、标题或 PR 编号筛选…',
+    allYears: '全部年份',
+    allLanguages: '全部语言',
+    yearFilterAria: '按合并年份筛选 PR',
+    languageFilterAria: '按仓库语言筛选 PR',
     filterAll: (n) => `全部 (${n})`,
     filterReceipt: (n) => `含 GPG 回执 (${n})`,
     filterArchived: (n) => `已归档 (${n})`,
@@ -785,6 +820,18 @@ const ZH_COPY: UiCopy = {
     merkleSignedRootRole: '已签 Merkle 根',
     merkleOk: 'RFC 6962 Merkle 包含证明与已签账本头完全匹配',
     merkleFail: 'RFC 6962 Merkle 包含证明与已签账本头不匹配',
+    diffSectionTitle: '核对本地 .diff 补丁',
+    diffDropHint: '拖入或选择本地 .diff / .patch 文件——三重哈希仅在浏览器本地计算，文件不会上传。',
+    diffChooseBtn: '选择 .diff 文件…',
+    diffMatchVerdict: '三重摘要全部匹配',
+    diffMismatchVerdict: '摘要不匹配',
+    diffClearBtn: '清除',
+    diffAlgoMatch: '匹配',
+    diffAlgoMismatch: '不匹配',
+    diffComputedLabel: '实测',
+    diffExpectedLabel: '预期',
+    diffNonHashedNote: (status) =>
+      `此 PR 采集时未记录补丁 diff 哈希（diffStatus: ${status}），声明仅使用 gitCommit 提交摘要回退承诺。`,
   },
   footer: {
     summary: 'GitReceipt · 纯前端静态验证 · 零统计埋点 · 零服务端存储',

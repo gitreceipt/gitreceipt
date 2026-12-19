@@ -1,6 +1,7 @@
 import type { ThemeName } from '@gitreceipt/protocol';
 
 import { renderBarcodeSvg, renderSawtoothEdgeSvg, formatSnapshotCode } from '../lib/barcode.js';
+import type { LocalDiffCheckEntry } from '../lib/diff-verify.js';
 import {
   buildBlockstreamBlockUrl,
   buildGitHubPrUrl,
@@ -27,11 +28,16 @@ import {
   LLMS_INSTALL_SHA256,
   PROTOCOL_V02_URL,
 } from '../lib/quickstart.js';
+import {
+  extractRecordFilterOptions,
+  filterVerificationRecords,
+} from '../lib/record-filters.js';
 import { renderLiveThemeSpecimen, THEME_SPECIMENS } from '../lib/specimen.js';
 import { deduplicateWarnings } from '../lib/warnings.js';
 import type {
   LoadedArtifact,
   OverallGrade,
+  RecordDisplayMeta,
   StepId,
   VerificationReport,
   VerificationSessionResult,
@@ -59,6 +65,10 @@ export interface AppState {
   readonly expandedRecords: ReadonlySet<string>;
   readonly recordQuery: string;
   readonly recordFilter: RecordFilterMode;
+  readonly recordYearFilter: string;
+  readonly recordLanguageFilter: string;
+  readonly diffChecksByRecordId: Readonly<Record<string, LocalDiffCheckEntry>>;
+  readonly draggingDiffRecordId: string | null;
   readonly copiedKey: string | null;
   readonly isDraggingFile: boolean;
 }
@@ -1006,6 +1016,107 @@ function renderMerkleTraceHtml(
   `;
 }
 
+function renderDiffVerifySection(
+  state: AppState,
+  recordId: string,
+  meta: RecordDisplayMeta | undefined,
+  copy: UiCopy,
+): string {
+  const statement = meta?.recordEnvelope?.statement ?? null;
+  const diffStatus = statement?.predicate.pullRequest.diffStatus ?? 'unavailable';
+
+  if (diffStatus !== 'hashed' || statement === null) {
+    return `
+      <div class="drawer-section">
+        <h3 class="drawer-section-title">${escapeHtml(copy.report.diffSectionTitle)}</h3>
+        <div class="diff-non-hashed-note">${escapeHtml(copy.report.diffNonHashedNote(diffStatus))}</div>
+      </div>
+    `;
+  }
+
+  const check = state.diffChecksByRecordId[recordId];
+  const isDragging = state.draggingDiffRecordId === recordId;
+  const inputId = `diff-file-input-${recordId}`;
+
+  const algoRows = check
+    ? (
+        [
+          { key: 'sha256', label: 'SHA-256' },
+          { key: 'sha384', label: 'SHA-384' },
+          { key: 'sha3_256', label: 'SHA3-256' },
+        ] as const
+      )
+        .map(({ key, label }) => {
+          const mismatched = check.result.mismatchedAlgorithms.includes(key);
+          const computedHash = check.result.computed[key];
+          const expectedHash =
+            'sha256' in check.result.expected ? check.result.expected[key] : null;
+          return `
+            <li class="diff-algo-row">
+              <span class="diff-algo-name">${label}</span>
+              <span class="diff-algo-badge ${mismatched ? 'is-fail' : 'is-ok'}">${escapeHtml(mismatched ? copy.report.diffAlgoMismatch : copy.report.diffAlgoMatch)}</span>
+              <div class="diff-algo-hashes">
+                <span>${escapeHtml(copy.report.diffComputedLabel)}: ${escapeHtml(computedHash)}</span>
+                ${
+                  mismatched && expectedHash
+                    ? `<span class="diff-algo-expected">${escapeHtml(copy.report.diffExpectedLabel)}: ${escapeHtml(expectedHash)}</span>`
+                    : ''
+                }
+              </div>
+            </li>
+          `;
+        })
+        .join('')
+    : '';
+
+  return `
+    <div class="drawer-section">
+      <h3 class="drawer-section-title">${escapeHtml(copy.report.diffSectionTitle)}</h3>
+      <div
+        class="diff-verify-box ${isDragging ? 'is-dragover' : ''}"
+        data-diff-dropzone="${escapeHtml(recordId)}"
+      >
+        <div class="diff-verify-prompt">
+          <p class="diff-verify-hint">${escapeHtml(copy.report.diffDropHint)}</p>
+          <label class="btn-secondary" for="${escapeHtml(inputId)}">
+            ${icon('upload', '', 13)} ${escapeHtml(copy.report.diffChooseBtn)}
+          </label>
+          <input
+            id="${escapeHtml(inputId)}"
+            class="sr-only"
+            type="file"
+            accept=".diff,.patch,text/plain,text/x-diff,text/x-patch"
+            data-input="diff-file"
+            data-record-id="${escapeHtml(recordId)}"
+          />
+        </div>
+        ${
+          check
+            ? `<div class="diff-result-head" aria-live="polite">
+                <div>
+                  <div class="diff-verdict ${check.result.status === 'match' ? 'is-ok' : 'is-fail'}">
+                    ${icon(check.result.status === 'match' ? 'check-circle' : 'x-circle', '', 14)}
+                    <span>${escapeHtml(check.result.status === 'match' ? copy.report.diffMatchVerdict : copy.report.diffMismatchVerdict)}</span>
+                  </div>
+                  <div class="diff-file-meta">${escapeHtml(check.fileName)} · ${formatInt(check.byteLength)} B</div>
+                </div>
+                <button
+                  type="button"
+                  class="btn-secondary"
+                  data-action="clear-diff-check"
+                  data-record-id="${escapeHtml(recordId)}"
+                >
+                  ${escapeHtml(copy.report.diffClearBtn)}
+                </button>
+              </div>
+              <ul class="diff-algo-list">${algoRows}</ul>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+}
+
 function renderRecordDrawer(
   state: AppState,
   recReport: VerificationReport,
@@ -1140,6 +1251,8 @@ function renderRecordDrawer(
         <h3 class="drawer-section-title">${escapeHtml(copy.report.merkleTitle)}</h3>
         ${renderMerkleTraceHtml(merkleTrace, state.copiedKey, copy)}
       </div>
+
+      ${renderDiffVerifySection(state, recReport.recordId, meta, copy)}
     </div>
   `;
 }
@@ -1149,22 +1262,14 @@ function renderRecordsBox(state: AppState, copy: UiCopy): string {
   if (!session) return '';
 
   const allRecords = session.report.records;
-  const query = state.recordQuery.trim().toLowerCase();
-
-  const filtered = allRecords.filter((rec) => {
-    const meta = session.recordMetaById[rec.recordId];
-    if (state.recordFilter === 'receipt' && rec.dimensions.originReceipt.status !== 'verified') {
-      return false;
-    }
-    if (state.recordFilter === 'archived' && rec.dimensions.upstreamStatus.status !== 'archived') {
-      return false;
-    }
-    if (state.recordFilter === 'gone' && rec.dimensions.upstreamStatus.status !== 'gone') {
-      return false;
-    }
-    if (!query) return true;
-    const hay = `${meta?.repoFullName ?? ''} #${meta?.prNumber ?? ''} ${meta?.title ?? ''} ${rec.recordId}`.toLowerCase();
-    return hay.includes(query);
+  const facets = extractRecordFilterOptions(allRecords, session.recordMetaById);
+  const filtered = filterVerificationRecords({
+    records: allRecords,
+    recordMetaById: session.recordMetaById,
+    query: state.recordQuery,
+    statusFilter: state.recordFilter,
+    yearFilter: state.recordYearFilter,
+    languageFilter: state.recordLanguageFilter,
   });
 
   const showFilterBar = allRecords.length > 1;
@@ -1197,6 +1302,38 @@ function renderRecordsBox(state: AppState, copy: UiCopy): string {
                   placeholder="${escapeHtml(copy.report.searchPlaceholder)}"
                   data-input="record-search"
                 />
+              </div>
+              <div class="records-facets">
+                <label class="sr-only" for="records-year-select">${escapeHtml(copy.report.yearFilterAria)}</label>
+                <select
+                  id="records-year-select"
+                  class="records-select"
+                  data-select="record-year"
+                  aria-label="${escapeHtml(copy.report.yearFilterAria)}"
+                >
+                  <option value="">${escapeHtml(copy.report.allYears)}</option>
+                  ${facets.years
+                    .map(
+                      (year) =>
+                        `<option value="${escapeHtml(year)}"${state.recordYearFilter === year ? ' selected' : ''}>${escapeHtml(year)}</option>`,
+                    )
+                    .join('')}
+                </select>
+                <label class="sr-only" for="records-lang-select">${escapeHtml(copy.report.languageFilterAria)}</label>
+                <select
+                  id="records-lang-select"
+                  class="records-select"
+                  data-select="record-language"
+                  aria-label="${escapeHtml(copy.report.languageFilterAria)}"
+                >
+                  <option value="">${escapeHtml(copy.report.allLanguages)}</option>
+                  ${facets.languages
+                    .map(
+                      (lang) =>
+                        `<option value="${escapeHtml(lang)}"${state.recordLanguageFilter === lang ? ' selected' : ''}>${escapeHtml(lang)}</option>`,
+                    )
+                    .join('')}
+                </select>
               </div>
               <div class="filter-group" role="group" aria-label="Filter records by status">
                 <button type="button" class="filter-chip" data-action="set-record-filter" data-filter="all" aria-pressed="${state.recordFilter === 'all'}">
