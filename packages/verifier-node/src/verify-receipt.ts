@@ -34,6 +34,21 @@ export interface OriginReceiptVerificationResult {
   readonly warnings: readonly string[];
 }
 
+const REJECTED_PGP_HASH_ALGORITHMS = new Set<number>([
+  openpgp.enums.hash.md5,
+  openpgp.enums.hash.sha1,
+  openpgp.enums.hash.ripemd,
+]);
+
+const ALLOWED_PGP_HASH_ALGORITHMS = new Set<number>([
+  openpgp.enums.hash.sha224,
+  openpgp.enums.hash.sha256,
+  openpgp.enums.hash.sha384,
+  openpgp.enums.hash.sha512,
+  openpgp.enums.hash.sha3_256,
+  openpgp.enums.hash.sha3_512,
+]);
+
 interface ParsedWebFlowKey {
   readonly entry: WebFlowPublicKeyEntry;
   readonly key: openpgp.Key;
@@ -172,6 +187,26 @@ export async function verifyOriginReceipt(
   }
 
   const sigPacket = signatureObj.packets[0];
+  const sigType = sigPacket?.signatureType;
+  if (sigType !== openpgp.enums.signature.binary) {
+    return makeInvalidReceiptResult({
+      reason: 'non_binary_pgp_signature',
+      commitSha: receipt.commitSha,
+    });
+  }
+
+  const hashAlgo = sigPacket?.hashAlgorithm;
+  if (
+    typeof hashAlgo !== 'number' ||
+    REJECTED_PGP_HASH_ALGORITHMS.has(hashAlgo) ||
+    !ALLOWED_PGP_HASH_ALGORITHMS.has(hashAlgo)
+  ) {
+    return makeInvalidReceiptResult({
+      reason: 'weak_pgp_hash_algorithm',
+      commitSha: receipt.commitSha,
+    });
+  }
+
   const sigCreated = sigPacket?.created;
   if (!(sigCreated instanceof Date) || Number.isNaN(sigCreated.getTime())) {
     return makeInvalidReceiptResult({
@@ -250,6 +285,9 @@ export async function verifyOriginReceipt(
       signature: signatureObj,
       verificationKeys: matchedKey.key,
       date: sigCreated,
+      config: {
+        rejectHashAlgorithms: REJECTED_PGP_HASH_ALGORITHMS,
+      },
     });
 
     if (verifyResult.signatures.length !== 1 || verifyResult.signatures[0] === undefined) {

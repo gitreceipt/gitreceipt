@@ -513,4 +513,103 @@ describe('v0.2 Full-Proof end-to-end verification on real conformance fixtures',
     expect(goodRec.dimensions.originReceipt.status).toBe('verified');
     expect(goodRec.warnings).not.toContain('ORIGIN_RECEIPT_INVALID');
   });
+
+  it('ignores caller-injected bitcoinBlockHeight/anchorConfirmed in Phase 1 (prevents OTS revocation bypass)', async () => {
+    const release = sandboxPolicy.trustedCollectors[0]!.releases[0]!;
+    const revokedPolicy: AlgorithmPolicy = {
+      ...sandboxPolicy,
+      trustedCollectors: [
+        {
+          workflowRefPrefix: sandboxPolicy.trustedCollectors[0]!.workflowRefPrefix,
+          releases: [
+            {
+              ...release,
+              status: 'revoked',
+              untrustedFromBitcoinHeight: 900000,
+            },
+          ],
+        },
+      ],
+    };
+
+    // Pass untrusted bitcoinBlockHeight/anchorConfirmed via runtime escape hatch on a v0.1 snapshot with NO OTS proof
+    const leakedOptions = {
+      policy: revokedPolicy,
+      offline: true,
+      now: VERIFIED_AT,
+      bitcoinBlockHeight: 850000,
+      anchorConfirmed: true,
+    } as unknown as Parameters<typeof verifySnapshotBundle>[1];
+
+    const snapReport = await verifySnapshotBundle(sandboxSnapshotV01, leakedOptions);
+    expect(snapReport.overallGrade).toBe('invalid');
+    expect(snapReport.records[0]?.dimensions.collectorIntegrity.status).toBe('fail');
+    expect(snapReport.records[0]?.dimensions.collectorIntegrity.reason).toBe('revoked_collector');
+
+    const baseExport: SingleRecordExport = JSON.parse(
+      readFileSync(
+        resolve(conformanceDir, 'exports', 'PR_kwDOKMOiQ88AAAABX2a_DA.export.json'),
+        'utf8',
+      ),
+    );
+    const expReport = await verifySingleRecordExport(baseExport, leakedOptions);
+    expect(expReport.overallGrade).toBe('invalid');
+    expect(expReport.dimensions.collectorIntegrity.status).toBe('fail');
+    expect(expReport.dimensions.collectorIntegrity.reason).toBe('revoked_collector');
+  });
+
+  it('fails closed on orphan/corrupted receipts and misnamed disk Bitcoin header files', async () => {
+    // 1. Orphan forged receipt injected into snapshot.receipts
+    const orphanSnapshot: SnapshotBundle = {
+      ...sandboxSnapshotV01,
+      schema: SCHEMA_URIS.snapshotBundleV02,
+      receipts: [
+        {
+          schema: SCHEMA_URIS.originReceipt,
+          recordId: 'PR_ORPHAN_FORGED',
+          commitSha: 'a'.repeat(40),
+          payload: 'forged',
+          signature: 'forged',
+        },
+      ],
+    };
+    const orphanReport = await verifySnapshotBundle(orphanSnapshot, {
+      policy: sandboxPolicy,
+      offline: true,
+      now: VERIFIED_AT,
+    });
+    expect(orphanReport.overallGrade).toBe('invalid');
+    expect(orphanReport.warnings).toContain('ORIGIN_RECEIPT_INVALID');
+
+    // 2. Corrupted JSON receipt file dropped into ledger/receipts/
+    const dir1 = createTempDir();
+    cpSync(sandboxLedgerDir, dir1, { recursive: true });
+    mkdirSync(join(dir1, 'ledger', 'receipts'), { recursive: true });
+    writeFileSync(join(dir1, 'ledger', 'receipts', 'PR_CORRUPT_ORPHAN.json'), '{not-json');
+    const corruptDiskReport = await verifyLedgerDirectory(dir1, {
+      policy: sandboxPolicy,
+      offline: true,
+      now: VERIFIED_AT,
+    });
+    expect(corruptDiskReport.overallGrade).toBe('invalid');
+    expect(corruptDiskReport.warnings).toContain('ORIGIN_RECEIPT_INVALID');
+
+    // 3. Misnamed Bitcoin block header file on disk (height 920000 stored at 999999.json)
+    const dir2 = createTempDir();
+    cpSync(sandboxLedgerDir, dir2, { recursive: true });
+    mkdirSync(join(dir2, 'proofs', 'headers'), { recursive: true });
+    writeFileSync(join(dir2, 'proofs', 'head-1.ots'), CONFIRMED_TEST_OTS_BYTES);
+    writeFileSync(
+      join(dir2, 'proofs', 'headers', '999999.json'),
+      JSON.stringify(CONFIRMED_TEST_HEADER, null, 2),
+    );
+    const misnamedHeaderReport = await verifyLedgerDirectory(dir2, {
+      policy: sandboxPolicy,
+      offline: true,
+      now: VERIFIED_AT,
+    });
+    expect(misnamedHeaderReport.overallGrade).toBe('invalid');
+    expect(misnamedHeaderReport.records[0]?.dimensions.temporalAnchor.status).toBe('invalid');
+    expect(misnamedHeaderReport.warnings).toContain('TEMPORAL_ANCHOR_INVALID');
+  });
 });

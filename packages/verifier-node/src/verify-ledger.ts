@@ -78,7 +78,9 @@ export interface DiffVerificationResult {
   readonly note: string;
 }
 
-export interface VerifyLedgerOptions extends VerifyHeadOptions, VerifyTemporalAnchorOptions {
+export interface VerifyLedgerOptions
+  extends Omit<VerifyHeadOptions, 'bitcoinBlockHeight' | 'anchorConfirmed'>,
+    VerifyTemporalAnchorOptions {
   /** Optional locally pinned earlier Ledger Head envelope (`--pin-head`) for rollback/shrinkage detection. */
   readonly pinnedHead?: LedgerHeadEnvelope;
 }
@@ -296,6 +298,8 @@ function checkPinnedHeadConsistency(params: {
 
   const pinnedResult = verifyLedgerHeadBundle(pinnedHead, {
     ...options,
+    bitcoinBlockHeight: null,
+    anchorConfirmed: false,
     expectedContributorUserId:
       options.expectedContributorUserId ?? currentHeadStatement.predicate.contributorUserId,
   });
@@ -546,8 +550,12 @@ async function verifyParsedProofDomain(
 ): Promise<SnapshotVerificationReport> {
   const verifiedAt = resolveVerifiedAt(options.now);
 
-  // Phase 1: Verify Ledger Head Sigstore bundle & decode Head statement (without confirmed anchor yet)
-  let headVerification = verifyLedgerHeadBundle(domain.head, options);
+  // Phase 1: Verify Ledger Head Sigstore bundle & decode Head statement (never inherit caller-supplied anchor height)
+  let headVerification = verifyLedgerHeadBundle(domain.head, {
+    ...options,
+    bitcoinBlockHeight: null,
+    anchorConfirmed: false,
+  });
 
   // Phase 2: Verify OpenTimestamps temporal anchor (if present) for the decoded head
   let temporalAnchorResult: TemporalAnchorVerificationResult = makeDefaultMissingAnchorResult();
@@ -731,9 +739,18 @@ async function verifyParsedProofDomain(
   const sortedRecords = [...domain.records].sort((a, b) =>
     compareCodeUnits(a.recordId, b.recordId),
   );
+  const recordIdsInSnapshot = new Set<string>(sortedRecords.map((r) => r.recordId));
   const recordReports: VerificationReport[] = [];
   const receiptWarningsForSnapshot: string[] = [];
   let anyReceiptInvalid = false;
+
+  // Fail closed on any orphan or malformed receipt not matched to a record in this snapshot.
+  for (const [receiptRecordId, slot] of domain.receiptsByRecordId.entries()) {
+    if (slot.kind === 'invalid' || !recordIdsInSnapshot.has(receiptRecordId)) {
+      anyReceiptInvalid = true;
+      receiptWarningsForSnapshot.push('ORIGIN_RECEIPT_INVALID');
+    }
+  }
 
   for (const record of sortedRecords) {
     if (record.statement === null) {
@@ -1198,6 +1215,13 @@ function readDiskAnchorInput(
           preError: `invalid_header_schema:${filename}`,
         };
       }
+      if (filename !== `${parsed.data.height}.json`) {
+        return {
+          otsBytes: null,
+          headers: [],
+          preError: `header_filename_height_mismatch:${filename}`,
+        };
+      }
       headers.push(parsed.data);
     }
   }
@@ -1359,7 +1383,11 @@ export async function verifySingleRecordExportDetailed(
   }
 
   const exportData = parsed.data;
-  let headVerification = verifyLedgerHeadBundle(exportData.head, options);
+  let headVerification = verifyLedgerHeadBundle(exportData.head, {
+    ...options,
+    bitcoinBlockHeight: null,
+    anchorConfirmed: false,
+  });
 
   // Verify optional OTS temporal anchor on the exported head
   let temporalAnchorResult: TemporalAnchorVerificationResult = makeDefaultMissingAnchorResult();

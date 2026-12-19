@@ -186,6 +186,83 @@ describe('verifyOriginReceipt (GitHub web-flow OpenPGP + Git SHA-1 commit bindin
     expect(res.warnings).toEqual(['ORIGIN_RECEIPT_INVALID']);
   });
 
+  it('rejects canonical-text OpenPGP signatures (0x01) and weak hash algorithms (SHA-1)', async () => {
+    const { privateKey: armoredPriv } = await openpgp.generateKey({
+      type: 'rsa',
+      rsaBits: 2048,
+      userIDs: [{ name: 'Test', email: 'test@example.com' }],
+    });
+    const privateKey = await openpgp.readPrivateKey({ armoredKey: armoredPriv });
+
+    const payload = [
+      `tree ${'c'.repeat(40)}`,
+      `parent ${'d'.repeat(40)}`,
+      'author Test <test@example.com> 1766000000 +0000',
+      'committer GitHub <noreply@github.com> 1766000000 +0000',
+      '',
+      'Test commit\n',
+    ].join('\n');
+
+    // 1. Canonical text signature (signatureType === 0x01)
+    const textMsg = await openpgp.createMessage({ text: payload });
+    const textSig = String(
+      await openpgp.sign({
+        message: textMsg,
+        signingKeys: privateKey,
+        detached: true,
+      }),
+    ).replace(/\r\n/g, '\n');
+    const textCommitSha = computeGitCommitSha1(reconstructSignedGitCommit(payload, textSig));
+    const textRes = await verifyOriginReceipt({
+      receipt: {
+        schema: SCHEMA_URIS.originReceipt,
+        recordId: 'PR_TEXT_SIG',
+        commitSha: textCommitSha,
+        payload,
+        signature: textSig,
+      },
+      recordId: 'PR_TEXT_SIG',
+      expectedMergeCommitSha: textCommitSha,
+    });
+    expect(textRes.dimension.status).toBe('invalid');
+    expect(textRes.dimension.reason).toBe('non_binary_pgp_signature');
+    expect(textRes.warnings).toEqual(['ORIGIN_RECEIPT_INVALID']);
+
+    // 2. Weak SHA-1 hash signature (binary type 0x00, hashAlgorithm = SHA-1 on real v4 signature packet)
+    const realValid = loadCommitReceipt('github-commit-pr667-rsa4096.json', 'PR_SHA1_SIG');
+    const parsedRealSig = await openpgp.readSignature({ armoredSignature: realValid.signature });
+    const rawSigBytes = new Uint8Array(parsedRealSig.write());
+    // Packet tag 2 + length header -> locate v4 signature body [0x04, 0x00, 0x01, 0x08] and change hashAlgo 0x08 -> 0x02 (SHA-1)
+    const v4HeaderOffset = rawSigBytes.findIndex(
+      (_, i) =>
+        rawSigBytes[i] === 0x04 &&
+        rawSigBytes[i + 1] === 0x00 &&
+        rawSigBytes[i + 2] === 0x01 &&
+        rawSigBytes[i + 3] === 0x08,
+    );
+    expect(v4HeaderOffset).toBeGreaterThanOrEqual(0);
+    rawSigBytes[v4HeaderOffset + 3] = openpgp.enums.hash.sha1;
+    const mutatedSig = await openpgp.readSignature({ binarySignature: rawSigBytes });
+    const sha1Sig = mutatedSig.armor().replace(/\r\n/g, '\n');
+    const sha1CommitSha = computeGitCommitSha1(
+      reconstructSignedGitCommit(realValid.payload, sha1Sig),
+    );
+    const sha1Res = await verifyOriginReceipt({
+      receipt: {
+        schema: SCHEMA_URIS.originReceipt,
+        recordId: 'PR_SHA1_SIG',
+        commitSha: sha1CommitSha,
+        payload: realValid.payload,
+        signature: sha1Sig,
+      },
+      recordId: 'PR_SHA1_SIG',
+      expectedMergeCommitSha: sha1CommitSha,
+    });
+    expect(sha1Res.dimension.status).toBe('invalid');
+    expect(sha1Res.dimension.reason).toBe('weak_pgp_hash_algorithm');
+    expect(sha1Res.warnings).toEqual(['ORIGIN_RECEIPT_INVALID']);
+  });
+
   it('respects algorithm policy revocation/sunset on rsa-2048-pgp receipts', async () => {
     const legacy = loadCommitReceipt('github-commit-cli-legacy-rsa2048.json', 'PR_LEGACY');
     const revokedPolicy: AlgorithmPolicy = {
