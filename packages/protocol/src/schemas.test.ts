@@ -458,6 +458,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
       excludeRepoIds: [],
       includeStatsOnly: true,
       showStats: false,
+      includeOriginReceipt: true,
     });
   });
 
@@ -491,6 +492,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
       excludeRepoIds: [10, 42, 300],
       includeStatsOnly: false,
       showStats: true,
+      includeOriginReceipt: true,
     });
   });
 
@@ -803,6 +805,9 @@ describe('exportJsonSchemas', () => {
       'tombstone',
       'ledgerHeadEnvelope',
       'snapshotBundle',
+      'singleRecordExport',
+      'bitcoinBlockHeader',
+      'originReceipt',
       'algorithmPolicy',
     ] as const;
 

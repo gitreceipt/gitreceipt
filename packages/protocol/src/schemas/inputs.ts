@@ -36,6 +36,7 @@ export const SyncWorkflowInputsSchema = z
     excludeRepoIds: z.array(z.number().int().positive()).default([]),
     includeStatsOnly: z.boolean().default(true),
     showStats: z.boolean().default(false),
+    includeOriginReceipt: z.boolean().default(true),
   })
   .strict();
 
@@ -97,5 +98,10 @@ export function parseSyncWorkflowInputsFromEnv(
       'include_stats_only',
     ),
     showStats: parseStrictBoolean(env['INPUT_SHOW_STATS'], false, 'show_stats'),
+    includeOriginReceipt: parseStrictBoolean(
+      env['INPUT_INCLUDE_ORIGIN_RECEIPT'],
+      true,
+      'include_origin_receipt',
+    ),
   });
 }

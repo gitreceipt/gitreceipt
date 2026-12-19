@@ -5,6 +5,7 @@ import { ThemeNameSchema } from './inputs.js';
 import {
   AuthorAssociationSchema,
   CaptureModeSchema,
+  GitCommitShaSchema,
   GitHubPrStatementSchema,
   IsoTimestampSchema,
   Sha256HexSchema,
@@ -296,13 +297,60 @@ export const LedgerHeadEnvelopeSchema = z
   .strict();
 export type LedgerHeadEnvelope = z.infer<typeof LedgerHeadEnvelopeSchema>;
 
+export const BitcoinBlockHeaderRecordSchema = z
+  .object({
+    schema: z.literal(SCHEMA_URIS.bitcoinHeader).optional(),
+    height: z.number().int().min(0),
+    headerHex: z
+      .string()
+      .regex(/^[0-9a-f]{160}$/, 'Expected 160-char lowercase hex (80-byte Bitcoin block header)'),
+    blockHash: Sha256HexSchema,
+  })
+  .strict();
+export type BitcoinBlockHeaderRecord = z.infer<typeof BitcoinBlockHeaderRecordSchema>;
+
+export const HeadProofEntrySchema = z
+  .object({
+    headSeq: z.number().int().positive(),
+    headDigest: Sha256HexSchema,
+    otsBase64: z.string().min(1),
+    status: z.enum(['pending', 'confirmed']).optional(),
+    bitcoinBlockHeight: z.number().int().min(0).nullable().optional(),
+  })
+  .strict();
+export type HeadProofEntry = z.infer<typeof HeadProofEntrySchema>;
+
+export const SnapshotProofsSchema = z
+  .object({
+    heads: z.array(HeadProofEntrySchema),
+    headers: z.array(BitcoinBlockHeaderRecordSchema).default([]),
+  })
+  .strict();
+export type SnapshotProofs = z.infer<typeof SnapshotProofsSchema>;
+
+export const OriginReceiptFileSchema = z
+  .object({
+    schema: z.literal(SCHEMA_URIS.originReceipt),
+    recordId: z.string().min(1),
+    commitSha: GitCommitShaSchema,
+    payload: z.string().min(1),
+    signature: z.string().min(1),
+  })
+  .strict();
+export type OriginReceiptFile = z.infer<typeof OriginReceiptFileSchema>;
+
 /**
- * Downloadable offline snapshot bundle (`ledger/snapshot-bundle.json`, Addendum IV §2).
- * Contains only the signed proof domain; NEVER embeds trust roots or algorithm policy.
+ * Downloadable offline snapshot bundle (`ledger/snapshot-bundle.json`, v0.1 & v0.2).
+ * Contains the signed proof domain plus optional unsigned self-authenticating
+ * OTS proofs (`proofs`) and GitHub web-flow origin receipts (`receipts`).
+ * NEVER embeds trust roots or algorithm policy.
  */
 export const SnapshotBundleSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.snapshotBundle),
+    schema: z.union([
+      z.literal(SCHEMA_URIS.snapshotBundle),
+      z.literal(SCHEMA_URIS.snapshotBundleV02),
+    ]),
     format: z.literal('snapshot'),
     generatedAt: IsoTimestampSchema,
     head: LedgerHeadEnvelopeSchema,
@@ -311,13 +359,18 @@ export const SnapshotBundleSchema = z
     leaves: LeavesFileSchema,
     tombstones: z.array(TombstoneSchema),
     records: z.array(RecordEnvelopeSchema),
+    proofs: SnapshotProofsSchema.optional(),
+    receipts: z.array(OriginReceiptFileSchema).optional(),
   })
   .strict();
 export type SnapshotBundle = z.infer<typeof SnapshotBundleSchema>;
 
 export const SingleRecordExportSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.singleRecordExport),
+    schema: z.union([
+      z.literal(SCHEMA_URIS.singleRecordExport),
+      z.literal(SCHEMA_URIS.singleRecordExportV02),
+    ]),
     format: z.literal('single-record'),
     exportedAt: IsoTimestampSchema,
     head: LedgerHeadEnvelopeSchema,
@@ -325,6 +378,9 @@ export const SingleRecordExportSchema = z
     leafIndex: z.number().int().min(0),
     treeSize: z.number().int().positive(),
     merklePath: z.array(Sha256HexSchema),
+    headProof: HeadProofEntrySchema.optional(),
+    blockHeader: BitcoinBlockHeaderRecordSchema.optional(),
+    receipt: OriginReceiptFileSchema.optional(),
   })
   .strict();
 export type SingleRecordExport = z.infer<typeof SingleRecordExportSchema>;
@@ -339,11 +395,47 @@ export const LedgerHeadStatusSchema = z.enum([
   'shrunk',
   'missing',
 ]);
+export type LedgerHeadStatus = z.infer<typeof LedgerHeadStatusSchema>;
+
+export const OverallGradeSchema = z.enum([
+  'verified',
+  'strong',
+  'partial',
+  'historical_valid',
+  'invalid',
+]);
+export type OverallGrade = z.infer<typeof OverallGradeSchema>;
+
+export const TemporalAnchorStatusSchema = z.enum([
+  'confirmed',
+  'confirmed_offline',
+  'pending',
+  'missing',
+  'invalid',
+  'fail',
+]);
+export type TemporalAnchorStatus = z.infer<typeof TemporalAnchorStatusSchema>;
+
+export const BlockHeaderSourceSchema = z.enum([
+  'offline_spv',
+  'offline_pow',
+  'public_esplora_api',
+  'unverified_header',
+]);
+export type BlockHeaderSource = z.infer<typeof BlockHeaderSourceSchema>;
+
+export const OriginReceiptStatusSchema = z.enum([
+  'verified',
+  'absent',
+  'invalid',
+  'fail',
+]);
+export type OriginReceiptStatus = z.infer<typeof OriginReceiptStatusSchema>;
 
 export const VerificationReportSchema = z
   .object({
     recordId: z.string().min(1),
-    overallGrade: z.enum(['strong', 'partial', 'historical_valid', 'invalid']),
+    overallGrade: OverallGradeSchema,
     verifiedAt: IsoTimestampSchema,
     claimScope: z.literal('snapshot_membership'),
     ledger: z
@@ -388,21 +480,23 @@ export const VerificationReportSchema = z
           .strict(),
         temporalAnchor: z
           .object({
-            status: z.enum(['confirmed', 'pending', 'missing', 'fail']),
-            bitcoinBlockHeight: z.number().int().positive().nullable(),
+            status: TemporalAnchorStatusSchema,
+            bitcoinBlockHeight: z.number().int().min(0).nullable(),
             bitcoinBlockTime: IsoTimestampSchema.nullable(),
             coversFullBundle: z.boolean(),
-            blockHeaderSource: z.enum([
-              'offline_spv',
-              'public_esplora_api',
-              'unverified_header',
-            ]),
+            blockHeaderSource: BlockHeaderSourceSchema,
+            bitcoinBlockHash: Sha256HexSchema.nullable().optional(),
+            confirmedExplorers: z.array(z.string()).optional(),
+            pendingCalendars: z.array(z.string()).optional(),
           })
           .strict(),
         originReceipt: z
           .object({
-            status: z.enum(['verified', 'absent', 'fail']),
+            status: OriginReceiptStatusSchema,
             type: z.enum(['github-web-flow-gpg', 'none']),
+            keyFingerprint: z.string().nullable().optional(),
+            commitSha: GitCommitShaSchema.nullable().optional(),
+            reason: z.string().nullable().optional(),
           })
           .strict(),
         upstreamStatus: z
@@ -423,7 +517,7 @@ export const SnapshotVerificationReportSchema = z
   .object({
     verifiedAt: IsoTimestampSchema,
     claimScope: z.literal('snapshot_membership'),
-    overallGrade: z.enum(['strong', 'partial', 'historical_valid', 'invalid']),
+    overallGrade: OverallGradeSchema,
     ledger: z
       .object({
         headStatus: LedgerHeadStatusSchema,

@@ -7,6 +7,23 @@
 
 export const PROTOCOL_VERSION = '0.1' as const;
 export const PROTOCOL_PROFILE = 'v0.1-lite' as const;
+export const PROTOCOL_V02_VERSION = '0.2' as const;
+export const PROTOCOL_V02_PROFILE = 'v0.2-full-proof' as const;
+export const VERIFIER_BASE_URL = 'https://gitreceipt.github.io/gitreceipt/' as const;
+
+export const DEFAULT_OTS_CALENDARS = [
+  'https://a.pool.opentimestamps.org',
+  'https://b.pool.opentimestamps.org',
+  'https://a.pool.eternitywall.com',
+  'https://ots.btc.catallaxy.com',
+] as const;
+
+export const DEFAULT_BITCOIN_EXPLORERS = [
+  'https://mempool.space/api',
+  'https://blockstream.info/api',
+] as const;
+
+export const OTS_PENDING_WARNING_HOURS = 24 as const;
 
 export const BRAND_NAME = 'GitReceipt' as const;
 export const CLI_COMMAND = 'gitreceipt' as const;
@@ -48,7 +65,11 @@ export const SCHEMA_URIS = {
   statsOnly: 'https://gitreceipt.dev/stats-only/v0.1',
   retainedUnverified: 'https://gitreceipt.dev/retained-unverified/v0.1',
   snapshotBundle: 'https://gitreceipt.dev/snapshot-bundle/v0.1',
+  snapshotBundleV02: 'https://gitreceipt.dev/snapshot-bundle/v0.2',
   singleRecordExport: 'https://gitreceipt.dev/single-record-export/v0.1',
+  singleRecordExportV02: 'https://gitreceipt.dev/single-record-export/v0.2',
+  bitcoinHeader: 'https://gitreceipt.dev/bitcoin-header/v0.2',
+  originReceipt: 'https://gitreceipt.dev/origin-receipt/v0.2',
   policy: 'https://gitreceipt.dev/policy/v0.1',
   githubPrPredicate: 'https://gitreceipt.dev/schemas/github-pr/v0.1',
   ledgerHeadPredicate: 'https://gitreceipt.dev/schemas/ledger-head/v0.1',

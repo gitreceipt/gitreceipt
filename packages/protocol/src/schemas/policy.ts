@@ -4,6 +4,12 @@ import {
   DEFAULT_POLICY_VERSION,
   OFFICIAL_WORKFLOW_REF_PREFIX,
 } from '../constants.js';
+import type {
+  LedgerHeadStatus,
+  OriginReceiptStatus,
+  OverallGrade,
+  TemporalAnchorStatus,
+} from './ledger.js';
 import { GitCommitShaSchema } from './statement.js';
 
 export const SignatureAlgoPolicySchema = z
@@ -106,6 +112,12 @@ export function evaluateCollectorTrust(params: {
   readonly workflowSha: string;
   readonly bitcoinBlockHeight?: number | null;
   /**
+   * Whether `bitcoinBlockHeight` comes from an online-confirmed Bitcoin anchor (`status === 'confirmed'`).
+   * Unconfirmed or offline-PoW-only headers MUST pass `false` so revocation cannot be bypassed offline.
+   * Defaults to `true` when omitted for backward compatibility with direct height callers.
+   */
+  readonly anchorConfirmed?: boolean;
+  /**
    * Optional current runner OIDC identity (for Day-2 collector self-verification before
    * C_policy lands in the next release; see IMPLEMENTATION_PLAN §2.5).
    */
@@ -177,10 +189,12 @@ export function evaluateCollectorTrust(params: {
     };
   }
 
-  // Revoked semantics (Addendum II §7 & Addendum III §7):
-  // In v0.1-lite without confirmed Bitcoin anchor, revoked collector ALWAYS fails.
-  // In P2 with confirmed anchor strictly before untrustedFromBitcoinHeight, passes with warning.
+  // Revoked semantics (Addendum II §7, Addendum III §7, v0.2 D1):
+  // Without a confirmed Bitcoin anchor, a revoked collector ALWAYS fails.
+  // With a confirmed Bitcoin anchor strictly before untrustedFromBitcoinHeight, passes with warning.
+  const isAnchorConfirmed = params.anchorConfirmed ?? true;
   if (
+    isAnchorConfirmed &&
     params.bitcoinBlockHeight !== undefined &&
     params.bitcoinBlockHeight !== null &&
     release.untrustedFromBitcoinHeight !== null &&
@@ -212,6 +226,11 @@ export function evaluateSignatureAlgorithm(params: {
   readonly policy: AlgorithmPolicy;
   readonly algorithm: string;
   readonly bitcoinBlockHeight?: number | null;
+  /**
+   * Whether `bitcoinBlockHeight` comes from an online-confirmed Bitcoin anchor (`status === 'confirmed'`).
+   * Defaults to `true` when omitted for backward compatibility.
+   */
+  readonly anchorConfirmed?: boolean;
 }): AlgorithmEvaluationStatus {
   const entry = params.policy.signatures[params.algorithm];
   if (entry === undefined || entry.status === 'reserved') {
@@ -224,7 +243,9 @@ export function evaluateSignatureAlgorithm(params: {
   if (sunset === null) {
     return 'pass';
   }
+  const isAnchorConfirmed = params.anchorConfirmed ?? true;
   if (
+    isAnchorConfirmed &&
     params.bitcoinBlockHeight !== undefined &&
     params.bitcoinBlockHeight !== null &&
     params.bitcoinBlockHeight < sunset
@@ -232,4 +253,40 @@ export function evaluateSignatureAlgorithm(params: {
     return 'historical_valid';
   }
   return 'rejected_deprecated_algo';
+}
+
+export interface OverallGradeInput {
+  readonly headStatus: LedgerHeadStatus;
+  readonly collectorStatus: 'pass' | 'fail';
+  readonly signatureStatus: AlgorithmEvaluationStatus;
+  readonly anchorStatus: TemporalAnchorStatus;
+  readonly originReceiptStatus?: OriginReceiptStatus;
+  readonly merkleVerified?: boolean;
+}
+
+/**
+ * Shared v0.2 grade computation (D5) used by both `@gitreceipt/verifier-node`
+ * and `@gitreceipt/verifier-web` to guarantee identical `overallGrade` verdicts.
+ */
+export function computeOverallGrade(input: OverallGradeInput): OverallGrade {
+  if (
+    input.headStatus !== 'consistent' ||
+    input.collectorStatus !== 'pass' ||
+    input.signatureStatus === 'fail' ||
+    input.signatureStatus === 'rejected_deprecated_algo' ||
+    input.merkleVerified === false ||
+    input.anchorStatus === 'invalid' ||
+    input.anchorStatus === 'fail' ||
+    input.originReceiptStatus === 'invalid' ||
+    input.originReceiptStatus === 'fail'
+  ) {
+    return 'invalid';
+  }
+
+  if (input.anchorStatus === 'confirmed') {
+    return input.signatureStatus === 'historical_valid' ? 'historical_valid' : 'verified';
+  }
+
+  // `confirmed_offline`, `pending`, or `missing` temporal anchor caps grade at `partial`.
+  return 'partial';
 }

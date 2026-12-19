@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
 import {
+  BitcoinBlockHeaderRecordSchema,
   LeavesFileSchema,
   LedgerHeadEnvelopeSchema,
   ManifestSchema,
+  OriginReceiptFileSchema,
   ProofIndexSchema,
   RecordEnvelopeSchema,
+  SingleRecordExportSchema,
   SnapshotBundleSchema,
   StatsOnlyLedgerSchema,
   TombstoneSchema,
@@ -23,6 +26,9 @@ export type ProtocolJsonSchemaName =
   | 'tombstone'
   | 'ledgerHeadEnvelope'
   | 'snapshotBundle'
+  | 'singleRecordExport'
+  | 'bitcoinBlockHeader'
+  | 'originReceipt'
   | 'algorithmPolicy';
 
 export type ProtocolJsonSchemaMap = Readonly<Record<ProtocolJsonSchemaName, JsonSchemaDocument>>;
@@ -40,11 +46,14 @@ const KEY_PROTOCOL_SCHEMAS = {
   tombstone: TombstoneSchema,
   ledgerHeadEnvelope: LedgerHeadEnvelopeSchema,
   snapshotBundle: SnapshotBundleSchema,
+  singleRecordExport: SingleRecordExportSchema,
+  bitcoinBlockHeader: BitcoinBlockHeaderRecordSchema,
+  originReceipt: OriginReceiptFileSchema,
   algorithmPolicy: AlgorithmPolicySchema,
 } as const;
 
 /**
- * Export JSON Schema documents for all core GitReceipt v0.1-lite protocol schemas
+ * Export JSON Schema documents for all core GitReceipt protocol schemas
  * using Zod v4's isomorphic `z.toJSONSchema()`.
  */
 export function exportJsonSchemas(
@@ -63,6 +72,9 @@ export function exportJsonSchemas(
     tombstone: convert(KEY_PROTOCOL_SCHEMAS.tombstone),
     ledgerHeadEnvelope: convert(KEY_PROTOCOL_SCHEMAS.ledgerHeadEnvelope),
     snapshotBundle: convert(KEY_PROTOCOL_SCHEMAS.snapshotBundle),
+    singleRecordExport: convert(KEY_PROTOCOL_SCHEMAS.singleRecordExport),
+    bitcoinBlockHeader: convert(KEY_PROTOCOL_SCHEMAS.bitcoinBlockHeader),
+    originReceipt: convert(KEY_PROTOCOL_SCHEMAS.originReceipt),
     algorithmPolicy: convert(KEY_PROTOCOL_SCHEMAS.algorithmPolicy),
   };
 }
