@@ -4,6 +4,12 @@ import './styles/app.css';
 import type { ThemeName } from '@gitreceipt/protocol';
 
 import { parseUrlUserParam } from './lib/format.js';
+import {
+  getCopy,
+  LANG_STORAGE_KEY,
+  resolveInitialLocale,
+  type Locale,
+} from './lib/i18n.js';
 import { fetchGitHubSnapshot, parseArtifactJson } from './lib/loader.js';
 import { buildSampleSnapshotArtifact } from './lib/sample-snapshot.js';
 import { THEME_SPECIMENS } from './lib/specimen.js';
@@ -34,17 +40,41 @@ function readInitialOffline(): boolean {
   }
 }
 
+function readInitialLocale(): Locale {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(LANG_STORAGE_KEY);
+  } catch {
+    stored = null;
+  }
+  return resolveInitialLocale({
+    search: window.location.search,
+    stored,
+    navigatorLanguage: navigator.language,
+  });
+}
+
+function syncDocumentLocale(locale: Locale): void {
+  const copy = getCopy(locale);
+  document.documentElement.lang = locale;
+  document.title = copy.pageTitle;
+  const skip = document.querySelector('.skip-link');
+  if (skip) {
+    skip.textContent = copy.skipToContent;
+  }
+}
+
 function readUrlUserParam(): string | null {
   return parseUrlUserParam(window.location.search);
 }
 
-function updateUrlUserParam(login: string | null): void {
+function updateUrlParam(key: string, value: string | null): void {
   try {
     const url = new URL(window.location.href);
-    if (login) {
-      url.searchParams.set('u', login);
+    if (value) {
+      url.searchParams.set(key, value);
     } else {
-      url.searchParams.delete('u');
+      url.searchParams.delete(key);
     }
     window.history.replaceState({}, '', url.toString());
   } catch {
@@ -61,7 +91,11 @@ const workerClient = new VerifierWorkerClient();
 let copyResetTimer: number | null = null;
 let dragDepth = 0;
 
+const initialLocale = readInitialLocale();
+syncDocumentLocale(initialLocale);
+
 let state: AppState = {
+  locale: initialLocale,
   theme: readInitialTheme(),
   offline: readInitialOffline(),
   activeTrack: 'cli',
@@ -163,7 +197,7 @@ async function loadFromGitHubLogin(rawLogin: string): Promise<void> {
 
   try {
     const artifact = await fetchGitHubSnapshot(login);
-    updateUrlUserParam(login);
+    updateUrlParam('u', login);
     await verifyArtifact(artifact);
   } catch (err) {
     setState({
@@ -184,7 +218,7 @@ async function loadFromFile(file: File): Promise<void> {
   try {
     const text = await file.text();
     const artifact = parseArtifactJson(text, { sourceLabel: file.name });
-    updateUrlUserParam(null);
+    updateUrlParam('u', null);
     await verifyArtifact(artifact);
   } catch (err) {
     setState({
@@ -202,6 +236,17 @@ function applyTheme(next: ThemeMode): void {
     // Ignore storage unavailability
   }
   setState({ theme: next });
+}
+
+function applyLocale(next: Locale): void {
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, next);
+  } catch {
+    // Ignore storage unavailability
+  }
+  syncDocumentLocale(next);
+  updateUrlParam('lang', next === 'zh-CN' ? 'zh' : 'en');
+  setState({ locale: next });
 }
 
 function toggleOfflineMode(): void {
@@ -263,7 +308,7 @@ appRoot.addEventListener('click', (event) => {
   const action = target.dataset['action'];
   switch (action) {
     case 'go-home': {
-      updateUrlUserParam(null);
+      updateUrlParam('u', null);
       setState({
         status: 'idle',
         activeArtifact: null,
@@ -296,6 +341,10 @@ appRoot.addEventListener('click', (event) => {
       setState({ specimenTheme: themeName }, `tab-theme-${themeName}`);
       break;
     }
+    case 'toggle-lang': {
+      applyLocale(state.locale === 'zh-CN' ? 'en' : 'zh-CN');
+      break;
+    }
     case 'toggle-theme': {
       applyTheme(state.theme === 'dark' ? 'light' : 'dark');
       break;
@@ -309,7 +358,7 @@ appRoot.addEventListener('click', (event) => {
       break;
     }
     case 'load-sample': {
-      updateUrlUserParam(null);
+      updateUrlParam('u', null);
       void verifyArtifact(buildSampleSnapshotArtifact());
       break;
     }
@@ -404,7 +453,12 @@ appRoot.addEventListener('submit', (event) => {
   const data = new FormData(form);
   const login = String(data.get('login') ?? '').trim();
   if (!login) {
-    setState({ error: 'Enter a GitHub username to look up, or drop a local JSON file.' });
+    setState({
+      error:
+        state.locale === 'zh-CN'
+          ? '请输入要查询的 GitHub 用户名，或直接拖入本地快照 JSON 文件。'
+          : 'Enter a GitHub username to look up, or drop a local JSON file.',
+    });
     return;
   }
   void loadFromGitHubLogin(login);

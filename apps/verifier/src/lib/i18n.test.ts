@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+
+import { INITIAL_STEPS, renderApp, type AppState } from '../ui/render.js';
+import { getCopy, parseLocaleTag, resolveInitialLocale } from './i18n.js';
+import { LLMS_INSTALL_RAW_URL, LLMS_INSTALL_SHA256 } from './quickstart.js';
+import { buildSampleSnapshotArtifact } from './sample-snapshot.js';
+import { runWebVerification } from './verifier-engine.js';
+import { deduplicateWarnings, translateWarning } from './warnings.js';
+
+function zhBaseState(overrides?: Partial<AppState>): AppState {
+  return {
+    locale: 'zh-CN',
+    theme: 'light',
+    offline: false,
+    activeTrack: 'cli',
+    specimenTheme: 'receipt',
+    loginInput: '',
+    status: 'idle',
+    loadingMessage: '',
+    error: null,
+    activeArtifact: null,
+    liveSteps: INITIAL_STEPS,
+    session: null,
+    expandedSteps: new Set(),
+    expandedRecords: new Set(),
+    recordQuery: '',
+    recordFilter: 'all',
+    copiedKey: null,
+    isDraggingFile: false,
+    ...overrides,
+  };
+}
+
+describe('i18n (EN / 简体中文)', () => {
+  it('resolves locale with strict URL -> localStorage -> navigator.language priority', () => {
+    expect(parseLocaleTag('zh')).toBe('zh-CN');
+    expect(parseLocaleTag('zh-CN')).toBe('zh-CN');
+    expect(parseLocaleTag('zh-Hans')).toBe('zh-CN');
+    expect(parseLocaleTag('en')).toBe('en');
+
+    // URL overrides localStorage and navigator.language
+    expect(
+      resolveInitialLocale({ search: '?lang=zh', stored: 'en', navigatorLanguage: 'en-US' }),
+    ).toBe('zh-CN');
+    expect(
+      resolveInitialLocale({ search: '?lang=zh-CN', stored: 'en', navigatorLanguage: 'en-US' }),
+    ).toBe('zh-CN');
+    expect(
+      resolveInitialLocale({ search: '?lang=en', stored: 'zh-CN', navigatorLanguage: 'zh-CN' }),
+    ).toBe('en');
+
+    // localStorage overrides navigator.language
+    expect(
+      resolveInitialLocale({ search: '', stored: 'zh-CN', navigatorLanguage: 'en-US' }),
+    ).toBe('zh-CN');
+    expect(
+      resolveInitialLocale({ search: '', stored: 'en', navigatorLanguage: 'zh-CN' }),
+    ).toBe('en');
+
+    // navigator.language fallback
+    expect(
+      resolveInitialLocale({ search: '', stored: null, navigatorLanguage: 'zh-CN' }),
+    ).toBe('zh-CN');
+    expect(
+      resolveInitialLocale({ search: '', stored: null, navigatorLanguage: 'en-GB' }),
+    ).toBe('en');
+  });
+
+  it('renders idiomatic zh-CN homepage overview with exact CLI commands, pinned SHA-256, and zero Unicode stars', () => {
+    const cliHtml = renderApp(zhBaseState({ activeTrack: 'cli' }));
+    expect(cliHtml).toContain('纯静态 · 零 PAT · 密码学可验证');
+    expect(cliHtml).toContain('为你的外部开源 PR 生成可验证凭证。');
+    expect(cliHtml).toContain('传统开发者 (CLI)');
+    expect(cliHtml).toContain('npx gitreceipt@0.2.0 init');
+    expect(cliHtml).toContain('五层密码学证明链');
+    expect(cliHtml).toContain('浏览器 Web Worker 540 ms · Node 148 ms');
+    expect(cliHtml).toContain('data-action="toggle-lang"');
+    expect(cliHtml).not.toContain('★');
+
+    const agentHtml = renderApp(zhBaseState({ activeTrack: 'agent' }));
+    expect(agentHtml).toContain(LLMS_INSTALL_RAW_URL);
+    expect(agentHtml).toContain(LLMS_INSTALL_SHA256);
+    expect(agentHtml).toContain('零 PAT · SHA 锁定工作流 · 幂等 --yes · 12 份 JSON Schema');
+    expect(getCopy('zh-CN').pageTitle).toContain('GitReceipt');
+  });
+
+  it('renders idiomatic zh-CN verifier report, honest scope banner, and localized warnings', async () => {
+    const sample = buildSampleSnapshotArtifact();
+    const session = await runWebVerification({
+      artifact: sample,
+      offline: false,
+      onStep: () => {},
+    });
+
+    const firstId = session.report.records[0]!.recordId;
+    const html = renderApp(
+      zhBaseState({
+        status: 'ready',
+        activeArtifact: sample,
+        liveSteps: session.steps,
+        session,
+        expandedRecords: new Set([firstId]),
+      }),
+    );
+
+    expect(html).toContain('已验证');
+    expect(html).toContain('分步密码学校验');
+    expect(html).toContain('本记录属于指定已签快照，不代表贡献完整无遗漏。');
+    expect(html).toContain('RFC 6962 Merkle 包含证明与已签账本头完全匹配');
+    expect(html).not.toContain('★');
+
+    const zhWarn = translateWarning('NO_TEMPORAL_ANCHOR', 'zh-CN');
+    expect(zhWarn.title).toBe('尚未附带比特币时间戳锚定');
+    const dedup = deduplicateWarnings(['BACKFILLED_RECORD', 'MERKLE_ROOT_MISMATCH:x'], 'zh-CN');
+    expect(dedup[0]?.title).toBe('Merkle 根哈希与已签账本头不匹配');
+    expect(dedup[1]?.title).toBe('历史回填记录');
+  });
+});

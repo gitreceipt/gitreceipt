@@ -11,6 +11,7 @@ import { INITIAL_STEPS, renderApp, type AppState } from './render.js';
 
 function baseState(overrides?: Partial<AppState>): AppState {
   return {
+    locale: 'en',
     theme: 'light',
     offline: false,
     activeTrack: 'cli',

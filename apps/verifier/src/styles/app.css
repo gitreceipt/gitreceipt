@@ -259,6 +259,23 @@ button:disabled {
   background: var(--bg-inset);
 }
 
+.lang-btn {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  gap: 3px;
+}
+
+.lang-active {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lang-sep,
+.lang-dim {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
 .toolbar-quick-form {
   display: flex;
   align-items: center;
@@ -2087,9 +2104,15 @@ button:disabled {
   }
 
   .toolbar-btn {
-    padding: 0 8px;
-    font-size: 0.75rem;
+    padding: 0 7px;
+    font-size: 0.72rem;
     gap: 4px;
+    height: 28px;
+  }
+
+  .brand-name {
+    font-size: 0.8125rem;
+    letter-spacing: 0.05em;
   }
 
   .toolbar-quick-form {
