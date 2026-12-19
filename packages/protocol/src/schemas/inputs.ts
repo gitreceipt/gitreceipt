@@ -34,7 +34,7 @@ export const SyncWorkflowInputsSchema = z
     topRepos: z.number().int().min(1).max(20).default(5),
     excludeSelfMerged: z.boolean().default(true),
     excludeRepoIds: z.array(z.number().int().positive()).default([]),
-    includeStatsOnly: z.boolean().default(true),
+    includeStatsOnly: z.boolean().default(false),
     showStats: z.boolean().default(false),
     includeOriginReceipt: z.boolean().default(true),
   })
@@ -94,7 +94,7 @@ export function parseSyncWorkflowInputsFromEnv(
     excludeRepoIds: parseRepoIdList(env['INPUT_EXCLUDE_REPO_IDS'] ?? ''),
     includeStatsOnly: parseStrictBoolean(
       env['INPUT_INCLUDE_STATS_ONLY'],
-      true,
+      false,
       'include_stats_only',
     ),
     showStats: parseStrictBoolean(env['INPUT_SHOW_STATS'], false, 'show_stats'),

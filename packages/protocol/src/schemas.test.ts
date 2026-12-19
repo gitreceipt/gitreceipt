@@ -454,13 +454,14 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
     expect(DEFAULT_THEME).toBe('receipt');
     expect(SUPPORTED_THEMES).toEqual(['receipt', 'github', 'emission', 'rail']);
     expect(SyncWorkflowInputsSchema.parse({}).theme).toBe('receipt');
+    expect(SyncWorkflowInputsSchema.parse({}).includeStatsOnly).toBe(false);
     expect(parseSyncWorkflowInputsFromEnv({})).toEqual({
       theme: 'receipt',
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,
       excludeRepoIds: [],
-      includeStatsOnly: true,
+      includeStatsOnly: false,
       showStats: false,
       includeOriginReceipt: true,
     });
@@ -485,7 +486,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
         INPUT_TOP_REPOS: '12',
         INPUT_EXCLUDE_SELF_MERGED: 'FALSE',
         INPUT_EXCLUDE_REPO_IDS: ' 300, 10, 300 , 42 ',
-        INPUT_INCLUDE_STATS_ONLY: 'false',
+        INPUT_INCLUDE_STATS_ONLY: 'true',
         INPUT_SHOW_STATS: 'true',
       }),
     ).toEqual({
@@ -494,10 +495,13 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
       topRepos: 12,
       excludeSelfMerged: false,
       excludeRepoIds: [10, 42, 300],
-      includeStatsOnly: false,
+      includeStatsOnly: true,
       showStats: true,
       includeOriginReceipt: true,
     });
+    expect(
+      parseSyncWorkflowInputsFromEnv({ INPUT_INCLUDE_STATS_ONLY: 'false' }).includeStatsOnly,
+    ).toBe(false);
   });
 
   it('rejects shell/expression injection attempts and out-of-range values', () => {
