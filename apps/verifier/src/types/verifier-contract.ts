@@ -47,6 +47,7 @@ export interface VerificationStepUpdate {
   readonly summary: string;
   readonly durationMs?: number;
   readonly details?: readonly StepDetailRow[];
+  readonly repositoryCounts?: { readonly alive: number; readonly archived: number; readonly gone: number; readonly unknown: number };
 }
 
 export type LoadedArtifact =
@@ -90,6 +91,8 @@ export interface VerificationSessionResult {
   readonly artifact: LoadedArtifact;
   readonly engineMode: 'verifier-web' | 'mock-local';
   readonly report: SnapshotVerificationReport;
+  readonly headAnchor?: VerificationReport['dimensions']['temporalAnchor'];
+  readonly trustedTime?: string | null;
   readonly headDigest: string | null;
   readonly recordsMerkleRoot: string | null;
   readonly contributorLogin: string;

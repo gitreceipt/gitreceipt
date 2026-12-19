@@ -1,4 +1,7 @@
+import type { CardLocale } from '@gitreceipt/protocol';
+
 import { escapeXml, sanitizeText } from './escape.js';
+import { CARD_LABELS } from './labels.js';
 import {
   aggregateTopRepos,
   applyDisplayFilters,
@@ -96,6 +99,7 @@ function resolveOriginReceiptCount(
 }
 
 function buildDescription(options: {
+  locale: CardLocale;
   safeLogin: string;
   appliedFilters: AppliedFilterResult;
   syncDate: string;
@@ -109,13 +113,15 @@ function buildDescription(options: {
   bitcoinBlockHeight: number | null;
   originReceiptCount: number;
 }): string {
+  const zh = options.locale === 'zh-CN';
+  const labels = CARD_LABELS[options.locale];
   const segments: string[] = [
-    `GitReceipt card for @${options.safeLogin}`,
-    `External Merged PRs: ${options.appliedFilters.shownCount}/${options.appliedFilters.activeTotal}`,
+    zh ? `@${options.safeLogin} 的 GitReceipt 贡献凭条` : `GitReceipt card for @${options.safeLogin}`,
+    `${labels.merged}: ${options.appliedFilters.shownCount}/${options.appliedFilters.activeTotal}`,
     options.isBackfilling
-      ? `Backfilling: ${options.backfillProcessed}/${options.backfillDiscovered}`
-      : `Synced: ${options.syncDate}`,
-    `Mode: ${options.attestationMode}`,
+      ? `${labels.backfilling}: ${options.backfillProcessed}/${options.backfillDiscovered}`
+      : `${labels.synced}: ${options.syncDate}`,
+    `${zh ? '模式' : 'Mode'}: ${options.attestationMode}`,
   ];
 
   if (
@@ -123,13 +129,13 @@ function buildDescription(options: {
     options.headDigestPrefix !== null &&
     options.headDigestPrefix.length > 0
   ) {
-    segments.push(`Head: #${options.headSeq} (${options.headDigestPrefix})`);
+    segments.push(`${labels.head}: #${options.headSeq} (${options.headDigestPrefix})`);
   }
 
   if (options.anchorStatus === 'confirmed' && options.bitcoinBlockHeight !== null) {
-    segments.push(`Anchor: BTC #${options.bitcoinBlockHeight}`);
+    segments.push(`${zh ? '锚定' : 'Anchor'}: BTC #${options.bitcoinBlockHeight}`);
   } else if (options.anchorStatus === 'pending') {
-    segments.push('Anchor: pending');
+    segments.push(zh ? '锚定中' : 'Anchor: pending');
   }
 
   if (options.originReceiptCount > 0) {
@@ -137,11 +143,11 @@ function buildDescription(options: {
       options.originReceiptCount <= options.appliedFilters.shownCount
         ? `${options.originReceiptCount}/${options.appliedFilters.shownCount}`
         : String(options.originReceiptCount);
-    segments.push(`Origin Receipts: ${ratio}`);
+    segments.push(`${zh ? '来源回执' : 'Origin Receipts'}: ${ratio}`);
   }
 
   if (options.appliedFilters.disclosureText !== null) {
-    segments.push(`Filters: ${options.appliedFilters.disclosureText}`);
+    segments.push(`${zh ? '筛选条件' : 'Filters'}: ${options.appliedFilters.disclosureText}`);
   }
 
   return escapeXml(sanitizeText(segments.join(' | ')));
@@ -152,15 +158,16 @@ function prepareContext(
   mode: ColorMode,
   appliedFilters: AppliedFilterResult,
 ): PreparedRenderContext {
-  const { manifest, index, statsOnly, headMeta } = input;
+  const { manifest, index, statsOnly, headMeta, locale = 'en' } = input;
+  const labels = CARD_LABELS[locale];
   const syncDate = extractSyncDate(manifest.generatedAt);
   const isBackfilling = manifest.syncState.backfillCompleted === false;
   const backfillProcessed = manifest.syncState.backfillProgress.processed;
   const backfillDiscovered = manifest.syncState.backfillProgress.discovered;
 
   const syncStatusText = isBackfilling
-    ? `Backfilling ${formatInt(backfillProcessed)}/${formatInt(backfillDiscovered)}`
-    : `Synced ${syncDate}`;
+    ? `${labels.backfilling} ${formatInt(backfillProcessed)}/${formatInt(backfillDiscovered)}`
+    : `${labels.synced} ${syncDate}`;
 
   const isAttested = manifest.attestationMode === 'p1-attested';
 
@@ -189,9 +196,10 @@ function prepareContext(
 
   const sanitizedLogin = sanitizeText(manifest.contributor.login);
   const titleText = escapeXml(
-    sanitizeText(`GitReceipt — @${manifest.contributor.login} External Merged PRs`),
+    sanitizeText(`GitReceipt — @${manifest.contributor.login} ${labels.merged}`),
   );
   const descText = buildDescription({
+    locale,
     safeLogin: sanitizedLogin,
     appliedFilters,
     syncDate,
@@ -208,6 +216,8 @@ function prepareContext(
 
   return {
     mode,
+    locale,
+    labels,
     loginRaw: manifest.contributor.login,
     generatedAt: manifest.generatedAt,
     syncDate,
@@ -241,7 +251,7 @@ export function renderCards(input: RenderCardInput): RenderCardOutput {
     minStars: input.manifest.displayFilters.minStars,
     excludeSelfMerged: input.manifest.displayFilters.excludeSelfMerged,
     blacklistedRepoIds: input.manifest.displayFilters.blacklistedRepoIds,
-  });
+  }, input.locale);
 
   const theme = getTheme(input.theme);
   const lightSvg = theme.render(prepareContext(input, 'light', appliedFilters));

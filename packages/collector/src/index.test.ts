@@ -86,6 +86,7 @@ describe('collector metadata & config', () => {
     expect(config.dataBranch).toBe('gitreceipt-data');
     expect(config.inputs).toEqual({
       theme: 'receipt',
+      locale: 'en',
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,
@@ -96,7 +97,7 @@ describe('collector metadata & config', () => {
     });
   });
 
-  it('parses all 8 workflow inputs, all 4 supported themes, and optional workflow ref/sha', () => {
+  it('parses all workflow inputs, all 4 supported themes, and optional workflow ref/sha', () => {
     const sha = 'a'.repeat(40);
     const config = loadCollectorConfig({
       GITHUB_REPOSITORY_OWNER_ID: '42',
@@ -105,6 +106,7 @@ describe('collector metadata & config', () => {
       GITHUB_WORKFLOW_REF: `gitreceipt/gitreceipt/.github/workflows/sync.yml@${sha}`,
       GITHUB_WORKFLOW_SHA: sha.toUpperCase(),
       INPUT_THEME: 'emission',
+      INPUT_LOCALE: 'zh-CN',
       INPUT_MIN_STARS: '100',
       INPUT_TOP_REPOS: '8',
       INPUT_EXCLUDE_SELF_MERGED: 'false',
@@ -117,6 +119,7 @@ describe('collector metadata & config', () => {
     expect(config.workflowSha).toBe(sha);
     expect(config.inputs).toEqual({
       theme: 'emission',
+      locale: 'zh-CN',
       minStars: 100,
       topRepos: 8,
       excludeSelfMerged: false,

@@ -468,7 +468,7 @@ describe('gitreceipt doctor', () => {
       options,
     ) => {
       if (command === 'git' && args[0] === 'ls-remote') {
-        return { stdout: '', stderr: 'offline in test', exitCode: 128 };
+        throw new Error('Offline doctor must not inspect remotes');
       }
       return defaultExecCommand(command, args, options);
     };
@@ -483,6 +483,7 @@ describe('gitreceipt doctor', () => {
     expect(defaultPolicyRes.exitCode).toBe(0);
     const defaultPolicyReport = JSON.parse(defaultPolicyRes.stdout) as DoctorReport;
     expect(defaultPolicyReport.healthy).toBe(true);
+    expect(defaultPolicyReport.checks.find(c => c.id === 'workflow-state')?.status).toBe('skipped');
     expect(defaultPolicyReport.checks.find((c) => c.id === 'data-branch')?.status).toBe('ok');
     expect(defaultPolicyReport.checks.find((c) => c.id === 'manifest')?.status).toBe('ok');
     expect(defaultPolicyReport.checks.find((c) => c.id === 'ots-calendars')?.status).toBe('skipped');

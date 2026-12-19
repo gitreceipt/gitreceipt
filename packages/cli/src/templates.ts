@@ -8,6 +8,7 @@ import {
   SyncWorkflowInputsSchema,
   VERIFIER_BASE_URL,
   WORKFLOW_PATH,
+  type CardLocale,
   type ThemeName,
 } from '@gitreceipt/protocol';
 
@@ -15,6 +16,7 @@ import { EMBEDDED_RELEASE } from './embedded-release.js';
 
 export interface WorkflowTemplateOptions {
   readonly theme?: ThemeName;
+  readonly locale?: CardLocale;
   readonly minStars?: number;
   readonly topRepos?: number;
   readonly excludeSelfMerged?: boolean;
@@ -26,10 +28,12 @@ export interface WorkflowTemplateOptions {
   readonly versionComment?: string;
   readonly cronMinute?: number;
   readonly cronHour?: number;
+  readonly defaultBranch?: string;
   readonly randomInt?: (min: number, maxExclusive: number) => number;
 }
 
 export interface ReadmeSnippetOptions {
+  readonly locale?: CardLocale;
   readonly username: string;
   readonly repoName?: string;
 }
@@ -74,15 +78,22 @@ export function extractExistingCronMinute(yamlContent: string): number | null {
 
 /**
  * Generate `.github/workflows/gitreceipt.yml` matching RFC §9.2 and locked decisions:
- * - Instant first SVG on push to `[main, master]` touching `.github/workflows/gitreceipt.yml`
+ * - Instant first SVG on push to the detected default branch (fallback `[main, master]`) touching `.github/workflows/gitreceipt.yml`
  * - Daily schedule with randomized minute (`0..59`)
  * - Manual `workflow_dispatch`
  * - Strictly minimal permissions: `contents: write` and `id-token: write` ONLY (no PAT, no `actions: write`)
  * - Official reusable workflow ref with `# vX.Y.Z` version comment for Dependabot compatibility
  */
 export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): string {
+  if (options.showStats && !options.includeStatsOnly) {
+    throw new Error('--show-stats requires --include-stats-only to opt in to unmerged PR metadata.');
+  }
+  if (options.defaultBranch && !SAFE_GIT_REF_REGEX.test(options.defaultBranch)) {
+    throw new Error('Unsupported default branch name. Configure the trigger manually.');
+  }
   const validatedInputs = SyncWorkflowInputsSchema.parse({
     theme: options.theme ?? DEFAULT_THEME,
+    locale: options.locale,
     minStars: options.minStars ?? 0,
     topRepos: options.topRepos ?? 5,
     excludeSelfMerged: options.excludeSelfMerged ?? true,
@@ -119,6 +130,7 @@ export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): str
 
   const withLines: string[] = [
     `      theme: ${validatedInputs.theme}`,
+    ...(validatedInputs.locale === 'en' ? [] : [`      locale: ${validatedInputs.locale}`]),
     `      min_stars: ${String(validatedInputs.minStars)}`,
     `      top_repos: ${String(validatedInputs.topRepos)}`,
     `      exclude_self_merged: ${String(validatedInputs.excludeSelfMerged)}`,
@@ -143,7 +155,7 @@ export function generateWorkflowYaml(options: WorkflowTemplateOptions = {}): str
     '',
     'on:',
     '  push:',
-    '    branches: [main, master]',
+    options.defaultBranch ? `    branches: ['${options.defaultBranch}']` : '    branches: [main, master]',
     '    paths:',
     `      - '${WORKFLOW_PATH}'`,
     '  schedule:',
@@ -183,18 +195,22 @@ export function generateReadmeSnippet(options: ReadmeSnippetOptions): string {
   const darkUrl = `${rawBaseUrl}/cards/summary-dark.svg`;
   const lightUrl = `${rawBaseUrl}/cards/summary-light.svg`;
   const snapshotUrl = `${rawBaseUrl}/ledger/snapshot-bundle.json`;
-  const verifierUrl = `${VERIFIER_BASE_URL}?u=${encodeURIComponent(owner)}`;
+  const zh = options.locale === 'zh-CN';
+  const verifierUrl = `${VERIFIER_BASE_URL}?u=${encodeURIComponent(owner)}${zh ? '&amp;lang=zh' : ''}`;
+  const alt = zh ? `${owner} 的 GitReceipt 外部仓库已合并 PR 汇总` : `GitReceipt external merged PRs summary for ${owner}`;
 
   return [
     README_MARKER_START,
     `<a href="${branchUrl}">`,
     '  <picture>',
+    `    <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="${rawBaseUrl}/cards/compact-dark.svg" />`,
+    `    <source media="(max-width: 540px)" srcset="${rawBaseUrl}/cards/compact-light.svg" />`,
     `    <source media="(prefers-color-scheme: dark)" srcset="${darkUrl}" />`,
     `    <source media="(prefers-color-scheme: light)" srcset="${lightUrl}" />`,
-    `    <img alt="GitReceipt external merged PRs summary for ${owner}" src="${lightUrl}" />`,
+    `    <img alt="${alt}" src="${lightUrl}" />`,
     '  </picture>',
     '</a>',
-    `<p><sub><a href="${verifierUrl}">Verify this receipt</a> · <a href="${snapshotUrl}">Download offline snapshot</a></sub></p>`,
+    `<p><sub><a href="${verifierUrl}">${zh ? '验证这张凭条' : 'Verify this receipt'}</a> · <a href="${snapshotUrl}">${zh ? '下载离线快照' : 'Download offline snapshot'}</a></sub></p>`,
     README_MARKER_END,
   ].join('\n');
 }

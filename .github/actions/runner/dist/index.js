@@ -17384,7 +17384,7 @@ var require_polyfill = __commonJS({
     var {
       dirname: dirname3,
       isAbsolute,
-      join: join3,
+      join: join4,
       parse: parse4,
       resolve: resolve2,
       sep: sep3,
@@ -17641,8 +17641,8 @@ var require_polyfill = __commonJS({
       const dir = await readdir(src);
       for (let i2 = 0; i2 < dir.length; i2++) {
         const item = dir[i2];
-        const srcItem = join3(src, item);
-        const destItem = join3(dest, item);
+        const srcItem = join4(src, item);
+        const destItem = join4(dest, item);
         const { destStat } = await checkPaths(srcItem, destItem, opts);
         await startCopy(destStat, srcItem, destItem, opts);
       }
@@ -17715,7 +17715,7 @@ var require_cp = __commonJS({
 // node_modules/.pnpm/@npmcli+fs@6.0.0/node_modules/@npmcli/fs/lib/with-temp-dir.js
 var require_with_temp_dir = __commonJS({
   "node_modules/.pnpm/@npmcli+fs@6.0.0/node_modules/@npmcli/fs/lib/with-temp-dir.js"(exports, module) {
-    var { join: join3, sep: sep3 } = __require("path");
+    var { join: join4, sep: sep3 } = __require("path");
     var getOptions = require_get_options();
     var { mkdir, mkdtemp, rm } = __require("fs/promises");
     var withTempDir = async (root, fn2, opts) => {
@@ -17723,7 +17723,7 @@ var require_with_temp_dir = __commonJS({
         copy: ["tmpPrefix"]
       });
       await mkdir(root, { recursive: true });
-      const target = await mkdtemp(join3(`${root}${sep3}`, options.tmpPrefix || ""));
+      const target = await mkdtemp(join4(`${root}${sep3}`, options.tmpPrefix || ""));
       let err2;
       let result;
       try {
@@ -17748,13 +17748,13 @@ var require_with_temp_dir = __commonJS({
 var require_readdir_scoped = __commonJS({
   "node_modules/.pnpm/@npmcli+fs@6.0.0/node_modules/@npmcli/fs/lib/readdir-scoped.js"(exports, module) {
     var { readdir } = __require("fs/promises");
-    var { join: join3 } = __require("path");
+    var { join: join4 } = __require("path");
     var readdirScoped = async (dir) => {
       const results = [];
       for (const item of await readdir(dir)) {
         if (item.startsWith("@")) {
-          for (const scopedItem of await readdir(join3(dir, item))) {
-            results.push(join3(item, scopedItem));
+          for (const scopedItem of await readdir(join4(dir, item))) {
+            results.push(join4(item, scopedItem));
           }
         } else {
           results.push(item);
@@ -17769,7 +17769,7 @@ var require_readdir_scoped = __commonJS({
 // node_modules/.pnpm/@npmcli+fs@6.0.0/node_modules/@npmcli/fs/lib/move-file.js
 var require_move_file = __commonJS({
   "node_modules/.pnpm/@npmcli+fs@6.0.0/node_modules/@npmcli/fs/lib/move-file.js"(exports, module) {
-    var { dirname: dirname3, join: join3, resolve: resolve2, relative: relative2, isAbsolute } = __require("path");
+    var { dirname: dirname3, join: join4, resolve: resolve2, relative: relative2, isAbsolute } = __require("path");
     var fs2 = __require("fs/promises");
     var pathExists = async (path2) => {
       try {
@@ -17799,7 +17799,7 @@ var require_move_file = __commonJS({
           if (sourceStat.isDirectory()) {
             const files = await fs2.readdir(source);
             await Promise.all(files.map(
-              (file2) => moveFile(join3(source, file2), join3(destination, file2), options, false, symlinks)
+              (file2) => moveFile(join4(source, file2), join4(destination, file2), options, false, symlinks)
             ));
           } else if (sourceStat.isSymbolicLink()) {
             symlinks.push({ source, destination });
@@ -20552,7 +20552,7 @@ function ie(r7, t = {}) {
 function Ks(r7, t = {}) {
   return new W(r7, t).iterate();
 }
-var oe, Ue, qs, Ge, He, ce, Xe, Ke, Vs, Js, Ys, Zs, Qs, ti, ei, si, ii, ni, ri, oi, hi, ai, ue, fe, ct, Ve, Je, wi, ft, de, Ye, pe, bi, Z2, yi, es, Nt, ss, we, Si, xi, is, ns, vi, Ei, me, rs, Ze, ut, os, ki, ge, Ci, Ai, hs, Mi, Qe, Oi, Ri, Dt, ts, dt, pt, K2, Q, ps, ms, Me, _, mt, as, be, ye, Ti, Fi, gs, _i, Ni, Di, Pi, zi, Li, ws, Lt, ls, Wi, v, ji, U2, $i, ke, Ii, Bi, Ui, Gi, cs, bs, Hi, ys, Ss, Xi, Ki, Se, fs, q, us, Ce, xe, zt, ve, Pt, gt, Wt, Ae, ds, Ee, N, M3, wt, Ji, Oe, vs, xs, Yi, Zi, V2, Es, jt, Qi, yt, Cs, en, sn, nn, G4, H, J, $t, St, It, As, Bt, Ms, z2, it, k2, xt, nt, C2, T, A3, Re, Ut, O, E, Te, Fe, Os, _e, $, Ne, Gt, vt, tt, F, Et, rn, on, hn, an, Ht, De, ln2, cn, Y2, yn, Ct, Ps, kn, Cn, An, Ts, Mn, On, Rn, Tn, P2, zs, Ls, I3, Ws, js, et2, $s, D4, kt, ze, Fs, At, L3, Xt, qt, _s, Fn2, Le, Ns, Mt, Ds, Kt, Vt, je, Is, R2, Jt, Yt, Zt, rt, ot, Ot, Er, Bs, _n, Nn, Dn, ht, Pn, at, $e, Rt, Ie, Tt, Qt, te, zn, ee, Ft, _t, Wn, W, Be, jn, $n, In, Bn, Un, Gs;
+var oe, Ue, qs, Ge, He, ce, Xe, Ke, Vs, Js, Ys, Zs, Qs, ti, ei, si, ii, ni, ri, oi, hi, ai, ue, fe, ct, Ve, Je, wi, ft, de, Ye, pe, bi, Z2, yi, es, Nt, ss, we, Si, xi, is, ns, vi, Ei, me, rs, Ze, ut, os, ki, ge, Ci, Ai, hs, Mi, Qe, Oi, Ri, Dt, ts, dt, pt, K2, Q, ps, ms, Me, _, mt, as, be, ye, Ti, Fi, gs, _i, Ni, Di, Pi, zi, Li, ws, Lt, ls, Wi, v, ji, U2, $i, ke, Ii, Bi, Ui, Gi, cs, bs, Hi, ys, Ss, Xi, Ki, Se, fs, q, us, Ce, xe, zt, ve, Pt, gt, Wt, Ae, ds, Ee, N, M3, wt, Ji, Oe, vs, xs, Yi, Zi, V2, Es, jt, Qi, yt, Cs, en2, sn, nn, G4, H, J, $t, St, It, As, Bt, Ms, z2, it, k2, xt, nt, C2, T, A3, Re, Ut, O, E, Te, Fe, Os, _e, $, Ne, Gt, vt, tt, F, Et, rn, on, hn, an, Ht, De, ln2, cn, Y2, yn, Ct, Ps, kn, Cn, An, Ts, Mn, On, Rn, Tn, P2, zs, Ls, I3, Ws, js, et2, $s, D4, kt, ze, Fs, At, L3, Xt, qt, _s, Fn2, Le, Ns, Mt, Ds, Kt, Vt, je, Is, R2, Jt, Yt, Zt, rt, ot, Ot, Er, Bs, _n, Nn, Dn, ht, Pn, at, $e, Rt, Ie, Tt, Qt, te, zn, ee, Ft, _t, Wn, W, Be, jn, $n, In, Bn, Un, Gs;
 var init_index_min2 = __esm({
   "node_modules/.pnpm/glob@14.0.9/node_modules/glob/dist/esm/index.min.js"() {
     oe = (r7, t, e) => {
@@ -22413,7 +22413,7 @@ var init_index_min2 = __esm({
       }
     };
     Cs = typeof process == "object" && process ? process : { stdout: null, stderr: null };
-    en = (r7) => !!r7 && typeof r7 == "object" && (r7 instanceof Y2 || r7 instanceof Rs || sn(r7) || nn(r7));
+    en2 = (r7) => !!r7 && typeof r7 == "object" && (r7 instanceof Y2 || r7 instanceof Rs || sn(r7) || nn(r7));
     sn = (r7) => !!r7 && typeof r7 == "object" && r7 instanceof Pe && typeof r7.pipe == "function" && r7.pipe !== Rs.Writable.prototype.pipe;
     nn = (r7) => !!r7 && typeof r7 == "object" && r7 instanceof Pe && typeof r7.write == "function" && typeof r7.end == "function";
     G4 = /* @__PURE__ */ Symbol("EOF");
@@ -22748,7 +22748,7 @@ var init_index_min2 = __esm({
         return typeof e.close == "function" && !this[It] && e.close(), t ? this.emit("error", t) : this.emit(E), this;
       }
       static get isStream() {
-        return en;
+        return en2;
       }
     };
     yn = wn.native;
@@ -38318,9 +38318,9 @@ var require_url = __commonJS({
   "node_modules/.pnpm/tuf-js@6.0.3/node_modules/tuf-js/dist/utils/url.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.join = join3;
+    exports.join = join4;
     var url_1 = __require("url");
-    function join3(base, path2) {
+    function join4(base, path2) {
       return new url_1.URL(ensureTrailingSlash(base) + removeLeadingSlash(path2)).toString();
     }
     function ensureTrailingSlash(path2) {
@@ -63088,6 +63088,13 @@ function evaluateWebFlowKeyValidity(params) {
 
 // packages/protocol/src/schemas/inputs.ts
 var ThemeNameSchema = external_exports.enum(SUPPORTED_THEMES);
+var CardLocaleSchema = external_exports.enum(["en", "zh-CN"]);
+function parseCardLocale(raw) {
+  const value = raw.trim().toLowerCase();
+  if (value === "en") return "en";
+  if (value === "zh" || value === "zh-cn") return "zh-CN";
+  throw new Error("Unsupported card locale. Choose en or zh-CN.");
+}
 var REPO_ID_LIST_REGEX = /^\s*(\d+(\s*,\s*\d+)*)?\s*$/;
 function parseRepoIdList(raw) {
   const trimmed = raw.trim();
@@ -63111,6 +63118,7 @@ function parseRepoIdList(raw) {
 }
 var SyncWorkflowInputsSchema = external_exports.object({
   theme: ThemeNameSchema.default(DEFAULT_THEME),
+  locale: CardLocaleSchema.default("en"),
   minStars: external_exports.number().int().min(0).max(1e7).default(0),
   topRepos: external_exports.number().int().min(1).max(20).default(5),
   excludeSelfMerged: external_exports.boolean().default(true),
@@ -63118,7 +63126,10 @@ var SyncWorkflowInputsSchema = external_exports.object({
   includeStatsOnly: external_exports.boolean().default(false),
   showStats: external_exports.boolean().default(false),
   includeOriginReceipt: external_exports.boolean().default(true)
-}).strict();
+}).strict().refine((input2) => !input2.showStats || input2.includeStatsOnly, {
+  message: "show_stats requires include_stats_only: true",
+  path: ["showStats"]
+});
 function parseStrictBoolean(raw, defaultValue, name) {
   if (raw === void 0 || raw.trim() === "") {
     return defaultValue;
@@ -63151,6 +63162,7 @@ function parseSyncWorkflowInputsFromEnv(env) {
   const theme = rawTheme === void 0 || rawTheme === "" ? DEFAULT_THEME : ThemeNameSchema.parse(rawTheme);
   return SyncWorkflowInputsSchema.parse({
     theme,
+    locale: parseCardLocale(env["INPUT_LOCALE"]?.trim() || "en"),
     minStars: parseStrictInt(env["INPUT_MIN_STARS"], 0, "min_stars"),
     topRepos: parseStrictInt(env["INPUT_TOP_REPOS"], 5, "top_repos"),
     excludeSelfMerged: parseStrictBoolean(
@@ -63799,6 +63811,10 @@ function loadCollectorConfig(env) {
   };
 }
 
+// packages/collector/src/pipeline.ts
+import { existsSync as existsSync3 } from "node:fs";
+import { join as join3 } from "node:path";
+
 // packages/renderer/src/escape.ts
 var XML_ENTITY_MAP = {
   "&": "&amp;",
@@ -64016,7 +64032,8 @@ var UPSTREAM_SEVERITY = {
 function compareCodeUnits2(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
-function applyDisplayFilters(index2, filters) {
+function applyDisplayFilters(index2, filters, locale = "en") {
+  const zh = locale === "zh-CN";
   const activeTotal = index2.length;
   const blacklist = new Set(filters.blacklistedRepoIds);
   let excludedByMinStars = false;
@@ -64044,17 +64061,17 @@ function applyDisplayFilters(index2, filters) {
   const disclosureParts = [];
   if (shownCount < activeTotal) {
     if (excludedByMinStars) {
-      disclosureParts.push(`stars ≥ ${formatInt(filters.minStars)}`);
+      disclosureParts.push(`${zh ? "星标" : "stars"} ≥ ${formatInt(filters.minStars)}`);
     }
     if (excludedBySelfMerged) {
-      disclosureParts.push("self-merged excluded");
+      disclosureParts.push(zh ? "排除自行合并" : "self-merged excluded");
     }
     if (hiddenBlacklistedRepos.size > 0) {
       const count = hiddenBlacklistedRepos.size;
-      disclosureParts.push(`${count} ${count === 1 ? "repo" : "repos"} hidden`);
+      disclosureParts.push(zh ? `隐藏 ${count} 个仓库` : `${count} ${count === 1 ? "repo" : "repos"} hidden`);
     }
     if (disclosureParts.length === 0) {
-      disclosureParts.push("display filters active");
+      disclosureParts.push(zh ? "已应用筛选" : "display filters active");
     }
   }
   const disclosureText = disclosureParts.length > 0 ? disclosureParts.join(" · ") : null;
@@ -64242,22 +64259,117 @@ function formatMergeRate(rate) {
   const rounded = Math.round(pct * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}%`;
 }
-function formatDurationHours(hours) {
+function formatDurationHours(hours, locale = "en") {
+  const zh = locale === "zh-CN";
   if (hours === null || !Number.isFinite(hours) || hours < 0) {
     return "—";
   }
   if (hours < 1) {
     const mins = Math.round(hours * 60);
+    if (zh) return mins < 1 ? "不足 1 分钟" : `${mins} 分钟`;
     return mins < 1 ? "<1m" : `${mins}m`;
   }
   if (hours < 48) {
     const rounded2 = Math.round(hours * 10) / 10;
-    return `${Number.isInteger(rounded2) ? rounded2.toFixed(0) : rounded2.toFixed(1)}h`;
+    return `${Number.isInteger(rounded2) ? rounded2.toFixed(0) : rounded2.toFixed(1)}${zh ? " 小时" : "h"}`;
   }
   const days = hours / 24;
   const rounded = Math.round(days * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}d`;
+  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}${zh ? " 天" : "d"}`;
 }
+
+// packages/renderer/src/labels.ts
+var en = {
+  merged: "External Merged PRs",
+  repo: "repo",
+  repos: "repos",
+  alive: "alive",
+  archived: "archived",
+  unavailable: "unavailable",
+  archivedTag: "ARC",
+  goneTag: "404",
+  empty: "No external merged PRs recorded yet.",
+  filteredEmpty: "No external merged PRs match the active display filters.",
+  filtered: "Filtered",
+  synced: "Synced",
+  backfilling: "Backfilling",
+  attested: "Attested",
+  collected: "P0 Collected",
+  head: "Head",
+  anchoring: "anchoring",
+  receipts: "GPG receipts",
+  unsigned: "Unsigned stats",
+  rate: "Merge rate",
+  median: "Median merge",
+  open: "open",
+  receipt: {
+    subtitle: "EXTERNAL OPEN-SOURCE PR LEDGER",
+    contributor: "CONTRIBUTOR",
+    externalRepos: "EXTERNAL REPOSITORIES",
+    upstream: "UPSTREAM ALIVE",
+    repository: "REPOSITORY",
+    prs: "PRS",
+    stars: "STARS",
+    filteredEmpty: "No external merged PRs match active filters.",
+    status: "STATUS",
+    attestation: "ATTESTATION",
+    btc: "BITCOIN ANCHOR",
+    origin: "WEB-FLOW RECEIPTS",
+    notAttested: "NOT ATTESTED",
+    medianOpen: "MEDIAN MERGE · OPEN",
+    snapshot: "OFFLINE VERIFIABLE SNAPSHOT"
+  },
+  rail: {
+    median: "Median",
+    footer: "GITRECEIPT · ZERO-PAT STATIC LEDGER"
+  }
+};
+var zhCN = {
+  merged: "外部仓库已合并 PR",
+  repo: "个仓库",
+  repos: "个仓库",
+  alive: "正常",
+  archived: "已归档",
+  unavailable: "不可访问",
+  archivedTag: "归档",
+  goneTag: "不可访问",
+  empty: "尚未记录外部仓库中已合并的 PR",
+  filteredEmpty: "当前筛选条件下没有符合要求的 PR",
+  filtered: "筛选后",
+  synced: "同步日期",
+  backfilling: "补采中",
+  attested: "已签名",
+  collected: "P0 已采集",
+  head: "账本头",
+  anchoring: "锚定中",
+  receipts: "GPG 回执",
+  unsigned: "未签名统计",
+  rate: "合并率",
+  median: "合并耗时中位数",
+  open: "未关闭",
+  receipt: {
+    subtitle: "开源贡献凭条",
+    contributor: "贡献者",
+    externalRepos: "外部仓库数",
+    upstream: "上游仓库状态",
+    repository: "仓库",
+    prs: "PR 数",
+    stars: "星标",
+    filteredEmpty: "当前筛选条件下没有符合要求的 PR",
+    status: "采集状态",
+    attestation: "账本签名",
+    btc: "比特币锚定",
+    origin: "GitHub 提交回执",
+    notAttested: "仅供参考",
+    medianOpen: "合并耗时中位数 · 未关闭",
+    snapshot: "可离线验证的快照"
+  },
+  rail: {
+    median: "耗时中位数",
+    footer: "GITRECEIPT · 无需个人令牌的静态账本"
+  }
+};
+var CARD_LABELS = { en, "zh-CN": zhCN };
 
 // packages/renderer/src/themes/icons.ts
 var GITHUB_STAR_PATH = "M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z";
@@ -64440,13 +64552,16 @@ function renderMillimeterTicks(stroke) {
 }
 function renderEmission(ctx) {
   const p = EMISSION_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts = [];
   const truncatedLogin = truncateByDisplayWidth(sanitizeText(ctx.loginRaw), 22);
   const loginDisplayCols = measureDisplayWidth(truncatedLogin) + 1;
   const summaryX = Math.max(148, Math.round(24 + loginDisplayCols * 7.4 + 14));
-  const repoWord = ctx.health.uniqueRepos === 1 ? "repo" : "repos";
-  const aliveSegment = ctx.health.uniqueRepos > 0 ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} alive` : "";
-  const summaryText = `${formatInt(ctx.appliedFilters.shownCount)} External Merged PRs · ${formatInt(ctx.health.uniqueRepos)} ${repoWord}${aliveSegment}`;
+  const repoWord = ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos;
+  const aliveSegment = ctx.health.uniqueRepos > 0 ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} ${labels.alive}` : "";
+  const count = formatInt(ctx.appliedFilters.shownCount);
+  const merged = locale === "zh-CN" ? `${labels.merged} ${count} 个` : `${count} ${labels.merged}`;
+  const summaryText = `${merged} · ${formatInt(ctx.health.uniqueRepos)} ${repoWord}${aliveSegment}`;
   parts.push(
     `<text x="24" y="24" font-family="${SYSTEM_MONO}" font-size="12" font-weight="600" fill="${p.ink}">@${escapeXml(truncatedLogin)}</text>`
   );
@@ -64490,7 +64605,7 @@ function renderEmission(ctx) {
       parts.push(
         `<line x1="${x2 + 2}" y1="${topY}" x2="${x2 + 2}" y2="${RAIL_BASELINE_Y}" stroke="${lineColor}" stroke-width="1.5"${dashAttr}${opacityAttr}/>`
       );
-      const leadTag = `${formatInt(repo.prCount)} ${repo.prCount === 1 ? "PR" : "PRs"}`;
+      const leadTag = `${formatInt(repo.prCount)} ${locale === "zh-CN" || repo.prCount === 1 ? "PR" : "PRs"}`;
       parts.push(
         `<text x="${x2}" y="${topY - 4}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8" font-weight="600" fill="${lineColor}">${escapeXml(leadTag)}</text>`
       );
@@ -64504,7 +64619,7 @@ function renderEmission(ctx) {
         `<line x1="${x2}" y1="${topY}" x2="${x2}" y2="${RAIL_BASELINE_Y}" stroke="${lineColor}" stroke-width="1.25"${dashAttr}${opacityAttr}/>`
       );
       if ((isArchived || isGone) && x2 - lastTopLabelX >= 36) {
-        const tag = isArchived ? "ARC" : "404";
+        const tag = isArchived ? labels.archivedTag : labels.goneTag;
         parts.push(
           `<text x="${x2}" y="${topY - 5}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="7.5" fill="${p.secondary}">${tag}</text>`
         );
@@ -64520,7 +64635,7 @@ function renderEmission(ctx) {
   }
   let cursorY;
   if (ctx.topRepos.length === 0) {
-    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? "No external merged PRs match the active display filters." : "No external merged PRs recorded yet.";
+    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? labels.filteredEmpty : labels.empty;
     parts.push(
       `<text x="${EMISSION_WIDTH / 2}" y="128" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="11" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`
     );
@@ -64560,10 +64675,10 @@ function renderEmission(ctx) {
         );
       }
       const safeRepo = formatSafeText(repo.repoFullName, 54);
-      const statusText = isArchived ? "archived" : isGone ? "unavailable" : null;
-      const prText = `${formatInt(repo.prCount)} ${repo.prCount === 1 ? "PR" : "PRs"}`;
+      const statusText = isArchived ? labels.archived : isGone ? labels.unavailable : null;
+      const prText = `${formatInt(repo.prCount)} ${locale === "zh-CN" || repo.prCount === 1 ? "PR" : "PRs"}`;
       const statusEndX = Math.min(636, 688 - Math.ceil(prText.length * 7) - 10);
-      const statusWidthPx = statusText !== null ? statusText.length * 6.1 : 0;
+      const statusWidthPx = statusText !== null ? statusText.length * (locale === "zh-CN" ? 10 : 6.1) : 0;
       const langMaxCols = statusText !== null ? Math.max(8, Math.floor((statusEndX - statusWidthPx - 480 - 8) / 6.4)) : 14;
       const langText = repo.primaryLanguage !== null && repo.primaryLanguage.trim().length > 0 ? formatSafeText(repo.primaryLanguage, langMaxCols) : "—";
       const starCount = formatCompactCount(repo.stars);
@@ -64595,13 +64710,13 @@ function renderEmission(ctx) {
       `<line x1="24" y1="${cursorY}" x2="756" y2="${cursorY}" stroke="${p.divider}" stroke-width="0.75"/>`
     );
     const mergeRateStr = escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate));
-    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours));
-    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} open`);
+    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale));
+    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`);
     parts.push(
-      `<text x="24" y="${cursorY + 17}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">Merge rate <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · Median merge <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`
+      `<text x="24" y="${cursorY + 17}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate} <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · ${labels.median} <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`
     );
     parts.push(
-      `<text x="756" y="${cursorY + 17}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" letter-spacing="0.4" fill="${p.muted}">UNSIGNED STATS</text>`
+      `<text x="756" y="${cursorY + 17}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" letter-spacing="0.4" fill="${p.muted}">${labels.unsigned.toUpperCase()}</text>`
     );
     cursorY += 26;
   }
@@ -64609,7 +64724,7 @@ function renderEmission(ctx) {
     parts.push(
       `<line x1="24" y1="${cursorY}" x2="756" y2="${cursorY}" stroke="${p.divider}" stroke-width="0.75"/>`
     );
-    const prefix2 = `Filtered ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    const prefix2 = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
       `<text x="24" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${escapeXml(prefix2)}${formatSafeText(ctx.appliedFilters.disclosureText, 86)}</text>`
     );
@@ -64619,8 +64734,8 @@ function renderEmission(ctx) {
   const totalHeight = footerY + 30;
   const receiptSegment = ctx.originReceiptCount > 0 ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : ` · ${formatInt(ctx.originReceiptCount)} GPG` : "";
   const footerLeft = `${ctx.syncStatusText}${receiptSegment}`;
-  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? " · anchoring" : "";
-  const footerRightBase = ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE HEAD #${ctx.headSeq} · ${ctx.headDigestPrefix}` : "SIGSTORE ATTESTED" : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `P0 COLLECTED · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : "P0 COLLECTED";
+  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
+  const footerRightBase = ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
     `<line x1="24" y1="${footerY}" x2="756" y2="${footerY}" stroke="${p.divider}" stroke-width="1"/>`
@@ -64632,7 +64747,7 @@ function renderEmission(ctx) {
     `<text x="756" y="${footerY + 18}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(footerRight)}</text>`
   );
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${EMISSION_WIDTH}" height="${totalHeight}" viewBox="0 0 ${EMISSION_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${EMISSION_WIDTH}" height="${totalHeight}" viewBox="0 0 ${EMISSION_WIDTH} ${totalHeight}" role="img"${ctx.locale === "zh-CN" ? ' lang="zh-CN"' : ""} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<rect x="0.5" y="0.5" width="${EMISSION_WIDTH - 1}" height="${totalHeight - 1}" rx="4" fill="${p.bg}" stroke="${p.border}" stroke-width="1"/>`,
@@ -64684,13 +64799,14 @@ function renderMergeOcticon(color) {
 }
 function renderGithub(ctx) {
   const p = GITHUB_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts = [];
   const countStr = formatInt(ctx.appliedFilters.shownCount);
   const pillW = Math.max(24, Math.ceil(countStr.length * 7.5 + 14));
-  const pillX = 188;
+  const pillX = locale === "zh-CN" ? 168 : 188;
   const safeLogin = formatSafeText(ctx.loginRaw, 26);
-  const repoCountWord = ctx.health.uniqueRepos === 1 ? "repo" : "repos";
-  const aliveClause = ctx.health.uniqueRepos > 0 ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} alive` : "";
+  const repoCountWord = ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos;
+  const aliveClause = ctx.health.uniqueRepos > 0 ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} ${labels.alive}` : "";
   const headerRight = `@${safeLogin} · ${formatInt(ctx.health.uniqueRepos)} ${repoCountWord}${escapeXml(aliveClause)}`;
   parts.push(`<rect x="0" y="0" width="${GITHUB_WIDTH}" height="${HEADER_HEIGHT}" fill="${p.headerBg}"/>`);
   parts.push(
@@ -64698,7 +64814,7 @@ function renderGithub(ctx) {
   );
   parts.push(renderMergeOcticon(p.purple));
   parts.push(
-    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">External Merged PRs</text>`
+    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">${labels.merged}</text>`
   );
   parts.push(
     `<rect x="${pillX}" y="13.5" width="${pillW}" height="18" rx="9" fill="${p.pillFill}" fill-opacity="${p.pillOpacity}"/>`
@@ -64711,7 +64827,7 @@ function renderGithub(ctx) {
   );
   let cursorY;
   if (ctx.topRepos.length === 0) {
-    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? "No external merged PRs match the active display filters." : "No external merged PRs recorded yet.";
+    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? labels.filteredEmpty : labels.empty;
     parts.push(
       `<text x="${GITHUB_WIDTH / 2}" y="75" text-anchor="middle" font-family="${SYSTEM_SANS}" font-size="12.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`
     );
@@ -64734,8 +64850,8 @@ function renderGithub(ctx) {
       const langColor = resolveLanguageColor(repo.primaryLanguage, p.purple);
       const safeRepo = formatSafeText(repo.repoFullName, 40);
       const langText = repo.primaryLanguage !== null && repo.primaryLanguage.trim().length > 0 ? formatSafeText(repo.primaryLanguage, 14) : "—";
-      const statusText = repo.upstreamStatus === "archived" ? "archived" : repo.upstreamStatus === "gone" ? "unavailable" : null;
-      const mergedText = `${formatInt(repo.prCount)} merged`;
+      const statusText = repo.upstreamStatus === "archived" ? labels.archived : repo.upstreamStatus === "gone" ? labels.unavailable : null;
+      const mergedText = locale === "zh-CN" ? `已合并 ${formatInt(repo.prCount)} 个` : `${formatInt(repo.prCount)} merged`;
       const starsCount = formatCompactCount(repo.stars);
       const starTextW = Math.ceil(starsCount.length * 7.25);
       const starIconX = 762 - starTextW - 4 - starIconSize;
@@ -64766,13 +64882,13 @@ function renderGithub(ctx) {
       `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`
     );
     const mergeRateStr = escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate));
-    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours));
-    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} open`);
+    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale));
+    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`);
     parts.push(
-      `<text x="18" y="${cursorY + 20}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">Merge rate <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · Median merge <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`
+      `<text x="18" y="${cursorY + 20}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">${labels.rate} <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · ${labels.median} <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`
     );
     parts.push(
-      `<text x="762" y="${cursorY + 20}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">Unsigned stats</text>`
+      `<text x="762" y="${cursorY + 20}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${labels.unsigned}</text>`
     );
     cursorY += 32;
   }
@@ -64780,7 +64896,7 @@ function renderGithub(ctx) {
     parts.push(
       `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`
     );
-    const prefix2 = `Filtered ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    const prefix2 = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
       `<text x="18" y="${cursorY + 18}" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${escapeXml(prefix2)}${formatSafeText(ctx.appliedFilters.disclosureText, 84)}</text>`
     );
@@ -64790,8 +64906,8 @@ function renderGithub(ctx) {
   const totalHeight = footerY + 36;
   const receiptSegment = ctx.originReceiptCount > 0 ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : ` · ${formatInt(ctx.originReceiptCount)} GPG` : "";
   const footerLeft = `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
-  const modeLabel = ctx.isAttested ? "Attested" : "P0 Collected";
-  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? " · anchoring" : "";
+  const modeLabel = ctx.isAttested ? labels.attested : labels.collected;
+  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
   const footerRightBase = ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${modeLabel} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : modeLabel;
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
@@ -64805,7 +64921,7 @@ function renderGithub(ctx) {
   );
   const clipId = `gr-clip-github-${ctx.mode}`;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${GITHUB_WIDTH}" height="${totalHeight}" viewBox="0 0 ${GITHUB_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${GITHUB_WIDTH}" height="${totalHeight}" viewBox="0 0 ${GITHUB_WIDTH} ${totalHeight}" role="img"${ctx.locale === "zh-CN" ? ' lang="zh-CN"' : ""} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<defs><clipPath id="${clipId}"><rect x="0.5" y="0.5" width="${GITHUB_WIDTH - 1}" height="${totalHeight - 1}" rx="6"/></clipPath></defs>`,
@@ -64854,32 +64970,33 @@ function formatPaddedNum(count) {
 }
 function formatAliveFact(ctx) {
   const { uniqueRepos, aliveRepos, archivedRepos, goneRepos } = ctx.health;
-  if (uniqueRepos === 0) {
-    return "0/0 alive";
-  }
-  const segs = [`${formatInt(aliveRepos)}/${formatInt(uniqueRepos)} alive`];
+  const zh = ctx.locale === "zh-CN";
+  const ratio = `${formatInt(aliveRepos)}/${formatInt(uniqueRepos)}`;
+  const first = zh ? `正常 ${ratio}` : `${ratio} alive`;
+  const segs = [first];
   if (archivedRepos > 0) {
-    segs.push(`${formatInt(archivedRepos)} arc`);
+    segs.push(zh ? `已归档 ${formatInt(archivedRepos)}` : `${formatInt(archivedRepos)} arc`);
   }
   if (goneRepos > 0) {
-    segs.push(`${formatInt(goneRepos)} 404`);
+    segs.push(zh ? `不可访问 ${formatInt(goneRepos)}` : `${formatInt(goneRepos)} 404`);
   }
   const full = segs.join(" · ");
-  return full.length <= 28 ? full : segs[0] ?? "0/0 alive";
+  return measureDisplayWidth(full) <= (zh ? 32 : 28) ? full : first;
 }
 function renderRail(ctx) {
   const p = RAIL_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts = [];
   const shownStr = formatPaddedNum(ctx.appliedFilters.shownCount);
   const numeralSize = shownStr.length <= 3 ? 44 : shownStr.length <= 5 ? 36 : 28;
   const safeLogin = formatSafeText(ctx.loginRaw, 24);
-  const repoFact = `${formatInt(ctx.health.uniqueRepos)} external ${ctx.health.uniqueRepos === 1 ? "repo" : "repos"}`;
+  const repoFact = locale === "zh-CN" ? `${formatInt(ctx.health.uniqueRepos)} 个外部仓库` : `${formatInt(ctx.health.uniqueRepos)} external ${ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos}`;
   const aliveFact = formatAliveFact(ctx);
   parts.push(
     `<text x="2" y="54" font-family="${SYSTEM_SANS}" font-size="${numeralSize}" font-weight="700" letter-spacing="-1.5" fill="${p.ink}">${escapeXml(shownStr)}</text>`
   );
   parts.push(
-    `<text x="2" y="76" font-family="${SYSTEM_SANS}" font-size="12.5" font-weight="600" fill="${p.ink}">External Merged PRs</text>`
+    `<text x="2" y="76" font-family="${SYSTEM_SANS}" font-size="12.5" font-weight="600" fill="${p.ink}">${labels.merged}</text>`
   );
   parts.push(
     `<text x="2" y="96" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.secondary}">@${safeLogin}</text>`
@@ -64898,7 +65015,7 @@ function renderRail(ctx) {
   );
   let leftBottom = 176;
   if (ctx.originReceiptCount > 0) {
-    const receiptLine = ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG receipts` : `${formatInt(ctx.originReceiptCount)} GPG receipts`;
+    const receiptLine = ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} ${labels.receipts}` : `${formatInt(ctx.originReceiptCount)} ${labels.receipts}`;
     parts.push(
       `<text x="2" y="181" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(receiptLine)}</text>`
     );
@@ -64906,26 +65023,26 @@ function renderRail(ctx) {
   }
   if (ctx.unsignedStats !== null) {
     const mergeRateStr = formatMergeRate(ctx.unsignedStats.mergeRate);
-    const medianStr = formatDurationHours(ctx.unsignedStats.medianMergeTimeHours);
-    const openStr = `${formatInt(ctx.unsignedStats.openCount)} open`;
+    const medianStr = formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale);
+    const openStr = `${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`;
     const statsDividerY = leftBottom;
     parts.push(
       `<line x1="2" y1="${statsDividerY}" x2="188" y2="${statsDividerY}" stroke="${p.divider}" stroke-width="0.75"/>`
     );
     parts.push(
-      `<text x="2" y="${statsDividerY + 15}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.4" fill="${p.muted}">Unsigned stats</text>`
+      `<text x="2" y="${statsDividerY + 15}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.4" fill="${p.muted}">${labels.unsigned}</text>`
     );
     parts.push(
-      `<text x="2" y="${statsDividerY + 30}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">Merge rate ${escapeXml(mergeRateStr)}</text>`
+      `<text x="2" y="${statsDividerY + 30}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate} ${escapeXml(mergeRateStr)}</text>`
     );
     parts.push(
-      `<text x="2" y="${statsDividerY + 45}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(`Median ${medianStr} · ${openStr}`)}</text>`
+      `<text x="2" y="${statsDividerY + 45}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(`${labels.rail.median} ${medianStr} · ${openStr}`)}</text>`
     );
     leftBottom = statsDividerY + 54;
   }
   let rightBottom = 176;
   if (ctx.topRepos.length === 0) {
-    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? "No external merged PRs match the active display filters." : "No external merged PRs recorded yet.";
+    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? labels.filteredEmpty : labels.empty;
     parts.push(
       `<text x="228" y="96" font-family="${SYSTEM_SANS}" font-size="13" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`
     );
@@ -64966,7 +65083,7 @@ function renderRail(ctx) {
         `<line x1="228" y1="${tickTop}" x2="228" y2="${tickBottom}" stroke="${tickColor}" stroke-width="${tickWidth}"${dashAttr}${opacityAttr}/>`
       );
       const hasStatus = isArchived || isGone;
-      const prText = `${formatPaddedNum(repo.prCount)} ${repo.prCount === 1 ? "PR" : "PRs"}`;
+      const prText = `${formatPaddedNum(repo.prCount)} ${locale === "zh-CN" || repo.prCount === 1 ? "PR" : "PRs"}`;
       const statusEndX = Math.min(646, 706 - Math.ceil(prText.length * 7.5) - 12);
       const safeRepo = formatSafeText(repo.repoFullName, hasStatus ? 36 : 50);
       const starCount = formatCompactCount(repo.stars);
@@ -64976,7 +65093,7 @@ function renderRail(ctx) {
         `<text x="240" y="${rowY}" font-family="${SYSTEM_SANS}" font-size="13" font-weight="${i2 === 0 ? "600" : "400"}" fill="${p.ink}">${safeRepo}</text>`
       );
       if (hasStatus) {
-        const statusLabel = isArchived ? "archived" : "unavailable";
+        const statusLabel = isArchived ? labels.archived : labels.unavailable;
         parts.push(
           `<text x="${statusEndX}" y="${rowY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${statusLabel}</text>`
         );
@@ -65001,24 +65118,24 @@ function renderRail(ctx) {
   );
   let footerBaselineY = bottomRuleY + 16;
   if (ctx.appliedFilters.disclosureText !== null) {
-    const prefix2 = `Filtered ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    const prefix2 = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
       `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(prefix2)}${formatSafeText(ctx.appliedFilters.disclosureText, 88)}</text>`
     );
     footerBaselineY += 17;
   }
-  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? " · anchoring" : "";
-  const footerRightBase = ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE HEAD #${ctx.headSeq} · ${ctx.headDigestPrefix}` : "SIGSTORE ATTESTED" : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `P0 COLLECTED · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : "P0 COLLECTED";
+  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
+  const footerRightBase = ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
-    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">GITRECEIPT · ZERO-PAT STATIC LEDGER</text>`
+    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${labels.rail.footer}</text>`
   );
   parts.push(
     `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(footerRight)}</text>`
   );
   const totalHeight = footerBaselineY + 15;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${RAIL_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RAIL_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${RAIL_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RAIL_WIDTH} ${totalHeight}" role="img"${ctx.locale === "zh-CN" ? ' lang="zh-CN"' : ""} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<rect x="0" y="0" width="${RAIL_WIDTH}" height="${totalHeight}" fill="${p.canvas}"/>`,
@@ -65204,6 +65321,13 @@ function formatPaddedCount(count) {
 }
 function formatAliveLine(ctx) {
   const { uniqueRepos, aliveRepos, archivedRepos, goneRepos } = ctx.health;
+  if (ctx.locale === "zh-CN") {
+    const counts = [`正常 ${formatInt(aliveRepos)}/${formatInt(uniqueRepos)}`];
+    if (archivedRepos > 0) counts.push(`已归档 ${formatInt(archivedRepos)}`);
+    if (goneRepos > 0) counts.push(`不可访问 ${formatInt(goneRepos)}`);
+    const summary = counts.join(" · ");
+    return measureDisplayWidth(summary) <= 38 ? summary : counts[0];
+  }
   if (uniqueRepos === 0) {
     return "0/0";
   }
@@ -65219,77 +65343,67 @@ function formatAliveLine(ctx) {
 }
 function renderReceipt(ctx) {
   const p = RECEIPT_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts = [];
   parts.push(
     `<text x="${CENTER_X}" y="38" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" letter-spacing="4" fill="${p.ink}">GITRECEIPT</text>`
   );
   parts.push(
-    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">EXTERNAL OPEN-SOURCE PR LEDGER</text>`
+    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">${labels.receipt.subtitle}</text>`
   );
   parts.push(
     `<line x1="${PAD_X}" y1="66" x2="${RIGHT_X}" y2="66" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
   );
   const safeLogin = formatSafeText(ctx.loginRaw, 22);
-  const syncLabel = ctx.isBackfilling ? "STATUS" : "SYNCED";
-  const syncValue = ctx.isBackfilling ? `Backfilling ${formatInt(ctx.backfillProcessed)}/${formatInt(ctx.backfillDiscovered)}` : ctx.syncDate;
-  const attestationLabel = ctx.isAttested ? ctx.headSeq !== null ? `SIGSTORE · HEAD #${ctx.headSeq}` : "SIGSTORE ATTESTED" : "P0 COLLECTED";
+  const syncLabel = ctx.isBackfilling ? labels.receipt.status : labels.synced.toUpperCase();
+  const syncValue = ctx.isBackfilling ? ctx.syncStatusText : ctx.syncDate;
+  const attestationLabel = ctx.isAttested ? ctx.headSeq !== null ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}` : `SIGSTORE ${labels.attested.toUpperCase()}` : labels.collected.toUpperCase();
   const attestationColor = ctx.isAttested ? p.stamp : p.secondary;
   parts.push(
-    `<text x="${PAD_X}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">CONTRIBUTOR</text>`
+    `<text x="${PAD_X}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.contributor}</text>`
   );
   parts.push(
     `<text x="${RIGHT_X}" y="84" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">@${safeLogin}</text>`
   );
   parts.push(
-    `<text x="${PAD_X}" y="100" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${syncLabel}</text>`
+    `<text x="${PAD_X}" y="105" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="700" fill="${p.ink}">${labels.merged.toUpperCase()}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="100" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(syncValue)}</text>`
+    `<text x="${RIGHT_X}" y="105" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.appliedFilters.shownCount))}</text>`
   );
   parts.push(
-    `<text x="${PAD_X}" y="116" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">ATTESTATION</text>`
+    `<text x="${PAD_X}" y="123" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.externalRepos}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="116" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${attestationColor}">${escapeXml(attestationLabel)}</text>`
+    `<text x="${RIGHT_X}" y="123" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.health.uniqueRepos))}</text>`
   );
-  let metaPerfY = 128;
-  if (ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null) {
-    parts.push(
-      `<text x="${PAD_X}" y="132" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">BITCOIN ANCHOR</text>`
-    );
-    parts.push(
-      `<text x="${RIGHT_X}" y="132" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`BTC #${ctx.bitcoinBlockHeight}`)}</text>`
-    );
-    metaPerfY = 144;
-  } else if (ctx.anchorStatus === "pending") {
-    parts.push(
-      `<text x="${PAD_X}" y="132" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">BITCOIN ANCHOR</text>`
-    );
-    parts.push(
-      `<text x="${RIGHT_X}" y="132" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">anchoring</text>`
-    );
-    metaPerfY = 144;
-  }
+  parts.push(
+    `<text x="${PAD_X}" y="139" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.upstream}</text>`
+  );
+  parts.push(
+    `<text x="${RIGHT_X}" y="139" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatAliveLine(ctx))}</text>`
+  );
+  const metaPerfY = 152;
   parts.push(
     `<line x1="${PAD_X}" y1="${metaPerfY}" x2="${RIGHT_X}" y2="${metaPerfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
   );
   const tableHeaderY = metaPerfY + 15;
   const tableRuleY = metaPerfY + 22;
   parts.push(
-    `<text x="${PAD_X}" y="${tableHeaderY}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">REPOSITORY</text>`
+    `<text x="${PAD_X}" y="${tableHeaderY}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.repository}</text>`
   );
   parts.push(
-    `<text x="${PRS_RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">PRS</text>`
+    `<text x="${PRS_RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.prs}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">STARS</text>`
+    `<text x="${RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.stars}</text>`
   );
   parts.push(
     `<line x1="${PAD_X}" y1="${tableRuleY}" x2="${RIGHT_X}" y2="${tableRuleY}" stroke="${p.rule}" stroke-width="0.75"/>`
   );
   let doubleRuleY;
   if (ctx.topRepos.length === 0) {
-    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? "No external merged PRs match active filters." : "No external merged PRs recorded yet.";
+    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? labels.receipt.filteredEmpty : labels.empty;
     parts.push(
       `<text x="${CENTER_X}" y="${tableRuleY + 26}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`
     );
@@ -65303,10 +65417,11 @@ function renderReceipt(ctx) {
         continue;
       }
       const rowY = rowStartY + i2 * rowStep;
-      const marker = repo.upstreamStatus === "archived" ? " [ARC]" : repo.upstreamStatus === "gone" ? " [404]" : "";
+      const marker = repo.upstreamStatus === "archived" ? ` [${labels.archivedTag}]` : repo.upstreamStatus === "gone" ? ` [${labels.goneTag}]` : "";
       const prStr = repo.prCount >= 1e3 ? formatCompactCount(repo.prCount) : formatPaddedCount(repo.prCount);
       const widePrAdjustment = prStr.length >= 4 ? 2 : 0;
-      const maxCols = (marker.length > 0 ? 28 : 34) - widePrAdjustment;
+      const markerCols = locale === "zh-CN" ? measureDisplayWidth(marker) : 6;
+      const maxCols = 34 - (marker ? markerCols : 0) - widePrAdjustment;
       const safeRepo = formatSafeText(repo.repoFullName, maxCols);
       const markerTspan = marker.length > 0 ? `<tspan fill="${p.muted}" font-size="9.5">${marker}</tspan>` : "";
       const starStr = formatCompactCount(repo.stars);
@@ -65328,33 +65443,43 @@ function renderReceipt(ctx) {
   parts.push(
     `<line x1="${PAD_X}" y1="${doubleRuleY + 3}" x2="${RIGHT_X}" y2="${doubleRuleY + 3}" stroke="${p.ink}" stroke-width="0.75" opacity="0.35"/>`
   );
-  const totalPrsY = doubleRuleY + 25;
-  const totalReposY = doubleRuleY + 44;
-  const aliveY = doubleRuleY + 60;
+  const syncY = doubleRuleY + 22;
+  const attestationY = syncY + 16;
   parts.push(
-    `<text x="${PAD_X}" y="${totalPrsY}" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="700" fill="${p.ink}">EXTERNAL MERGED PRS</text>`
+    `<text x="${PAD_X}" y="${syncY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${syncLabel}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${totalPrsY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.appliedFilters.shownCount))}</text>`
+    `<text x="${RIGHT_X}" y="${syncY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(syncValue)}</text>`
   );
   parts.push(
-    `<text x="${PAD_X}" y="${totalReposY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">EXTERNAL REPOSITORIES</text>`
+    `<text x="${PAD_X}" y="${attestationY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.attestation}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${totalReposY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.health.uniqueRepos))}</text>`
+    `<text x="${RIGHT_X}" y="${attestationY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${attestationColor}">${escapeXml(attestationLabel)}</text>`
   );
-  parts.push(
-    `<text x="${PAD_X}" y="${aliveY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">UPSTREAM ALIVE</text>`
-  );
-  parts.push(
-    `<text x="${RIGHT_X}" y="${aliveY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatAliveLine(ctx))}</text>`
-  );
-  let cursorY = aliveY;
+  let cursorY = attestationY;
+  if (ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null) {
+    parts.push(
+      `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`
+    );
+    parts.push(
+      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`BTC #${ctx.bitcoinBlockHeight}`)}</text>`
+    );
+    cursorY += 16;
+  } else if (ctx.anchorStatus === "pending") {
+    parts.push(
+      `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`
+    );
+    parts.push(
+      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${labels.anchoring}</text>`
+    );
+    cursorY += 16;
+  }
   if (ctx.originReceiptCount > 0) {
     const receiptsY = cursorY + 16;
     const receiptRatio = ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : `${formatInt(ctx.originReceiptCount)} GPG`;
     parts.push(
-      `<text x="${PAD_X}" y="${receiptsY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">WEB-FLOW RECEIPTS</text>`
+      `<text x="${PAD_X}" y="${receiptsY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.origin}</text>`
     );
     parts.push(
       `<text x="${RIGHT_X}" y="${receiptsY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(receiptRatio)}</text>`
@@ -65367,28 +65492,28 @@ function renderReceipt(ctx) {
       `<line x1="${PAD_X}" y1="${statsRuleY}" x2="${RIGHT_X}" y2="${statsRuleY}" stroke="${p.rule}" stroke-width="0.75" stroke-dasharray="3 3"/>`
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 15}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">UNSIGNED STATS</text>`
+      `<text x="${PAD_X}" y="${statsRuleY + 15}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">${labels.unsigned.toUpperCase()}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${statsRuleY + 15}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8" letter-spacing="0.6" fill="${p.muted}">NOT ATTESTED</text>`
+      `<text x="${RIGHT_X}" y="${statsRuleY + 15}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8" letter-spacing="0.6" fill="${p.muted}">${labels.receipt.notAttested}</text>`
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 31}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">MERGE RATE</text>`
+      `<text x="${PAD_X}" y="${statsRuleY + 31}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate.toUpperCase()}</text>`
     );
     parts.push(
       `<text x="${RIGHT_X}" y="${statsRuleY + 31}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate))}</text>`
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 46}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">MEDIAN MERGE · OPEN</text>`
+      `<text x="${PAD_X}" y="${statsRuleY + 46}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.medianOpen}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${statsRuleY + 46}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(`${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours)} · ${formatInt(ctx.unsignedStats.openCount)} OPEN`)}</text>`
+      `<text x="${RIGHT_X}" y="${statsRuleY + 46}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(`${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale)} · ${formatInt(ctx.unsignedStats.openCount)} ${labels.open.toUpperCase()}`)}</text>`
     );
     cursorY = statsRuleY + 48;
   }
   if (ctx.appliedFilters.disclosureText !== null) {
     const filterY = cursorY + 16;
-    const filterHeader = `FILTERED ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)}`;
+    const filterHeader = `${labels.filtered.toUpperCase()} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)}`;
     parts.push(
       `<text x="${PAD_X}" y="${filterY}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.6" fill="${p.muted}">${escapeXml(filterHeader)}</text>`
     );
@@ -65403,13 +65528,13 @@ function renderReceipt(ctx) {
   );
   const effectiveCode = ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? ctx.headDigestPrefix : fallbackDigest;
   const formattedCode = formatCodeDisplay(effectiveCode);
-  const snapshotSuffix = ctx.headSeq !== null ? `HEAD-${String(ctx.headSeq).padStart(3, "0")}` : ctx.isAttested ? "ATTESTED" : "P0-SNAPSHOT";
+  const snapshotSuffix = ctx.headSeq !== null ? `HEAD-${String(ctx.headSeq).padStart(3, "0")}` : ctx.isAttested ? labels.attested.toUpperCase() : locale === "zh-CN" ? "P0 快照" : "P0-SNAPSHOT";
   const barcodeCaption = `${formattedCode} · ${snapshotSuffix}`;
   parts.push(
     `<line x1="${PAD_X}" y1="${perfY}" x2="${RIGHT_X}" y2="${perfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
   );
   parts.push(
-    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">OFFLINE VERIFIABLE SNAPSHOT</text>`
+    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">${labels.receipt.snapshot}</text>`
   );
   parts.push(renderBarcode(effectiveCode, perfY + 24, p.ink));
   parts.push(
@@ -65418,7 +65543,7 @@ function renderReceipt(ctx) {
   const totalHeight = perfY + 92;
   const sawtoothPath = buildSawtoothPath(totalHeight);
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${RECEIPT_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RECEIPT_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${RECEIPT_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RECEIPT_WIDTH} ${totalHeight}" role="img"${ctx.locale === "zh-CN" ? ' lang="zh-CN"' : ""} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<path d="${sawtoothPath}" fill="${p.paper}" stroke="${p.rule}" stroke-width="1"/>`,
@@ -65498,36 +65623,39 @@ function resolveOriginReceiptCount(input2, appliedFilters) {
   return count;
 }
 function buildDescription(options) {
+  const zh = options.locale === "zh-CN";
+  const labels = CARD_LABELS[options.locale];
   const segments = [
-    `GitReceipt card for @${options.safeLogin}`,
-    `External Merged PRs: ${options.appliedFilters.shownCount}/${options.appliedFilters.activeTotal}`,
-    options.isBackfilling ? `Backfilling: ${options.backfillProcessed}/${options.backfillDiscovered}` : `Synced: ${options.syncDate}`,
-    `Mode: ${options.attestationMode}`
+    zh ? `@${options.safeLogin} 的 GitReceipt 贡献凭条` : `GitReceipt card for @${options.safeLogin}`,
+    `${labels.merged}: ${options.appliedFilters.shownCount}/${options.appliedFilters.activeTotal}`,
+    options.isBackfilling ? `${labels.backfilling}: ${options.backfillProcessed}/${options.backfillDiscovered}` : `${labels.synced}: ${options.syncDate}`,
+    `${zh ? "模式" : "Mode"}: ${options.attestationMode}`
   ];
   if (options.headSeq !== null && options.headDigestPrefix !== null && options.headDigestPrefix.length > 0) {
-    segments.push(`Head: #${options.headSeq} (${options.headDigestPrefix})`);
+    segments.push(`${labels.head}: #${options.headSeq} (${options.headDigestPrefix})`);
   }
   if (options.anchorStatus === "confirmed" && options.bitcoinBlockHeight !== null) {
-    segments.push(`Anchor: BTC #${options.bitcoinBlockHeight}`);
+    segments.push(`${zh ? "锚定" : "Anchor"}: BTC #${options.bitcoinBlockHeight}`);
   } else if (options.anchorStatus === "pending") {
-    segments.push("Anchor: pending");
+    segments.push(zh ? "锚定中" : "Anchor: pending");
   }
   if (options.originReceiptCount > 0) {
     const ratio = options.originReceiptCount <= options.appliedFilters.shownCount ? `${options.originReceiptCount}/${options.appliedFilters.shownCount}` : String(options.originReceiptCount);
-    segments.push(`Origin Receipts: ${ratio}`);
+    segments.push(`${zh ? "来源回执" : "Origin Receipts"}: ${ratio}`);
   }
   if (options.appliedFilters.disclosureText !== null) {
-    segments.push(`Filters: ${options.appliedFilters.disclosureText}`);
+    segments.push(`${zh ? "筛选条件" : "Filters"}: ${options.appliedFilters.disclosureText}`);
   }
   return escapeXml(sanitizeText(segments.join(" | ")));
 }
 function prepareContext(input2, mode, appliedFilters) {
-  const { manifest, index: index2, statsOnly, headMeta } = input2;
+  const { manifest, index: index2, statsOnly, headMeta, locale = "en" } = input2;
+  const labels = CARD_LABELS[locale];
   const syncDate = extractSyncDate(manifest.generatedAt);
   const isBackfilling = manifest.syncState.backfillCompleted === false;
   const backfillProcessed = manifest.syncState.backfillProgress.processed;
   const backfillDiscovered = manifest.syncState.backfillProgress.discovered;
-  const syncStatusText = isBackfilling ? `Backfilling ${formatInt(backfillProcessed)}/${formatInt(backfillDiscovered)}` : `Synced ${syncDate}`;
+  const syncStatusText = isBackfilling ? `${labels.backfilling} ${formatInt(backfillProcessed)}/${formatInt(backfillDiscovered)}` : `${labels.synced} ${syncDate}`;
   const isAttested = manifest.attestationMode === "p1-attested";
   const headDigestPrefix = headMeta !== null && headMeta !== void 0 ? Array.from(sanitizeText(headMeta.headDigestPrefix)).slice(0, 8).join("") : null;
   const headSeq = headMeta !== null && headMeta !== void 0 && Number.isFinite(headMeta.headSeq) ? Math.trunc(headMeta.headSeq) : null;
@@ -65542,9 +65670,10 @@ function prepareContext(input2, mode, appliedFilters) {
   const unsignedStats = showUnsignedStats ? computeUnsignedStats(index2, statsOnly) : null;
   const sanitizedLogin = sanitizeText(manifest.contributor.login);
   const titleText = escapeXml(
-    sanitizeText(`GitReceipt — @${manifest.contributor.login} External Merged PRs`)
+    sanitizeText(`GitReceipt — @${manifest.contributor.login} ${labels.merged}`)
   );
   const descText = buildDescription({
+    locale,
     safeLogin: sanitizedLogin,
     appliedFilters,
     syncDate,
@@ -65560,6 +65689,8 @@ function prepareContext(input2, mode, appliedFilters) {
   });
   return {
     mode,
+    locale,
+    labels,
     loginRaw: manifest.contributor.login,
     generatedAt: manifest.generatedAt,
     syncDate,
@@ -65587,7 +65718,7 @@ function renderCards(input2) {
     minStars: input2.manifest.displayFilters.minStars,
     excludeSelfMerged: input2.manifest.displayFilters.excludeSelfMerged,
     blacklistedRepoIds: input2.manifest.displayFilters.blacklistedRepoIds
-  });
+  }, input2.locale);
   const theme = getTheme(input2.theme);
   const lightSvg = theme.render(prepareContext(input2, "light", appliedFilters));
   const darkSvg = theme.render(prepareContext(input2, "dark", appliedFilters));
@@ -66840,9 +66971,9 @@ ArrayStream.prototype.getReader = function() {
     }
   };
 };
-ArrayStream.prototype.readToEnd = async function(join3) {
+ArrayStream.prototype.readToEnd = async function(join4) {
   await this[doneWritingPromise];
-  const result = join3(this.slice(this[readingIndex]));
+  const result = join4(this.slice(this[readingIndex]));
   this.length = 0;
   return result;
 };
@@ -67044,14 +67175,14 @@ Reader.prototype.unshift = function(...values) {
   }
   this[externalBuffer].unshift(...values.filter((value) => value && value.length));
 };
-Reader.prototype.readToEnd = async function(join3 = concat) {
+Reader.prototype.readToEnd = async function(join4 = concat) {
   const result = [];
   while (true) {
     const { done, value } = await this.read();
     if (done) break;
     result.push(value);
   }
-  return join3(result);
+  return join4(result);
 };
 function toStream(input2) {
   if (isStream(input2)) {
@@ -67474,12 +67605,12 @@ function slice(input2, begin = 0, end = Infinity) {
   }
   return input2.slice(begin, end);
 }
-async function readToEnd(input2, join3 = concat) {
+async function readToEnd(input2, join4 = concat) {
   if (isArrayStream(input2)) {
-    return input2.readToEnd(join3);
+    return input2.readToEnd(join4);
   }
   if (isStream(input2)) {
-    return getReader(input2).readToEnd(join3);
+    return getReader(input2).readToEnd(join4);
   }
   return input2;
 }
@@ -69289,8 +69420,8 @@ function _egcd(aInput, bInput) {
   };
 }
 function modInv(a, n) {
-  const { gcd: gcd2, x: x2 } = _egcd(a, n);
-  if (gcd2 !== _1n$c) {
+  const { gcd: gcd3, x: x2 } = _egcd(a, n);
+  if (gcd3 !== _1n$c) {
     throw new Error("Inverse does not exist");
   }
   return mod$1(x2 + n, n);
@@ -74078,8 +74209,8 @@ async function CMAC(key) {
 async function CBC(key) {
   if (util.getNodeCrypto()) {
     return async function(pt2) {
-      const en2 = new nodeCrypto$2.createCipheriv("aes-" + key.length * 8 + "-cbc", key, zeroBlock$1);
-      const ct2 = en2.update(pt2);
+      const en3 = new nodeCrypto$2.createCipheriv("aes-" + key.length * 8 + "-cbc", key, zeroBlock$1);
+      const ct2 = en3.update(pt2);
       return new Uint8Array(ct2);
     };
   }
@@ -74121,8 +74252,8 @@ async function OMAC(key) {
 async function CTR(key) {
   if (util.getNodeCrypto()) {
     return async function(pt2, iv) {
-      const en2 = new nodeCrypto$1.createCipheriv("aes-" + key.length * 8 + "-ctr", key, iv);
-      const ct2 = Buffer$2.concat([en2.update(pt2), en2.final()]);
+      const en3 = new nodeCrypto$1.createCipheriv("aes-" + key.length * 8 + "-ctr", key, iv);
+      const ct2 = Buffer$2.concat([en3.update(pt2), en3.final()]);
       return new Uint8Array(ct2);
     };
   }
@@ -74370,9 +74501,9 @@ async function GCM(cipher, key) {
     return {
       // eslint-disable-next-line @typescript-eslint/require-await
       encrypt: async function(pt2, iv, adata = new Uint8Array()) {
-        const en2 = new nodeCrypto.createCipheriv("aes-" + key.length * 8 + "-gcm", key, iv);
-        en2.setAAD(adata);
-        const ct2 = Buffer$1.concat([en2.update(pt2), en2.final(), en2.getAuthTag()]);
+        const en3 = new nodeCrypto.createCipheriv("aes-" + key.length * 8 + "-gcm", key, iv);
+        en3.setAAD(adata);
+        const ct2 = Buffer$1.concat([en3.update(pt2), en3.final(), en3.getAuthTag()]);
         return new Uint8Array(ct2);
       },
       // eslint-disable-next-line @typescript-eslint/require-await
@@ -81351,8 +81482,8 @@ function invert(number4, modulo) {
     const m = x2 - u * q2;
     b = a, a = r7, x2 = u, u = m;
   }
-  const gcd2 = b;
-  if (gcd2 !== _1n$6)
+  const gcd3 = b;
+  if (gcd3 !== _1n$6)
     throw new Error("invert: does not exist");
   return mod(x2, modulo);
 }
@@ -93818,6 +93949,7 @@ var GitHubClient = class {
       let response;
       try {
         response = await this.fetchFn(url2, {
+          signal: AbortSignal.timeout(3e4),
           method,
           headers,
           ...options?.body !== void 0 ? { body: options.body } : {}
@@ -94335,10 +94467,8 @@ function normalizeExternalMergedPrNode(node2, contributor) {
   if (owner.databaseId === contributor.userId) {
     return null;
   }
-  if (node2.author !== void 0 && node2.author !== null) {
-    if (node2.author.__typename !== "User" || typeof node2.author.databaseId !== "number" || node2.author.databaseId !== contributor.userId) {
-      return null;
-    }
+  if (node2.author?.__typename !== "User" || node2.author.databaseId !== contributor.userId) {
+    return null;
   }
   const nodeId = normalizeOptionalNonEmpty(node2.id);
   const repoNodeId = normalizeOptionalNonEmpty(repo.id);
@@ -94400,10 +94530,8 @@ function normalizeExternalStatsOnlyPrNode(node2, contributor) {
   if (owner === null || owner === void 0 || owner.__typename !== "User" && owner.__typename !== "Organization" || typeof owner.databaseId !== "number" || owner.databaseId <= 0 || owner.databaseId === contributor.userId) {
     return null;
   }
-  if (node2.author !== void 0 && node2.author !== null) {
-    if (node2.author.__typename !== "User" || typeof node2.author.databaseId !== "number" || node2.author.databaseId !== contributor.userId) {
-      return null;
-    }
+  if (node2.author?.__typename !== "User" || node2.author.databaseId !== contributor.userId) {
+    return null;
   }
   const nodeId = normalizeOptionalNonEmpty(node2.id);
   const fullName = normalizeOptionalNonEmpty(repo.nameWithOwner);
@@ -96034,6 +96162,13 @@ function buildHeadProofEntry(headSeq, otsBytes) {
   };
 }
 
+// packages/collector/src/rotation.ts
+function rotatingBatch(nowMs, total) {
+  const day = Math.floor(nowMs / 864e5);
+  const shift = total % 7 === 0 ? Math.floor(day / total) : 0;
+  return ((day + shift) % total + total) % total;
+}
+
 // packages/collector/src/receipt-fetcher.ts
 var DEFAULT_MAX_RECEIPTS_PER_RUN = 50;
 var DEFAULT_MIN_RECEIPT_RATE_LIMIT_REMAINING = 100;
@@ -96043,6 +96178,10 @@ function splitRepoFullName2(repoFullName) {
     return null;
   }
   return { owner: parts[0], repo: parts[1] };
+}
+function gcd2(a, b) {
+  while (b !== 0) [a, b] = [b, a % b];
+  return a;
 }
 async function collectOriginReceipts(params) {
   const { client, records, existingReceipts, budget } = params;
@@ -96060,9 +96199,13 @@ async function collectOriginReceipts(params) {
     }
     return record2.statement.predicate.pullRequest.mergeCommitSha !== null;
   }).sort((a, b) => compareCodeUnits(a.recordId, b.recordId));
+  const count = candidates.length;
+  let stride = count > maxPerRun ? Math.floor(maxPerRun) : 1;
+  while (stride > 1 && gcd2(stride, count) !== 1) stride--;
+  const start = count > 1 ? rotatingBatch(budget.startedAtMs, count) * stride % count : 0;
   let fetchedThisRun = 0;
   for (let i2 = 0; i2 < candidates.length; i2 += 1) {
-    const record2 = candidates[i2];
+    const record2 = candidates[(start + i2) % candidates.length];
     if (fetchedThisRun >= maxPerRun) {
       skippedDueToBudget += candidates.length - i2;
       break;
@@ -96317,7 +96460,6 @@ function createDefaultHeadSigner(options = {}) {
 }
 
 // packages/collector/src/upstream-probe.ts
-var MS_PER_DAY2 = 864e5;
 var PROBE_UPSTREAM_NODES_QUERY = (
   /* GraphQL */
   `
@@ -96351,8 +96493,7 @@ function selectUpstreamProbeBatch(index2, nowMs, batchSize = UPSTREAM_PROBE_BATC
   }
   const sorted = [...index2].sort((a, b) => compareCodeUnits(a.recordId, b.recordId));
   const totalBatches = Math.ceil(sorted.length / batchSize);
-  const utcDay = Math.floor(nowMs / MS_PER_DAY2);
-  const batchIndex = (utcDay % totalBatches + totalBatches) % totalBatches;
+  const batchIndex = rotatingBatch(nowMs, totalBatches);
   const start = batchIndex * batchSize;
   return {
     batchIndex,
@@ -96576,7 +96717,7 @@ async function probeUpstreamBatch(params) {
 }
 
 // packages/collector/src/pipeline.ts
-var MS_PER_DAY3 = 864e5;
+var MS_PER_DAY2 = 864e5;
 var MS_PER_HOUR = 36e5;
 function safeLedgerFilenameSegment(recordId) {
   if (recordId.length === 0 || recordId.includes("\0") || recordId.includes("..")) {
@@ -96735,14 +96876,27 @@ function computeCardAnchorMeta(params) {
     return null;
   }
 }
-function countActiveReceipts(index2, receipts) {
-  let count = 0;
-  for (const entry of index2) {
-    if (receipts.has(entry.recordId)) {
-      count += 1;
-    }
+function cardsNeedRefresh(workDir, light, dark, locale) {
+  const wrongLocale = (svg) => !svg || svg.includes(' lang="zh-CN"') !== (locale === "zh-CN");
+  return wrongLocale(light) || wrongLocale(dark) || !existsSync3(join3(workDir, "cards/compact-light.svg")) || !existsSync3(join3(workDir, "cards/compact-dark.svg"));
+}
+function renderVerifiedCards(input2) {
+  const cards = renderCards(input2);
+  for (const [mode, svg] of [["light", cards.lightSvg], ["dark", cards.darkSvg]]) {
+    const result = validateSvgSafety(svg);
+    if (!result.ok) throw new Error(`Rendered ${mode} SVG failed safety validation: ${result.errors.join("; ")}`);
   }
-  return count > 0 ? count : null;
+  return cards;
+}
+function renderCardFiles(input2) {
+  const regular = renderVerifiedCards(input2);
+  const compact = input2.theme === "receipt" ? regular : renderVerifiedCards({ ...input2, theme: "receipt" });
+  return /* @__PURE__ */ new Map([
+    ["cards/summary-light.svg", regular.lightSvg],
+    ["cards/summary-dark.svg", regular.darkSvg],
+    ["cards/compact-light.svg", compact.lightSvg],
+    ["cards/compact-dark.svg", compact.darkSvg]
+  ]);
 }
 function buildSnapshotBundleV02(params) {
   const sortedHeadSeqs = [...params.headProofs.keys()].sort((a, b) => a - b);
@@ -97102,7 +97256,7 @@ async function runCollectorPipeline(options) {
     let isP0ToP1Migration = false;
     let isBackfill = true;
     let proofDomainChanged = false;
-    let cardsMissing = false;
+    let refreshCards = false;
     if (isP1 && hasHeadFile) {
       const prevCheck = await verifyPreviousLedgerForCollector(
         workspace.workDir,
@@ -97160,7 +97314,12 @@ async function runCollectorPipeline(options) {
       }
       existingActiveIndex = [...indexMap.values()];
       isBackfill = existingManifest === null || !existingManifest.syncState.backfillCompleted;
-      cardsMissing = existingLightSvg === null || existingDarkSvg === null;
+      refreshCards = cardsNeedRefresh(
+        workspace.workDir,
+        existingLightSvg,
+        existingDarkSvg,
+        config3.inputs.locale
+      );
       proofDomainChanged = appliedPendingTombstones > 0 || existingManifest === null || existingManifest.contributor.login !== contributor.login || haveDisplayFilterSettingsChanged(existingManifest.displayFilters, config3.inputs);
     } else if (isP1 && !hasHeadFile) {
       const p0State = workspace.loadUntrustedP0Hints();
@@ -97215,8 +97374,13 @@ async function runCollectorPipeline(options) {
       }
       existingActiveIndex = [...indexMap.values()];
       isBackfill = existingManifest === null || !existingManifest.syncState.backfillCompleted;
-      cardsMissing = existingLightSvg === null || existingDarkSvg === null;
-      proofDomainChanged = existingManifest === null || cardsMissing || removedTombstonedEntries || existingManifest.contributor.login !== contributor.login || haveDisplayFilterSettingsChanged(existingManifest.displayFilters, config3.inputs);
+      refreshCards = cardsNeedRefresh(
+        workspace.workDir,
+        existingLightSvg,
+        existingDarkSvg,
+        config3.inputs.locale
+      );
+      proofDomainChanged = existingManifest === null || refreshCards || removedTombstonedEntries || existingManifest.contributor.login !== contributor.login || haveDisplayFilterSettingsChanged(existingManifest.displayFilters, config3.inputs);
     }
     const mode = isBackfill ? "backfill" : "incremental";
     const reverifiedHintPrsById = /* @__PURE__ */ new Map();
@@ -97372,37 +97536,41 @@ async function runCollectorPipeline(options) {
           client,
           contributor,
           budget,
-          incrementalCursorIso: isFullStatsSync ? null : existingManifest?.syncState.lastIncrementalCursor ?? existingManifest?.generatedAt ?? null,
+          incrementalCursorIso: isFullStatsSync ? null : existingStatsOnly?.generatedAt ?? null,
           ...options.bisectThreshold !== void 0 ? { bisectThreshold: options.bisectThreshold } : {}
         });
-        const mergedStatsMap = /* @__PURE__ */ new Map();
-        if (!isFullStatsSync && existingStatsOnly !== null) {
-          for (const prevEntry of existingStatsOnly.entries) {
-            mergedStatsMap.set(prevEntry.nodeId, prevEntry);
+        if (statsCollection.checkpointed) {
+          runWarnings.push(`STATS_SYNC_PAUSED:${statsCollection.checkpointReason}`);
+        } else {
+          const mergedStatsMap = /* @__PURE__ */ new Map();
+          if (!isFullStatsSync && existingStatsOnly !== null) {
+            for (const prevEntry of existingStatsOnly.entries) {
+              mergedStatsMap.set(prevEntry.nodeId, prevEntry);
+            }
           }
-        }
-        for (const entry of statsCollection.entries) {
-          mergedStatsMap.set(entry.nodeId, entry);
-        }
-        for (const nodeId of [...mergedStatsMap.keys()]) {
-          if (indexMap.has(nodeId) || tombstonesMap.has(nodeId)) {
-            mergedStatsMap.delete(nodeId);
+          for (const entry of statsCollection.entries) {
+            mergedStatsMap.set(entry.nodeId, entry);
           }
-        }
-        const sortedStatsEntries = [...mergedStatsMap.values()].sort(
-          (a, b) => compareCodeUnits(a.nodeId, b.nodeId)
-        );
-        statsOnlyChanged = haveStatsOnlyEntriesChanged(
-          existingStatsOnly?.entries ?? null,
-          sortedStatsEntries
-        );
-        if (statsOnlyChanged || existingStatsOnly === null || addedRecords > 0) {
-          nextStatsOnly = StatsOnlyLedgerSchema.parse({
-            schema: SCHEMA_URIS.statsOnly,
-            generatedAt: startedAtIso,
-            entries: sortedStatsEntries,
-            summary: computeStatsOnlySummary(sortedStatsEntries, sortedProofIndex)
-          });
+          for (const nodeId of [...mergedStatsMap.keys()]) {
+            if (indexMap.has(nodeId) || tombstonesMap.has(nodeId)) {
+              mergedStatsMap.delete(nodeId);
+            }
+          }
+          const sortedStatsEntries = [...mergedStatsMap.values()].sort(
+            (a, b) => compareCodeUnits(a.nodeId, b.nodeId)
+          );
+          statsOnlyChanged = haveStatsOnlyEntriesChanged(
+            existingStatsOnly?.entries ?? null,
+            sortedStatsEntries
+          );
+          if (statsOnlyChanged || existingStatsOnly === null || addedRecords > 0) {
+            nextStatsOnly = StatsOnlyLedgerSchema.parse({
+              schema: SCHEMA_URIS.statsOnly,
+              generatedAt: startedAtIso,
+              entries: sortedStatsEntries,
+              summary: computeStatsOnlySummary(sortedStatsEntries, sortedProofIndex)
+            });
+          }
         }
       }
     } else {
@@ -97466,7 +97634,7 @@ async function runCollectorPipeline(options) {
         receiptsChanged = true;
       }
     }
-    const heartbeatIntervalMs = HEARTBEAT_INTERVAL_DAYS * MS_PER_DAY3;
+    const heartbeatIntervalMs = HEARTBEAT_INTERVAL_DAYS * MS_PER_DAY2;
     const heartbeatTriggered = existingManifest !== null && startedAtMs - Date.parse(existingManifest.syncState.lastHeartbeatAt) >= heartbeatIntervalMs;
     if (isP1 && enableOts && hasHeadFile && !proofDomainChanged && !heartbeatTriggered && prevHeadSeq !== null && prevHeadDigest !== null && !headProofsMap.has(prevHeadSeq)) {
       const stampRes = await stampHeadDigest({
@@ -97488,10 +97656,17 @@ async function runCollectorPipeline(options) {
       excludeSelfMerged: config3.inputs.excludeSelfMerged,
       blacklistedRepoIds: config3.inputs.excludeRepoIds
     });
+    const cardInput = {
+      index: sortedProofIndex,
+      statsOnly: nextStatsOnly,
+      theme: config3.inputs.theme,
+      locale: config3.inputs.locale,
+      originReceiptCount: appliedFilters.filteredEntries.filter((entry) => receiptsMap.has(entry.recordId)).length
+    };
     const sortedRetainedEntries = [...retainedUnverifiedMap.values()].sort(
       (a, b) => compareCodeUnits(a.recordId, b.recordId)
     );
-    if (!proofDomainChanged && !heartbeatTriggered && !statsOnlyChanged && !proofsChanged && !receiptsChanged && !cardsMissing) {
+    if (!proofDomainChanged && !heartbeatTriggered && !statsOnlyChanged && !proofsChanged && !receiptsChanged && !refreshCards) {
       return {
         contributor,
         attestationMode,
@@ -97521,7 +97696,7 @@ async function runCollectorPipeline(options) {
         reason: "no_changes"
       };
     }
-    if (isP1 && hasHeadFile && existingManifest !== null && existingHeadEnvelope !== null && existingLeavesFile !== null && !proofDomainChanged && !heartbeatTriggered && (statsOnlyChanged || proofsChanged || receiptsChanged || cardsMissing)) {
+    if (isP1 && hasHeadFile && existingManifest !== null && existingHeadEnvelope !== null && existingLeavesFile !== null && !proofDomainChanged && !heartbeatTriggered && (statsOnlyChanged || proofsChanged || receiptsChanged || refreshCards)) {
       if (nextStatsOnly !== null) {
         StatsOnlyLedgerSchema.parse(nextStatsOnly);
       }
@@ -97534,31 +97709,12 @@ async function runCollectorPipeline(options) {
         headProofs: headProofsMap,
         blockHeaders: blockHeadersMap
       });
-      const auxReceiptCount = countActiveReceipts(sortedProofIndex, receiptsMap);
-      const renderedAux = renderCards({
+      const auxStagedFiles = renderCardFiles({
+        ...cardInput,
         manifest: existingManifest,
-        index: sortedProofIndex,
-        statsOnly: nextStatsOnly,
-        theme: config3.inputs.theme,
         headMeta: existingHeadMeta,
-        ...auxAnchorMeta !== null ? { anchorMeta: auxAnchorMeta } : {},
-        ...auxReceiptCount !== null ? { originReceiptCount: auxReceiptCount } : {}
+        ...auxAnchorMeta !== null ? { anchorMeta: auxAnchorMeta } : {}
       });
-      const lightValidation2 = validateSvgSafety(renderedAux.lightSvg);
-      if (!lightValidation2.ok) {
-        throw new Error(
-          `Rendered light SVG failed safety validation: ${lightValidation2.errors.join("; ")}`
-        );
-      }
-      const darkValidation2 = validateSvgSafety(renderedAux.darkSvg);
-      if (!darkValidation2.ok) {
-        throw new Error(
-          `Rendered dark SVG failed safety validation: ${darkValidation2.errors.join("; ")}`
-        );
-      }
-      const auxStagedFiles = /* @__PURE__ */ new Map();
-      auxStagedFiles.set("cards/summary-light.svg", renderedAux.lightSvg);
-      auxStagedFiles.set("cards/summary-dark.svg", renderedAux.darkSvg);
       if (nextStatsOnly !== null && statsOnlyChanged) {
         auxStagedFiles.set("ledger/stats-only.json", serializeJson(nextStatsOnly));
       }
@@ -97604,11 +97760,9 @@ async function runCollectorPipeline(options) {
       if (nextStatsOnly === null) {
         auxRemoveIfAbsent.push("ledger/stats-only.json");
       }
+      const activeReceiptPaths = new Set(Array.from(receiptsMap.keys(), receiptPathForId));
       for (const oldReceiptPath of existingReceiptPaths) {
-        const stillNeeded = [...receiptsMap.keys()].some(
-          (id) => receiptPathForId(id) === oldReceiptPath
-        );
-        if (!stillNeeded) {
+        if (!activeReceiptPaths.has(oldReceiptPath)) {
           auxRemoveIfAbsent.push(oldReceiptPath);
         }
       }
@@ -97829,33 +97983,14 @@ async function runCollectorPipeline(options) {
       headProofs: headProofsMap,
       blockHeaders: blockHeadersMap
     });
-    const cardReceiptCount = countActiveReceipts(sortedProofIndex, receiptsMap);
-    const rendered = renderCards({
+    const stagedFiles = renderCardFiles({
+      ...cardInput,
       manifest,
-      index: sortedProofIndex,
-      statsOnly: nextStatsOnly,
-      theme: config3.inputs.theme,
       headMeta,
-      ...cardAnchorMeta !== null ? { anchorMeta: cardAnchorMeta } : {},
-      ...cardReceiptCount !== null ? { originReceiptCount: cardReceiptCount } : {}
+      ...cardAnchorMeta !== null ? { anchorMeta: cardAnchorMeta } : {}
     });
-    const lightValidation = validateSvgSafety(rendered.lightSvg);
-    if (!lightValidation.ok) {
-      throw new Error(
-        `Rendered light SVG failed safety validation: ${lightValidation.errors.join("; ")}`
-      );
-    }
-    const darkValidation = validateSvgSafety(rendered.darkSvg);
-    if (!darkValidation.ok) {
-      throw new Error(
-        `Rendered dark SVG failed safety validation: ${darkValidation.errors.join("; ")}`
-      );
-    }
-    const stagedFiles = /* @__PURE__ */ new Map();
     stagedFiles.set("ledger/manifest.json", serializeJson(manifest));
     stagedFiles.set("ledger/index.json", serializeJson(sortedProofIndex));
-    stagedFiles.set("cards/summary-light.svg", rendered.lightSvg);
-    stagedFiles.set("cards/summary-dark.svg", rendered.darkSvg);
     for (let i2 = 0; i2 < sortedProofIndex.length; i2 += 1) {
       const entry = sortedProofIndex[i2];
       const record2 = sortedRecords[i2];

@@ -32,6 +32,17 @@ describe('live @gitreceipt/renderer 4-theme specimen & llms.txt', () => {
     }
   });
 
+  it('caches specimens by both locale and theme across language switches', () => {
+    for (const theme of getAllSpecimenThemes()) {
+      const en = renderLiveThemeSpecimen(theme, 'en');
+      const zh = renderLiveThemeSpecimen(theme, 'zh-CN');
+      expect(zh.lightSvg).toContain('外部仓库已合并 PR');
+      expect(zh.darkSvg).toContain('外部仓库已合并 PR');
+      expect(en.lightSvg).toContain('External Merged PRs');
+      expect(renderLiveThemeSpecimen(theme)).toBe(en);
+    }
+  });
+
   it('keeps CLI quickstart, AI Agent prompt, and public/llms.txt aligned with pinned Document-SHA256', () => {
     expect(CLI_QUICKSTART_COMMANDS).toContain('npx gitreceipt@0.2.0 init');
     expect(AI_AGENT_PROMPT).toContain(LLMS_INSTALL_RAW_URL);
@@ -42,5 +53,13 @@ describe('live @gitreceipt/renderer 4-theme specimen & llms.txt', () => {
     expect(llmsTxt).toContain(LLMS_INSTALL_RAW_URL);
     expect(llmsTxt).toContain('gitreceipt-data');
     expect(llmsTxt).toContain('snapshot_membership');
+    for (const file of ['README.md', 'README.zh-CN.md', 'docs/llms-install.md']) {
+      const text = readFileSync(resolve(import.meta.dirname, '../../../..', file), 'utf8');
+      expect(text.includes(LLMS_INSTALL_SHA256), file).toBe(true);
+      for (const mode of ['light', 'dark']) {
+        expect(text.includes(`gitreceipt-data/cards/summary-${mode}.svg`), file).toBe(true);
+        expect(text.includes(`gitreceipt-data/cards/card-${mode}.svg`), file).toBe(false);
+      }
+    }
   });
 });

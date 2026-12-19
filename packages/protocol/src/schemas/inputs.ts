@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { DEFAULT_THEME, SUPPORTED_THEMES, type ThemeName } from '../constants.js';
 
 export const ThemeNameSchema = z.enum(SUPPORTED_THEMES);
+export const CardLocaleSchema = z.enum(['en', 'zh-CN']);
+export type CardLocale = z.infer<typeof CardLocaleSchema>;
+
+export function parseCardLocale(raw: string): CardLocale {
+  const value = raw.trim().toLowerCase();
+  if (value === 'en') return 'en';
+  if (value === 'zh' || value === 'zh-cn') return 'zh-CN';
+  throw new Error('Unsupported card locale. Choose en or zh-CN.');
+}
 
 const REPO_ID_LIST_REGEX = /^\s*(\d+(\s*,\s*\d+)*)?\s*$/;
 
@@ -30,6 +39,7 @@ export function parseRepoIdList(raw: string): number[] {
 export const SyncWorkflowInputsSchema = z
   .object({
     theme: ThemeNameSchema.default(DEFAULT_THEME),
+    locale: CardLocaleSchema.default('en'),
     minStars: z.number().int().min(0).max(10_000_000).default(0),
     topRepos: z.number().int().min(1).max(20).default(5),
     excludeSelfMerged: z.boolean().default(true),
@@ -38,7 +48,11 @@ export const SyncWorkflowInputsSchema = z
     showStats: z.boolean().default(false),
     includeOriginReceipt: z.boolean().default(true),
   })
-  .strict();
+  .strict()
+  .refine(input => !input.showStats || input.includeStatsOnly, {
+    message: 'show_stats requires include_stats_only: true',
+    path: ['showStats'],
+  });
 
 export type SyncWorkflowInputs = z.infer<typeof SyncWorkflowInputsSchema>;
 
@@ -84,6 +98,7 @@ export function parseSyncWorkflowInputsFromEnv(
 
   return SyncWorkflowInputsSchema.parse({
     theme,
+    locale: parseCardLocale(env['INPUT_LOCALE']?.trim() || 'en'),
     minStars: parseStrictInt(env['INPUT_MIN_STARS'], 0, 'min_stars'),
     topRepos: parseStrictInt(env['INPUT_TOP_REPOS'], 5, 'top_repos'),
     excludeSelfMerged: parseStrictBoolean(

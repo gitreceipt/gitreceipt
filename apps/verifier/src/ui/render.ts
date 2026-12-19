@@ -22,8 +22,7 @@ import {
   type RecordMerkleTrace,
 } from '../lib/merkle-view.js';
 import {
-  AI_AGENT_PROMPT,
-  CLI_QUICKSTART_COMMANDS,
+  cliQuickstartCommands,
   LLMS_INSTALL_RAW_URL,
   LLMS_INSTALL_SHA256,
   MANUAL_YAML_EN_URL,
@@ -67,6 +66,7 @@ export interface AppState {
   readonly expandedSteps: ReadonlySet<StepId>;
   readonly expandedRecords: ReadonlySet<string>;
   readonly recordQuery: string;
+  readonly recordLimit?: number;
   readonly recordFilter: RecordFilterMode;
   readonly recordYearFilter: string;
   readonly recordLanguageFilter: string;
@@ -219,7 +219,7 @@ function localizeStepSummary(
         return `已确认锚定于比特币区块 #${formatInt(a.bitcoinBlockHeight)}（PoW + ${a.confirmedExplorers?.length || 2} 个浏览器交叉核验）`;
       }
       if (a.status === 'confirmed_offline' && a.bitcoinBlockHeight !== null) {
-        return `区块 #${formatInt(a.bitcoinBlockHeight)} 已通过本地 80B 区块头 PoW（关闭离线模式可联网交叉核验）`;
+        return `区块 #${formatInt(a.bitcoinBlockHeight)} 已通过本地 80B 区块头 PoW（切换至在线校验可交叉核验）`;
       }
       if (a.status === 'pending') {
         return `OpenTimestamps 日历等待打包出块（${a.pendingCalendars?.length || 1} 个日历）`;
@@ -239,15 +239,9 @@ function localizeStepSummary(
       return '未附带可选的 GitHub web-flow GPG 提交回执（不会使记录失效）';
     }
     case 'upstream': {
-      let alive = 0;
-      let archived = 0;
-      let gone = 0;
-      for (const r of report.records) {
-        if (r.dimensions.upstreamStatus.status === 'alive') alive += 1;
-        else if (r.dimensions.upstreamStatus.status === 'archived') archived += 1;
-        else if (r.dimensions.upstreamStatus.status === 'gone') gone += 1;
-      }
-      return `${alive} 个正常 · ${archived} 个已归档 · ${gone} 个不可访问`;
+      const counts = step.repositoryCounts;
+      if (!counts) return step.summary;
+      return `${counts.alive} 个正常 · ${counts.archived} 个已归档 · ${counts.gone} 个不可访问${counts.unknown > 0 ? ` · ${counts.unknown} 个状态未知` : ''}`;
     }
   }
 }
@@ -349,8 +343,9 @@ function renderErrorBanner(error: string, copy: UiCopy): string {
 }
 
 function renderQuickstartBox(state: AppState, copy: UiCopy): string {
+  const commands = cliQuickstartCommands(state.locale, state.specimenTheme);
   const isCli = state.activeTrack === 'cli';
-  const agentPrompt = copy.hero.agentPrompt || AI_AGENT_PROMPT;
+  const agentPrompt = copy.hero.agentPrompt(state.specimenTheme);
   const copyBtn = (key: string, label: string, value: string): string => `
     <button
       type="button"
@@ -404,9 +399,9 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
               <div class="code-frame">
                 <div class="code-frame-bar">
                   <span>${escapeHtml(copy.hero.cliBarLabel)}</span>
-                  ${copyBtn('cli-install', copy.hero.copyLabel, CLI_QUICKSTART_COMMANDS)}
+                  ${copyBtn('cli-install', copy.hero.copyLabel, commands)}
                 </div>
-                <pre class="code-block"><code>${escapeHtml(CLI_QUICKSTART_COMMANDS)}</code></pre>
+                <pre class="code-block"><code>${escapeHtml(commands)}</code></pre>
               </div>
               <div class="secondary-cli-list" aria-label="Secondary CLI commands">
                 ${copy.hero.secondaryCli
@@ -458,15 +453,15 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
 }
 
 function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
-  const rendered = renderLiveThemeSpecimen(state.specimenTheme);
+  const rendered = renderLiveThemeSpecimen(state.specimenTheme, state.locale);
   const svgMarkup = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
   const activeMeta =
     THEME_SPECIMENS.find((m) => m.theme === state.specimenTheme) ?? THEME_SPECIMENS[0]!;
 
   return `
-    <div class="specimen-box" aria-label="Interactive static SVG theme specimen">
+    <div class="specimen-box" aria-label="${state.locale === 'zh-CN' ? '交互式 SVG 卡片预览' : 'Interactive static SVG theme specimen'}">
       <div class="specimen-bar">
-        <div class="specimen-tabs" role="tablist" aria-label="Card theme preview" data-tablist="specimen">
+        <div class="specimen-tabs" role="tablist" aria-label="${state.locale === 'zh-CN' ? '卡片主题' : 'Card theme preview'}" data-tablist="specimen">
           ${THEME_SPECIMENS.map((item) => {
             const selected = item.theme === state.specimenTheme;
             return `
@@ -481,7 +476,7 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
                 data-action="set-specimen-theme"
                 data-theme-name="${item.theme}"
               >
-                ${escapeHtml(item.label)}
+                ${escapeHtml(copy.hero.specimenNames[item.theme])}
               </button>
             `;
           }).join('')}
@@ -492,14 +487,18 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
         id="specimen-panel"
         class="specimen-stage ${activeMeta.widthHint === 'wide' ? 'is-wide' : ''}"
         role="tabpanel"
+        tabindex="0"
         aria-labelledby="tab-theme-${activeMeta.theme}"
       >
         <div class="specimen-svg-host">
           ${svgMarkup}
         </div>
       </div>
+      ${activeMeta.widthHint === 'wide' ? `<p class="wide-hint">${state.locale === 'zh-CN'
+        ? '左右滑动预览宽卡。CLI 安装后，窄屏会自动显示小票。'
+        : 'Swipe to preview. CLI installs show a compact receipt on narrow screens.'}</p>` : ''}
       <div class="specimen-footer">
-        <span>theme: ${escapeHtml(activeMeta.theme)} · BTC #928,412 · 3/4 GPG</span>
+        <span>${state.locale === 'zh-CN' ? '主题' : 'theme'}: ${escapeHtml(activeMeta.theme)} · BTC #928,412 · 3/4 GPG</span>
         <span>${escapeHtml(copy.hero.specimenCaptions[activeMeta.theme])}</span>
       </div>
     </div>
@@ -655,9 +654,9 @@ function renderScopeAndComparison(copy: UiCopy): string {
             </tbody>
           </table>
         </div>
-        <div class="benchmark-bar">
-          <span>${escapeHtml(copy.compare.benchLabel)}</span>
-          <span class="benchmark-strong">${escapeHtml(copy.compare.benchValue)}</span>
+        <div class="local-check-bar">
+          <span>${escapeHtml(copy.compare.localLabel)}</span>
+          <span class="local-check-value">${escapeHtml(copy.compare.localValue)}</span>
         </div>
       </div>
     </section>
@@ -716,9 +715,9 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
         : 0;
   const verifiedRecords = report?.ledger.verifiedRecordCount ?? 0;
 
-  const anchor = firstRec?.dimensions.temporalAnchor;
+  const anchor = session?.headAnchor ?? firstRec?.dimensions.temporalAnchor;
   const anchorLabel = !anchor
-    ? copy.report.anchorChecking
+    ? report ? "—" : copy.report.anchorChecking
     : anchor.status === 'confirmed' && anchor.bitcoinBlockHeight
       ? `BTC #${formatInt(anchor.bitcoinBlockHeight)}`
       : anchor.status === 'confirmed_offline' && anchor.bitcoinBlockHeight
@@ -729,6 +728,13 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
             ? copy.report.anchorInvalid
             : copy.report.anchorMissing;
 
+  const emptyLedger = report && grade !== 'invalid' && totalRecords === 0;
+  const summary = emptyLedger
+    ? state.locale === 'zh-CN' ? '签名与空账本已验证' : 'Signature and empty ledger verified'
+    : gm.caption;
+  const caption = (grade === 'partial' || emptyLedger) && anchor
+    ? `${summary} · ${anchorLabel}`
+    : summary;
   const anchorClass =
     anchor?.status === 'confirmed'
       ? 'is-ok'
@@ -740,13 +746,15 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
     ? report.records.filter((r) => r.dimensions.originReceipt.status === 'verified').length
     : 0;
 
-  const trustedTime = firstRec?.dimensions.cryptographicSignature.trustedTime ?? null;
+  const trustedTime = session?.trustedTime ?? firstRec?.dimensions.cryptographicSignature.trustedTime ?? null;
   const isSingleRecord = state.activeArtifact?.kind === 'single-record';
   const scopeStatement = !report
     ? copy.report.scopePending
     : grade === 'invalid'
       ? copy.report.scopeInvalid
-      : isSingleRecord ? copy.report.scopeSingle : copy.report.scopeSnapshot;
+      : emptyLedger
+        ? state.locale === 'zh-CN' ? '本份快照中没有可展示的 PR。' : 'This snapshot contains no PR records.'
+        : isSingleRecord ? copy.report.scopeSingle : copy.report.scopeSnapshot;
 
   const codePrefix = headDigest ? headDigest.slice(0, 8) : login;
   const barcodeCode = `${formatSnapshotCode(codePrefix)} · HEAD-${String(headSeq ?? 0).padStart(3, '0')}`;
@@ -766,13 +774,13 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
               ${icon(gm.iconName, '', 14)}
               <span>${escapeHtml(gm.label)}</span>
             </div>
-            <p class="receipt-stamp-caption">${escapeHtml(gm.caption)}</p>
+            <p class="receipt-stamp-caption">${escapeHtml(caption)}</p>
           </div>
 
           <dl class="receipt-meta-list">
             <div class="receipt-row">
               <dt>${escapeHtml(copy.report.metaContributor)}</dt>
-              <dd>@${escapeHtml(login)}</dd>
+              <dd>@${escapeHtml(login)}${session?.contributorUserId ? ` <span class="is-muted">#${session.contributorUserId}</span>` : ''}</dd>
             </div>
             <div class="receipt-row">
               <dt>${escapeHtml(copy.report.metaArtifact)}</dt>
@@ -834,7 +842,7 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
           ${icon('reset', '', 13)} ${escapeHtml(copy.report.verifyAnotherBtn)}
         </button>
         ${
-          report
+          report && !session?.artifact.isSample
             ? `<button type="button" class="btn-secondary" data-action="download-report">
                 ${icon('download', '', 13)} ${escapeHtml(copy.report.downloadReportBtn)}
               </button>`
@@ -1294,15 +1302,6 @@ function renderRecordsBox(state: AppState, copy: UiCopy): string {
 
   const allRecords = session.report.records;
   const facets = extractRecordFilterOptions(allRecords, session.recordMetaById);
-  const filtered = filterVerificationRecords({
-    records: allRecords,
-    recordMetaById: session.recordMetaById,
-    query: state.recordQuery,
-    statusFilter: state.recordFilter,
-    yearFilter: state.recordYearFilter,
-    languageFilter: state.recordLanguageFilter,
-  });
-
   const showFilterBar = allRecords.length > 1;
   const receiptCount = allRecords.filter((r) => r.dimensions.originReceipt.status === 'verified').length;
   const archivedCount = allRecords.filter((r) => r.dimensions.upstreamStatus.status === 'archived').length;
@@ -1392,11 +1391,32 @@ function renderRecordsBox(state: AppState, copy: UiCopy): string {
           : ''
       }
 
+      <div id="record-results">${renderRecordResults(state)}</div>
+    </section>
+  `;
+}
+
+export const RECORD_PAGE_SIZE = 50;
+
+export function renderRecordResults(state: AppState): string {
+  const session = state.session;
+  if (!session) return '';
+  const copy = getCopy(state.locale);
+  const limit = state.recordLimit ?? RECORD_PAGE_SIZE;
+  const filtered = filterVerificationRecords({
+    records: session.report.records,
+    recordMetaById: session.recordMetaById,
+    query: state.recordQuery,
+    statusFilter: state.recordFilter,
+    yearFilter: state.recordYearFilter,
+    languageFilter: state.recordLanguageFilter,
+  });
+  return `
       ${
         filtered.length === 0
           ? `<div class="empty-filter">${escapeHtml(copy.report.emptyFilter)}</div>`
           : `<ul class="record-list">
-              ${filtered
+              ${filtered.slice(0, limit)
                 .map((rec) => {
                   const meta = session.recordMetaById[rec.recordId];
                   const expanded = state.expandedRecords.has(rec.recordId);
@@ -1458,7 +1478,9 @@ function renderRecordsBox(state: AppState, copy: UiCopy): string {
                 .join('')}
             </ul>`
       }
-    </section>
+      ${filtered.length > limit ? `<button class="btn-secondary more-records" type="button" data-action="more-records">
+        ${state.locale === 'zh-CN' ? '加载更多' : 'Show more'} · ${limit} / ${filtered.length}
+      </button>` : ''}
   `;
 }
 

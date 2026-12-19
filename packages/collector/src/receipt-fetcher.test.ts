@@ -137,7 +137,7 @@ function makeRecord(params: {
 }
 
 function makeBudget(): CollectionBudget {
-  const now = Date.parse('2026-12-18T12:00:00.000Z');
+  const now = Date.parse('2026-12-21T12:00:00.000Z');
   return {
     startedAtMs: now,
     softTimeoutMs: 600_000,
@@ -346,5 +346,46 @@ describe('receipt-fetcher (v0.2 D2)', () => {
     expect(resCapped.newReceipts.has('PR_02')).toBe(true);
     expect(resCapped.skippedDueToBudget).toBe(1);
     expect(healthyFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rotates the first request even if the actual quota is below the configured cap', async () => {
+    const records = Array.from({ length: 6 }, (_, i) => makeRecord({
+      recordId: `PR_${i}`, repoFullName: `org/r${i}`, mergeCommitSha: 'b'.repeat(40),
+    }));
+    for (const maxPerRun of [4, 50]) {
+      const urls = new Set<string>();
+      for (let i = 0; i < records.length; i++) {
+        const now = Date.UTC(2026, 11, 21 + i);
+        const client = new GitHubClient({ token: 'test', fetchFn: async url => {
+          urls.add(String(url));
+          return new Response(null, {
+            status: 404, headers: { 'x-ratelimit-resource': 'core', 'x-ratelimit-remaining': '90' },
+          });
+        } });
+        const budget = { ...makeBudget(), startedAtMs: now, nowFn: () => now };
+        const result = await collectOriginReceipts({
+          client, records, existingReceipts: new Map(), budget, maxPerRun, minRateLimitRemaining: 100,
+        });
+        expect(result.skippedDueToBudget).toBe(5);
+      }
+      expect(urls.size).toBe(records.length);
+    }
+  });
+
+  it('rotates past persistent misses when only one request per day is allowed', async () => {
+    const records = ['a', 'b'].map(id => makeRecord({
+      recordId: id, repoFullName: `org/${id}`, mergeCommitSha: 'b'.repeat(40),
+    }));
+    const urls = new Set<string>();
+    const client = new GitHubClient({ token: 'test', fetchFn: async url => {
+      urls.add(String(url));
+      return new Response(null, { status: 404 });
+    } });
+    for (let i = 0; i < 2; i++) {
+      const now = Date.UTC(2026, 11, 19 + i);
+      const budget = { ...makeBudget(), startedAtMs: now, nowFn: () => now };
+      await collectOriginReceipts({ client, records, existingReceipts: new Map(), budget, maxPerRun: 1 });
+    }
+    expect(urls.size).toBe(2);
   });
 });

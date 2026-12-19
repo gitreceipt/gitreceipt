@@ -1,5 +1,6 @@
-import type { Manifest, ThemeName } from '@gitreceipt/protocol';
+import type { CardLocale, Manifest, ThemeName } from '@gitreceipt/protocol';
 
+import type { CardLabels } from '../labels.js';
 import type {
   AppliedFilterResult,
   CardAnchorStatus,
@@ -17,6 +18,8 @@ export const SYSTEM_MONO =
 
 export interface PreparedRenderContext {
   readonly mode: ColorMode;
+  readonly locale: CardLocale;
+  readonly labels: CardLabels;
   readonly loginRaw: string;
   readonly generatedAt: string;
   readonly syncDate: string;

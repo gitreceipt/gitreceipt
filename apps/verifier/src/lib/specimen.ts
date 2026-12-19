@@ -1,43 +1,19 @@
 import { computeHeadBundleDigest, SUPPORTED_THEMES, type ThemeName } from '@gitreceipt/protocol';
-import { renderCards, validateSvgSafety, type RenderCardOutput } from '@gitreceipt/renderer';
+import { renderCards, validateSvgSafety, type CardLocale, type RenderCardOutput } from '@gitreceipt/renderer';
 
 import { buildSampleSnapshotArtifact } from './sample-snapshot.js';
 
 export interface ThemeSpecimenMeta {
   readonly theme: ThemeName;
-  readonly label: string;
   readonly widthHint: 'narrow' | 'wide';
-  readonly caption: string;
 }
 
-export const THEME_SPECIMENS: readonly ThemeSpecimenMeta[] = [
-  {
-    theme: 'receipt',
-    label: 'receipt',
-    widthHint: 'narrow',
-    caption: '348px archival thermal slip · sawtooth contour · deterministic Code-128 barcode',
-  },
-  {
-    theme: 'github',
-    label: 'github',
-    widthHint: 'wide',
-    caption: '780px native GitHub Primer Box · counter capsule · Linguist language dots',
-  },
-  {
-    theme: 'emission',
-    label: 'emission',
-    widthHint: 'wide',
-    caption: '780px laboratory spectrogram · 12px-grid-snapped PR-weighted spectral lines',
-  },
-  {
-    theme: 'rail',
-    label: 'rail',
-    widthHint: 'wide',
-    caption: '780px borderless Swiss-grid split ledger · matched 1.5px architectural rules',
-  },
-];
+export const THEME_SPECIMENS: readonly ThemeSpecimenMeta[] = SUPPORTED_THEMES.map(theme => ({
+  theme,
+  widthHint: theme === 'receipt' ? 'narrow' : 'wide',
+}));
 
-const specimenCache = new Map<ThemeName, RenderCardOutput>();
+const specimenCache = new Map<string, RenderCardOutput>();
 
 function getSampleRenderContext(): {
   readonly manifest: import('@gitreceipt/protocol').Manifest;
@@ -66,8 +42,9 @@ function getSampleRenderContext(): {
  * Renders live static SVG cards using the real `@gitreceipt/renderer` package
  * (100% browser-safe, zero Node built-ins) and verifies SVG safety before caching.
  */
-export function renderLiveThemeSpecimen(theme: ThemeName): RenderCardOutput {
-  const cached = specimenCache.get(theme);
+export function renderLiveThemeSpecimen(theme: ThemeName, locale: CardLocale = 'en'): RenderCardOutput {
+  const key = `${theme}:${locale}`;
+  const cached = specimenCache.get(key);
   if (cached) return cached;
 
   const ctx = getSampleRenderContext();
@@ -75,6 +52,7 @@ export function renderLiveThemeSpecimen(theme: ThemeName): RenderCardOutput {
     manifest: ctx.manifest,
     index: ctx.index,
     theme,
+    locale,
     headMeta: {
       headSeq: ctx.headSeq,
       headDigestPrefix: ctx.headDigestPrefix,
@@ -92,7 +70,7 @@ export function renderLiveThemeSpecimen(theme: ThemeName): RenderCardOutput {
     throw new Error(`Unsafe SVG generated for specimen theme "${theme}"`);
   }
 
-  specimenCache.set(theme, rendered);
+  specimenCache.set(key, rendered);
   return rendered;
 }
 

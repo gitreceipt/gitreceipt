@@ -384,6 +384,7 @@ function makePrNode(params: {
 interface MockGitHubScenario {
   mergedPrs: Record<string, unknown>[];
   statsOnlyPrs?: Record<string, unknown>[];
+  limitedStats?: boolean;
   reverifyNodesById?: Record<string, Record<string, unknown> | null>;
   restRepos?: Record<string, { status: number; body?: unknown }>;
   gitCommits?: Record<string, { status: number; body?: unknown }>;
@@ -499,7 +500,7 @@ function createMockClient(scenario: MockGitHubScenario, nowFn: () => number): Gi
               data: {
                 search: {
                   issueCount: list.length,
-                  pageInfo: { hasNextPage: false, endCursor: null },
+                  pageInfo: { hasNextPage: Boolean(scenario.limitedStats), endCursor: scenario.limitedStats ? 'more' : null },
                   nodes: list,
                 },
               },
@@ -2354,6 +2355,7 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     const svgRun1 = readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/summary-light.svg');
     expect(svgRun1).toContain('anchoring');
     expect(svgRun1).toContain('1/2 GPG');
+    expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:cards/compact-light.svg')).toContain('1/2 GPG');
 
     // Capture exact byte snapshots of EVERY signed proof-domain file after Run 1
     const headBefore = readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/head.json');
@@ -2568,5 +2570,104 @@ describe('Collector Stage 2 (P1 / L2) E2E pipeline: admission, signing, tamper d
     expect(gitCommitRequests).toEqual([]);
     expect(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/head.json')).toBe(headBefore);
     expect(listBareFiles(bareDir, 'gitreceipt-data')).toContain('proofs/head-1.ots');
+  });
+});
+
+describe('collector display and auxiliary progress', () => {
+  const node = (id: string, number: number, stars: number, mergeCommitSha?: string) => makePrNode({
+    id, number, stars, repoId: 5000 + number, repoFullName: 'project/repo' + number,
+    ownerId: 9999, ...(mergeCommitSha ? { mergeCommitSha } : {}),
+  });
+
+  it('switches both card sizes between languages without re-signing a P1 snapshot', async () => {
+    const { bareDir } = createBareRepoWithMain();
+    const nowFn = () => Date.parse('2026-12-19T02:00:00Z');
+    const crypto = createDeterministicP1CryptoHarness({ nowFn });
+    const scenario = { mergedPrs: [node('PR_A', 1, 900)] };
+    const run = (locale: string) => runCollectorPipeline({
+      config: loadCollectorConfig({
+        GITHUB_REPOSITORY_OWNER_ID: '1001', GITHUB_REPOSITORY: 'alice/alice', GITHUB_TOKEN: 'test',
+        INPUT_THEME: 'github', INPUT_LOCALE: locale, INPUT_INCLUDE_ORIGIN_RECEIPT: 'false',
+      }),
+      nowFn, client: createMockClient(scenario, nowFn), remoteUrl: bareDir,
+      signHeadStatementFn: crypto.signHeadStatementFn,
+      getCurrentRunnerOidcFn: crypto.getCurrentRunnerOidcFn, bundleVerifier: crypto.bundleVerifier,
+    });
+    const read = (file: string) => readBareFile(bareDir, `refs/heads/gitreceipt-data:${file}`);
+    expect((await run('en')).signatureCalls).toBe(1);
+    const head = read('ledger/head.json');
+    const manifest = read('ledger/manifest.json');
+    const snapshot = read('ledger/snapshot-bundle.json');
+    for (const locale of ['zh-CN', 'en']) {
+      expect((await run(locale)).signatureCalls).toBe(0);
+      expect(read('ledger/head.json') === head).toBe(true);
+      expect(read('ledger/manifest.json') === manifest).toBe(true);
+      expect(read('ledger/snapshot-bundle.json') === snapshot).toBe(true);
+      for (const name of ['summary', 'compact']) {
+        for (const mode of ['light', 'dark']) {
+          const card = read(`cards/${name}-${mode}.svg`);
+          expect(card.includes('外部仓库已合并 PR')).toBe(locale === 'zh-CN');
+          expect(card.includes('External Merged PRs')).toBe(locale === 'en');
+        }
+      }
+    }
+  });
+
+  it('counts only visible receipts in all regular and compact themes', async () => {
+    const commit = JSON.parse(readFileSync(resolve(FIXTURES_RECEIPTS_DIR, 'github-commit-pr671-rsa4096.json'), 'utf8'));
+    const scenario = {
+      mergedPrs: [node('PR_A', 1, 1, commit.sha), node('PR_B', 2, 900)],
+      gitCommits: { [commit.sha]: { status: 200, body: commit } },
+    };
+    const { bareDir } = createBareRepoWithMain();
+    let clock = Date.parse('2026-12-19T02:00:00Z');
+    const nowFn = () => clock;
+    const crypto = createDeterministicP1CryptoHarness({ nowFn });
+    for (const theme of ['receipt', 'rail', 'github', 'emission']) {
+      const config = loadCollectorConfig({
+        GITHUB_REPOSITORY_OWNER_ID: '1001', GITHUB_REPOSITORY: 'alice/alice', GITHUB_TOKEN: 'test',
+        INPUT_MIN_STARS: '500', INPUT_THEME: theme,
+      });
+      const result = await runCollectorPipeline({
+        config, nowFn, client: createMockClient(scenario, nowFn), remoteUrl: bareDir,
+        signHeadStatementFn: crypto.signHeadStatementFn,
+        getCurrentRunnerOidcFn: crypto.getCurrentRunnerOidcFn, bundleVerifier: crypto.bundleVerifier,
+      });
+      expect(result.shownRecords).toBe(1);
+      const snapshot = JSON.parse(readBareFile(bareDir, 'refs/heads/gitreceipt-data:ledger/snapshot-bundle.json'));
+      expect(snapshot.receipts.map((r: { recordId: string }) => r.recordId)).toEqual(['PR_A']);
+      for (const name of ['summary', 'compact']) {
+        const card = readBareFile(bareDir, `refs/heads/gitreceipt-data:cards/${name}-light.svg`);
+        expect(card).toContain('project/repo2');
+        expect(card).not.toContain('1/1 GPG');
+        if (name === 'compact') expect(card).toContain('width="348"');
+      }
+      clock += 86_400_000;
+    }
+  });
+
+  it('retries full stats collection after an interrupted first page', async () => {
+    const { bareDir } = createBareRepoWithMain();
+    const config = loadCollectorConfig({
+      GITHUB_REPOSITORY_OWNER_ID: '1001', GITHUB_REPOSITORY: 'alice/alice', GITHUB_TOKEN: 'test',
+      INPUT_INCLUDE_STATS_ONLY: 'true',
+    });
+    const queries: string[] = [];
+    for (const limitedStats of [true, false]) {
+      const nowFn = () => Date.UTC(2026, 11, limitedStats ? 19 : 20);
+      const client = createMockClient({
+        mergedPrs: [node('PR_A', 1, 1)], statsOnlyPrs: [{ ...node('PR_B', 2, 1), state: 'OPEN', mergedAt: null }],
+        unmergedSearchQueries: queries, limitedStats,
+      }, nowFn);
+      client.isRateLimitLow = () => limitedStats && queries.length > 0;
+      const result = await runCollectorPipeline({ config, client, remoteUrl: bareDir, nowFn, attestationMode: 'p0-collected' });
+      if (limitedStats) {
+        expect(result.warnings).toContain('STATS_SYNC_PAUSED:rate_limit');
+        expect(listBareFiles(bareDir, 'gitreceipt-data')).not.toContain('ledger/stats-only.json');
+      }
+    }
+    expect(queries).toHaveLength(2);
+    expect(queries[1]).not.toContain('updated:>=');
+    expect(listBareFiles(bareDir, 'gitreceipt-data')).toContain('ledger/stats-only.json');
   });
 });

@@ -96,6 +96,8 @@ describe('templates and workflow parser', () => {
 
   it('generates dark/light <picture> README snippet and upserts idempotently', () => {
     const snippet = generateReadmeSnippet({ username: 'alice', repoName: 'alice' });
+    expect(snippet.indexOf('compact-dark.svg')).toBeGreaterThan(0);
+    expect(snippet.indexOf('compact-light.svg')).toBeLessThan(snippet.indexOf('summary-dark.svg'));
     expect(snippet.startsWith(README_MARKER_START)).toBe(true);
     expect(snippet.endsWith(README_MARKER_END)).toBe(true);
     expect(snippet).toContain('href="https://github.com/alice/alice/tree/gitreceipt-data"');

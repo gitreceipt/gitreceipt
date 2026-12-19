@@ -457,6 +457,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
     expect(SyncWorkflowInputsSchema.parse({}).includeStatsOnly).toBe(false);
     expect(parseSyncWorkflowInputsFromEnv({})).toEqual({
       theme: 'receipt',
+      locale: 'en',
       minStars: 0,
       topRepos: 5,
       excludeSelfMerged: true,
@@ -465,6 +466,11 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
       showStats: false,
       includeOriginReceipt: true,
     });
+  });
+
+  it('normalizes simplified Chinese card locales and rejects unknown languages', () => {
+    expect(parseSyncWorkflowInputsFromEnv({ INPUT_LOCALE: 'zh-cn' }).locale).toBe('zh-CN');
+    expect(() => parseSyncWorkflowInputsFromEnv({ INPUT_LOCALE: 'bogus' })).toThrow('locale');
   });
 
   it('parses all supported themes and rejects retired or unknown themes', () => {
@@ -482,6 +488,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
     expect(
       parseSyncWorkflowInputsFromEnv({
         INPUT_THEME: ' emission ',
+        INPUT_LOCALE: ' zh ',
         INPUT_MIN_STARS: ' 100 ',
         INPUT_TOP_REPOS: '12',
         INPUT_EXCLUDE_SELF_MERGED: 'FALSE',
@@ -491,6 +498,7 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
       }),
     ).toEqual({
       theme: 'emission',
+      locale: 'zh-CN',
       minStars: 100,
       topRepos: 12,
       excludeSelfMerged: false,

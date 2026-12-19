@@ -145,7 +145,8 @@ export function formatPrepareBundleInstructions(params) {
     '',
     `  3. After release.yml finishes, archive C_release in algorithm policy (C_policy):`,
     `     node scripts/release.mjs update-policy --release-sha "$C_RELEASE_SHA" --bundle-sha "$C_BUNDLE_SHA" --version ${versionLabel}`,
-    `     git add ${DEFAULT_POLICY_TS_REL}`,
+    `     corepack pnpm build:action && corepack pnpm verify:action`,
+    `     git add ${DEFAULT_POLICY_TS_REL} ${DEFAULT_RUNNER_BUNDLE_REL}`,
     `     git commit -S -m "chore(policy): record ${versionLabel} collector release SHA"`,
     `     git push origin main`,
   ].join('\n');

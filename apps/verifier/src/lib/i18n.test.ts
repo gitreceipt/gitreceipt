@@ -76,21 +76,36 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).toContain('让每一次被合并的开源贡献，都有一张小票。');
     expect(cliHtml).toContain('手动安装 (CLI)');
     expect(cliHtml).toContain('AI 安装');
-    expect(cliHtml).toContain('npx gitreceipt@0.2.0 init');
+    expect(cliHtml).toContain('npx gitreceipt@0.2.0 init --locale=zh-CN');
+    expect(cliHtml).toContain('开源贡献凭条');
     expect(cliHtml).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(cliHtml).toContain('README.zh-CN.md#无-nodejs-纯网页手动配置');
     expect(cliHtml).toContain('include_stats_only: false');
     expect(cliHtml).toContain('不会擦除孤儿分支的既有 Git 历史提交');
     expect(cliHtml).toContain('五层密码学证明链');
-    expect(cliHtml).toContain('浏览器 Web Worker 540 ms · Node 148 ms');
+    expect(cliHtml).toContain('单条 PR 或完整快照 · 无需上传文件');
     expect(cliHtml).toContain('data-action="toggle-lang"');
     expect(cliHtml).not.toContain('★');
 
     const agentHtml = renderApp(zhBaseState({ activeTrack: 'agent' }));
     expect(agentHtml).toContain(LLMS_INSTALL_RAW_URL);
+    expect(agentHtml).toContain('--locale=zh-CN');
     expect(agentHtml).toContain(LLMS_INSTALL_SHA256);
     expect(agentHtml).toContain('零 PAT · SHA 锁定工作流 · 幂等 --yes · 12 份 JSON Schema');
     expect(getCopy('zh-CN').pageTitle).toContain('GitReceipt');
+  });
+
+  it('keeps both Chinese setup paths in sync with the selected card', () => {
+    for (const specimenTheme of ['receipt', 'github', 'emission', 'rail'] as const) {
+      for (const activeTrack of ['cli', 'agent'] as const) {
+        const html = renderApp(zhBaseState({ activeTrack, specimenTheme }));
+        expect(html.includes('--locale=zh-CN')).toBe(true);
+        expect(html.includes('外部仓库已合并 PR')).toBe(true);
+        if (specimenTheme !== 'receipt' || activeTrack === 'agent') {
+          expect(html.includes(`--theme=${specimenTheme} --locale=zh-CN`)).toBe(true);
+        }
+      }
+    }
   });
 
   it('renders idiomatic zh-CN verifier report, honest scope banner, and localized warnings', async () => {

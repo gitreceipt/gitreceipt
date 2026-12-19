@@ -6,6 +6,7 @@ import {
   collectIncrementalMergedPullRequests,
   collectStatsOnlyPullRequests,
   computeIncrementalOverlapDate,
+  normalizeExternalMergedPrNode,
 } from './github-graphql.js';
 
 const CONTRIBUTOR: ResolvedContributorAccount = {
@@ -393,5 +394,8 @@ describe('github-graphql collection', () => {
     expect(timeoutResult.checkpointed).toBe(true);
     expect(timeoutResult.checkpointReason).toBe('soft_timeout');
     expect(timeoutResult.resumeCursorYear).toBe(2025);
+  });
+  it('rejects missing author evidence even on an author-filtered search', () => {
+    expect(normalizeExternalMergedPrNode(makeRawPr({ author: null }), CONTRIBUTOR)).toBeNull();
   });
 });

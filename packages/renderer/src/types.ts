@@ -1,4 +1,5 @@
 import type {
+  CardLocale,
   DisplayFilters,
   Manifest,
   ProofIndex,
@@ -27,6 +28,7 @@ export interface RenderCardInput {
   readonly index: ProofIndex;
   readonly statsOnly?: StatsOnlyLedger | null | undefined;
   readonly theme: ThemeName;
+  readonly locale?: CardLocale;
   readonly headMeta?: HeadMeta | null | undefined;
   readonly anchorMeta?: AnchorMeta | null | undefined;
   readonly originReceiptCount?: number | null | undefined;

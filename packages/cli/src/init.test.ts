@@ -177,6 +177,7 @@ describe('gitreceipt init', () => {
         '--min-stars=100',
         '--exclude-self-merged',
         'false',
+        '--include-stats-only',
         '--show-stats',
         'true',
         '--no-origin-receipt',
@@ -285,5 +286,43 @@ describe('gitreceipt init', () => {
     const res = await runCli(['init', '--yes', '--cwd', dir], makeDepsWithGh(false));
     expect(res.exitCode).toBe(1);
     expect(res.stderr).toContain('not inside a Git repository');
+  });
+
+  it('writes a Chinese workflow and profile block for --locale and rejects invalid locales', async () => {
+    const cwd = await createTempGitRepo('https://github.com/alice/alice.git');
+    const init = (language: string) => runCli(['init', '--yes', '--theme=rail', language], { cwd, ...makeDepsWithGh(false) });
+    expect((await init('--locale=invalid')).exitCode).toBe(1);
+    expect(await fileExists(path.join(cwd, WORKFLOW_PATH))).toBe(false);
+    expect((await init('--locale=zh-CN')).exitCode).toBe(0);
+    expect((await init('--locale=zh')).exitCode).toBe(0);
+    const workflow = await readFile(path.join(cwd, WORKFLOW_PATH), 'utf8');
+    expect(workflow).toContain('theme: rail');
+    expect(workflow).toContain('locale: zh-CN');
+    const readme = await readFile(path.join(cwd, 'README.md'), 'utf8');
+    expect(readme).toContain('下载离线快照');
+    expect(readme).toContain('?u=alice&amp;lang=zh');
+  });
+
+  it('uses the remote default branch for a custom profile branch', async () => {
+    const cwd = await createTempGitRepo('https://github.com/alice/alice.git');
+    execFileSync('git', ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/profile'], { cwd });
+    const result = await runCli(['init', '--yes'], { cwd, ...makeDepsWithGh(false) });
+    expect(result.exitCode).toBe(0);
+    expect(await readFile(path.join(cwd, WORKFLOW_PATH), 'utf8')).toContain("branches: ['profile']");
+  });
+
+  it('validates README markers before changing files and protects manual edits', async () => {
+    const cwd = await createTempGitRepo('https://github.com/alice/alice.git');
+    const init = (...args: string[]) => runCli(['init', '--yes', ...args], { cwd, ...makeDepsWithGh(false) });
+    const workflow = path.join(cwd, WORKFLOW_PATH);
+    await writeFile(path.join(cwd, 'README.md'), README_MARKER_START);
+    expect((await init()).stderr).toContain('Malformed');
+    expect(await fileExists(workflow)).toBe(false);
+    expect((await init('--show-stats')).stderr).toContain('--include-stats-only');
+    expect((await init('--no-readme')).exitCode).toBe(0);
+    await writeFile(workflow, '# manual');
+    expect((await init('--no-readme')).exitCode).toBe(1);
+    expect(await readFile(workflow, 'utf8')).toBe('# manual');
+    expect((await init('--no-readme', '--overwrite-workflow')).exitCode).toBe(0);
   });
 });

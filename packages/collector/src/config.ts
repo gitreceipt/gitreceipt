@@ -102,7 +102,7 @@ function parseWorkflowSha(raw: string | undefined): string | null {
  * - Never accepts a target username or API origin override from inputs.
  * - Requires immutable `GITHUB_REPOSITORY_OWNER_ID` (positive int), `GITHUB_REPOSITORY` (`owner/repo`),
  *   and `GITHUB_TOKEN`.
- * - Whitelist-validates all 7 workflow inputs via `parseSyncWorkflowInputsFromEnv`.
+ * - Whitelist-validates workflow inputs via `parseSyncWorkflowInputsFromEnv`.
  */
 export function loadCollectorConfig(
   env: Readonly<Record<string, string | undefined>>,

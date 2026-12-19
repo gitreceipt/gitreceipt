@@ -3,7 +3,7 @@
 > **Document-Version:** `0.2.0` (`v0.2-full-proof`, Stage 3 / P2)
 > **Canonical-Repository:** `https://github.com/gitreceipt/gitreceipt`
 > **Release-Tag:** `v0.2.0`
-> **Document-SHA256:** `d0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022`
+> **Document-SHA256:** `85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`
 > **Integrity Note:** `Document-SHA256` is the SHA-256 hex digest of the canonical body below this metadata header block, stamped and verified via `node scripts/release.mjs stamp-llms --version v0.2.0 --check`. The copy hosted at `https://gitreceipt.dev/llms-install.md` MUST match the exact SHA-256 of `docs/llms-install.md` in signed git tag `v0.2.0`.
 
 This document is a deterministic, zero-ambiguity installation protocol for AI coding assistants (Claude Code, Cursor, Codex, etc.) configuring **GitReceipt** in a user's GitHub profile repository.
@@ -21,7 +21,7 @@ Run these read-only checks first:
    git status --porcelain
    ```
    - Confirm the repository is clean (`git status --porcelain` is empty). If there are uncommitted changes, **STOP** and ask the user how to proceed before modifying any files.
-   - Confirm the active branch is `main` or `master`.
+   - Confirm the active branch matches the repository default. Check `git symbolic-ref --short refs/remotes/origin/HEAD` or confirm the branch on GitHub.
 
 2. **Verify GitHub profile repository (`<username>/<username>`):**
    ```bash
@@ -76,6 +76,7 @@ npx gitreceipt@0.2.0 init --yes --theme=receipt
 
 Optional user-requested flags (only include if requested by the user):
 - `--theme=receipt` | `--theme=github` | `--theme=emission` | `--theme=rail` (default: `receipt`)
+- `--locale=en` | `--locale=zh-CN` (card language, default English. Use `zh-CN` when the user requests Simplified Chinese cards. Applies to every theme and the narrow screen variant.)
 - `--min-stars=<n>` (integer >= 0, default: `0`)
 - `--top-repos=<1-20>` (default: `5`)
 - `--no-exclude-self-merged` (default excludes self-merged PRs from card display)
@@ -84,6 +85,7 @@ Optional user-requested flags (only include if requested by the user):
 - `--show-stats` (displays unsigned merge rate & median merge time with explicit unsigned label; requires `--include-stats-only`; default: `false`)
 - `--no-origin-receipt` (skip collecting GitHub `web-flow` GPG commit receipts into `ledger/receipts/*.json`; default collects them)
 - `--no-readme` (skip editing `README.md`)
+- `--overwrite-workflow` (only to intentionally replace a customized workflow after reviewing it, with all desired options supplied)
 - `--dependabot` (explicitly opt into `.github/dependabot.yml` for weekly `github-actions` updates)
 
 > `npx gitreceipt@0.2.0 init` is idempotent: re-running updates `.github/workflows/gitreceipt.yml` and replaces only the `<!-- GITRECEIPT:START --> ... <!-- GITRECEIPT:END -->` block in `README.md` without duplicating markers.
@@ -96,7 +98,7 @@ If Node.js >= 22.22.2 is not installed, create/update the two files below verbat
 
 ### 4.1 `.github/workflows/gitreceipt.yml`
 
-Replace `<MINUTE>` with a random integer from `0` to `59` (do NOT hardcode `0` to avoid thundering-herd load). Once the official `v0.2.0` release tag is published, replace `<PINNED_40_CHAR_RELEASE_SHA_OR_v0.2.0>` with the audited 40-character `C_release` commit SHA from `https://github.com/gitreceipt/gitreceipt/releases/tag/v0.2.0` while keeping `# v0.2.0`.
+For a custom default branch, replace `[main, master]` with a list containing the actual branch name. Replace `<MINUTE>` with a random integer from `0` to `59` (do NOT hardcode `0` to avoid thundering-herd load). Once the official `v0.2.0` release tag is published, replace `<PINNED_40_CHAR_RELEASE_SHA_OR_v0.2.0>` with the audited 40-character `C_release` commit SHA from `https://github.com/gitreceipt/gitreceipt/releases/tag/v0.2.0` while keeping `# v0.2.0`.
 
 ```yaml
 name: GitReceipt Sync
@@ -119,6 +121,7 @@ jobs:
     uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<PINNED_40_CHAR_RELEASE_SHA_OR_v0.2.0> # v0.2.0
     with:
       theme: receipt
+      locale: en # use zh-CN for Simplified Chinese cards
       min_stars: 0
       top_repos: 5
       exclude_self_merged: true
@@ -133,6 +136,8 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
 <!-- GITRECEIPT:START -->
 <a href="https://github.com/<owner>/<repo>/tree/gitreceipt-data">
   <picture>
+    <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/compact-dark.svg" />
+    <source media="(max-width: 540px)" srcset="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/compact-light.svg" />
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-light.svg" />
     <img alt="GitReceipt external merged PRs summary for <owner>" src="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-light.svg" />
@@ -160,7 +165,7 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
    git commit -m "chore: configure GitReceipt profile card"
    git push
    ```
-   - Pushing `.github/workflows/gitreceipt.yml` to `main`/`master` immediately triggers the first `GitReceipt Sync` workflow run via the `push.paths` filter (no manual dispatch needed).
+   - Pushing `.github/workflows/gitreceipt.yml` to the configured default branch immediately triggers the first `GitReceipt Sync` workflow run via the `push.paths` filter (no manual dispatch needed).
 
 3. **Verify the first run, generated SVGs & signed snapshot:**
    - If `gh` CLI is installed and authenticated:
@@ -187,7 +192,7 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
    - Download & triple-hash-verify local `.diff` archives outside GitHub: `npx gitreceipt@0.2.0 archive`
    - Export a self-contained single-record offline proof JSON (including Head `.ots` proof and `web-flow` receipt when present): `npx gitreceipt@0.2.0 export <recordId> --out proof.json`
    - Verify a downloaded `snapshot-bundle.json` or exported proof completely offline (no Bitcoin explorer lookups): `npx gitreceipt@0.2.0 verify snapshot-bundle.json --offline`
-   - Retract a record from the active ledger via pending tombstone (does NOT erase historical Git commits unless the orphan branch is rewritten): `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy`
+   - Retract a record from the active ledger via pending tombstone (does NOT erase historical Git commits unless the orphan branch is rewritten): `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy --dir <data-branch-checkout>`. Run against a separate working copy of `gitreceipt-data`. Review the changes, then commit and push to that branch before the next sync.
 
 ---
 

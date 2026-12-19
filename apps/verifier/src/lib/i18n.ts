@@ -1,6 +1,7 @@
 import type { ThemeName } from '@gitreceipt/protocol';
 
 import {
+  agentPromptEn,
   CLI_EXPORT_COMMAND,
   LLMS_INSTALL_RAW_URL,
   LLMS_INSTALL_SHA256,
@@ -47,13 +48,15 @@ export function resolveInitialLocale(params: {
   return 'en';
 }
 
-export const AI_AGENT_PROMPT_ZH = `请按照以下规范文档，为我的 GitHub 主页仓库（<login>/<login>）安装配置 GitReceipt v0.2.0：
+const agentPromptZh = (theme: ThemeName) => `请按照以下规范文档，为我的 GitHub 主页仓库（<login>/<login>）安装配置 GitReceipt v0.2.0：
 ${LLMS_INSTALL_RAW_URL}
 
 在修改任何文件之前，请严格遵守：
 1. 先校验文档正文 SHA-256 必须严格等于：${LLMS_INSTALL_SHA256}
 2. 严守安全红线：禁止申请任何 Personal Access Token 或 Secrets、仅允许引用 SHA 锁定的官方工作流、禁止向 main 分支写入任何数据/SVG/证明文件（所有产物均由工作流写入孤儿分支 gitreceipt-data）、权限严格限定为 contents:write 与 id-token:write。
-3. 执行 \`npx gitreceipt@0.2.0 init --yes --theme=receipt\`，完成后运行 \`npx gitreceipt@0.2.0 doctor\` 验证配置。`;
+3. 执行 \`npx gitreceipt@0.2.0 init --yes --theme=${theme} --locale=zh-CN\`，完成后运行 \`npx gitreceipt@0.2.0 doctor\` 验证配置。`;
+
+export const AI_AGENT_PROMPT_ZH = agentPromptZh('receipt');
 
 export interface UiCopy {
   readonly locale: Locale;
@@ -87,11 +90,12 @@ export interface UiCopy {
     readonly cliMicroTrust: string;
     readonly noNodeLinkLabel: string;
     readonly agentBarLabel: string;
-    readonly agentPrompt: string;
+    readonly agentPrompt: (theme: ThemeName) => string;
     readonly agentMicroTrust: string;
     readonly verifySnapshotBtn: string;
     readonly inspectSampleBtn: string;
     readonly specimenLiveTag: (theme: 'light' | 'dark') => string;
+    readonly specimenNames: Readonly<Record<ThemeName, string>>;
     readonly specimenCaptions: Readonly<Record<ThemeName, string>>;
     readonly secondaryCli: readonly SecondaryCliCommand[];
   };
@@ -134,8 +138,8 @@ export interface UiCopy {
     readonly colCli: string;
     readonly colAgent: string;
     readonly rows: readonly WorkflowComparisonRow[];
-    readonly benchLabel: string;
-    readonly benchValue: string;
+    readonly localLabel: string;
+    readonly localValue: string;
   };
   readonly report: {
     readonly slipSubhead: string;
@@ -264,9 +268,9 @@ const EN_COPY: UiCopy = {
     backOverview: 'Overview',
     quickLookupPlaceholder: '@github-login',
     verifyBtn: 'Verify',
-    offlineOn: 'Offline mode',
+    offlineOn: 'Local BTC check',
     offlineOff: 'Online checks',
-    offlineTitle: 'When enabled, skips online Bitcoin explorer cross-checks (header PoW only)',
+    offlineTitle: 'Skip Bitcoin explorer requests. Username lookup still connects to GitHub.',
     themeLight: 'Light',
     themeDark: 'Dark',
     switchThemeAria: (next) => `Switch to ${next} theme`,
@@ -285,13 +289,14 @@ const EN_COPY: UiCopy = {
     cliMicroTrust: 'Zero PAT · Orphan gitreceipt-data branch · Atomic never-overwrite',
     noNodeLinkLabel: 'No Node.js? Copy the workflow YAML directly →',
     agentBarLabel: 'Prompt for Claude Code · Cursor · Codex · Antigravity',
-    agentPrompt: '', // uses AI_AGENT_PROMPT
+    agentPrompt: agentPromptEn,
     agentMicroTrust: 'ZERO PAT · SHA-PINNED WORKFLOW · IDEMPOTENT --yes · 12 JSON SCHEMAS',
     verifySnapshotBtn: 'Verify a snapshot',
     inspectSampleBtn: 'Inspect live sample',
+    specimenNames: { receipt: 'receipt', github: 'github', emission: 'emission', rail: 'rail' },
     specimenLiveTag: (theme) => `Live SVG · ${theme}`,
     specimenCaptions: {
-      receipt: '348px archival thermal slip · sawtooth contour · deterministic Code-128 barcode',
+      receipt: '348px archival thermal slip · sawtooth contour · digest-derived visual barcode',
       github: '780px native GitHub Primer Box · counter capsule · Linguist language dots',
       emission: '780px laboratory spectrogram · 12px-grid-snapped PR-weighted spectral lines',
       rail: '780px borderless Swiss-grid split ledger · matched 1.5px architectural rules',
@@ -309,15 +314,15 @@ const EN_COPY: UiCopy = {
     loadingBtn: 'Loading…',
     sampleCaption: 'Inspect a complete v0.2 ledger with Merkle path drill-down:',
     sampleBtn: 'Load sample snapshot',
-    offlineHeading: 'Verify an offline file',
+    offlineHeading: 'Verify a local file',
     offlineDesc:
-      'Drop or choose a <span class="mono">snapshot-bundle.json</span> or a single PR proof. Files stay on your device.',
+      'Drop or choose a <span class="mono">snapshot-bundle.json</span> or a single PR proof. Files stay on your device. Select Local BTC check to skip explorer requests.',
     dropTitle: 'Drop JSON bundle anywhere on this page',
     dropSub: 'Supports v0.1 & v0.2 snapshot bundles and single-record exports',
     chooseFileBtn: 'Choose file…',
-    errorTitle: 'Unable to load snapshot',
+    errorTitle: 'Could not complete this action',
     dismissBtn: 'Dismiss',
-    dragOverlayTitle: 'Drop GitReceipt JSON to verify offline',
+    dragOverlayTitle: 'Drop GitReceipt JSON to verify locally',
     dragOverlaySub: 'snapshot-bundle.json or single-record export.json',
   },
   proofChain: {
@@ -395,7 +400,7 @@ const EN_COPY: UiCopy = {
       {
         aspect: 'Integrity check',
         cli: 'Exact npm version pin + SHA-pinned workflow',
-        agent: 'SHA-256 verified document body (d0ab7e41…b219022)',
+        agent: `SHA-256 verified document body (${LLMS_INSTALL_SHA256.slice(0, 8)}…${LLMS_INSTALL_SHA256.slice(-7)})`,
       },
       {
         aspect: 'Idempotency',
@@ -413,8 +418,8 @@ const EN_COPY: UiCopy = {
         agent: 'gitreceipt doctor + 12 JSON Schemas + browser ?u=<login>',
       },
     ],
-    benchLabel: 'Measured v0.2 verification throughput (500 PRs + 500 RSA-4096 GPG receipts)',
-    benchValue: '540 ms in-browser (Web Worker) · 148 ms in Node',
+    localLabel: 'Verify locally',
+    localValue: 'One PR or the full snapshot · No file upload',
   },
   report: {
     slipSubhead: 'Cryptographic Verification Slip',
@@ -429,7 +434,7 @@ const EN_COPY: UiCopy = {
       },
       partial: {
         label: 'PARTIAL',
-        caption: 'Signature and Merkle ledger passed; Bitcoin anchor is pending, offline-only, or absent.',
+        caption: 'Signature and snapshot membership verified',
       },
       invalid: {
         label: 'INVALID',
@@ -568,9 +573,9 @@ const ZH_COPY: UiCopy = {
     backOverview: '概览',
     quickLookupPlaceholder: '@github-用户名',
     verifyBtn: '验证',
-    offlineOn: '离线模式',
+    offlineOn: '本地核对 BTC',
     offlineOff: '在线校验',
-    offlineTitle: '开启后跳过公网比特币浏览器交叉核验（仅本地校验 80 字节区块头 PoW）',
+    offlineTitle: '开启后仅在本地核对比特币区块头。按用户名查询仍需访问 GitHub。',
     themeLight: '浅色',
     themeDark: '深色',
     switchThemeAria: (next) => (next === 'dark' ? '切换为深色主题' : '切换为浅色主题'),
@@ -589,13 +594,14 @@ const ZH_COPY: UiCopy = {
     cliMicroTrust: '零 PAT · 独立 gitreceipt-data 孤儿分支 · 原子化永不覆盖主分支',
     noNodeLinkLabel: '不想装 Node.js？直接复制工作流 YAML →',
     agentBarLabel: '适用于 Claude Code · Cursor · Codex · Antigravity 的指令',
-    agentPrompt: AI_AGENT_PROMPT_ZH,
+    agentPrompt: agentPromptZh,
     agentMicroTrust: '零 PAT · SHA 锁定工作流 · 幂等 --yes · 12 份 JSON Schema',
     verifySnapshotBtn: '验证一份快照',
     inspectSampleBtn: '查看在线示例报告',
+    specimenNames: { receipt: '小票', github: 'GitHub', emission: '光谱', rail: '分栏' },
     specimenLiveTag: (theme) => `实时 SVG · ${theme === 'dark' ? '深色' : '浅色'}`,
     specimenCaptions: {
-      receipt: '348px 档案热敏凭条 · 锯齿撕纸轮廓 · 确定性 Code-128 条形码',
+      receipt: '348px 档案热敏凭条 · 锯齿撕纸轮廓 · 摘要生成的视觉条码',
       github: '780px GitHub 原生 Primer 面板 · 计数胶囊 · Linguist 语言圆点',
       emission: '780px 实验室光谱仪 · 12px 刻度对齐 · 按 PR 数缩放语言谱线',
       rail: '780px 无边框瑞士网格分栏账本 · 1.5px 对称建筑标线',
@@ -617,15 +623,15 @@ const ZH_COPY: UiCopy = {
     loadingBtn: '加载中…',
     sampleCaption: '还没有仓库？立即体验完整的 v0.2 验证报告与 Merkle 路径追踪：',
     sampleBtn: '加载示例快照',
-    offlineHeading: '验证本地离线文件',
+    offlineHeading: '验证本地文件',
     offlineDesc:
-      '拖入或选择 <span class="mono">snapshot-bundle.json</span> 或单条 PR 证明文件。文件全程不离开你的设备。',
+      '拖入或选择 <span class="mono">snapshot-bundle.json</span> 或单条 PR 证明文件。文件保留在你的设备上。切换至“本地核对 BTC”可跳过区块浏览器请求。',
     dropTitle: '将 JSON 快照拖放至页面任意位置',
     dropSub: '兼容 v0.1 与 v0.2 快照包及单条记录导出文件',
     chooseFileBtn: '选择本地文件…',
-    errorTitle: '无法加载快照',
+    errorTitle: '操作未完成',
     dismissBtn: '关闭',
-    dragOverlayTitle: '松开鼠标以离线验证 GitReceipt JSON',
+    dragOverlayTitle: '松开鼠标以验证本地 GitReceipt JSON',
     dragOverlaySub: '支持 snapshot-bundle.json 或单条记录 export.json',
   },
   proofChain: {
@@ -703,7 +709,7 @@ const ZH_COPY: UiCopy = {
       {
         aspect: '完整性校验',
         cli: '精确 npm 版本号 + 40 位 SHA 锁定工作流',
-        agent: '文档正文 SHA-256 校验（d0ab7e41…b219022）',
+        agent: `文档正文 SHA-256 校验（${LLMS_INSTALL_SHA256.slice(0, 8)}…${LLMS_INSTALL_SHA256.slice(-7)}）`,
       },
       {
         aspect: '幂等与安全',
@@ -721,8 +727,8 @@ const ZH_COPY: UiCopy = {
         agent: 'gitreceipt doctor + 12 份 JSON Schema + 浏览器 ?u=<login>',
       },
     ],
-    benchLabel: '实测 v0.2 验证吞吐（500 条 PR + 500 个 RSA-4096 GPG 回执）',
-    benchValue: '浏览器 Web Worker 540 ms · Node 148 ms',
+    localLabel: '本地验真',
+    localValue: '单条 PR 或完整快照 · 无需上传文件',
   },
   report: {
     slipSubhead: '密码学验证凭条',
@@ -737,7 +743,7 @@ const ZH_COPY: UiCopy = {
       },
       partial: {
         label: '部分验证',
-        caption: '签名与 Merkle 账本已通过；比特币锚定处于待确认、仅离线 PoW 或未附带状态。',
+        caption: '签名与快照归属已验证',
       },
       invalid: {
         label: '校验未通过',
@@ -757,7 +763,7 @@ const ZH_COPY: UiCopy = {
     metaBtcAnchor: 'BTC 锚定',
     metaWebFlow: 'Web-Flow GPG',
     metaCheckMode: '校验模式',
-    modeOffline: '离线模式（仅本地）',
+    modeOffline: '本地校验（BTC 未联网比对）',
     modeOnline: '在线浏览器核验',
     anchorChecking: '校验中…',
     anchorPending: '等待出块确认',

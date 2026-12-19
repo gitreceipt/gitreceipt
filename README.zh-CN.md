@@ -13,9 +13,9 @@
 <br />
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.svg" />
-  <img alt="GitReceipt 档案热敏小票卡片预览" src="docs/assets/previews/receipt-light.svg" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.zh-CN.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.zh-CN.svg" />
+  <img alt="GitReceipt 档案热敏小票卡片预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
 </picture>
 
 </div>
@@ -36,7 +36,7 @@ GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓�
 
 ```bash
 cd <login>/<login>
-npx gitreceipt@0.2.0 init
+npx gitreceipt@0.2.0 init --locale=zh-CN
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -53,6 +53,10 @@ git push
 | `npx gitreceipt@0.2.0 archive` | 将 PR `.diff` 下载至本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验异构三重哈希，全程不上传任何内容。 |
 | `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | 从当前活跃账本移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`）以防止后续重新采集（不会自动擦除历史 Git 提交，除非重写孤儿分支）。 |
 
+- **安装与更新**　展示未签名的合并统计时，同时传入 `--include-stats-only --show-stats`。如需替换自定义工作流，先核对原配置，再用 `--overwrite-workflow` 并带齐希望保留的选项。CLI 生成的卡片在视口宽度不超过 540px 时自动切换为紧凑小票，宽版主题也适用。
+- **验真**　按用户名查询时，会向 GitHub 核对当前账号 ID 与快照是否一致。CLI 显式指定 `owner/repo` 可读取镜像。离线验真请下载文件后运行 `verify --offline`。`doctor --offline` 只检查本地文件与 Git 引用。
+- **归档与撤回**　归档时，内容变化或无法核对的补丁会另存，保留原有已验证副本。在单独检出的 `gitreceipt-data` 工作目录中运行 `retract`，或用 `--dir <工作目录>` 指定路径。检查更改后，提交并推送到该分支，下一次同步会签署更新后的账本。历史提交和已下载副本仍然保留。
+
 #### 无 Node.js 纯网页手动配置
 
 <details>
@@ -68,7 +72,7 @@ on:
     paths:
       - ".github/workflows/gitreceipt.yml"
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -77,9 +81,11 @@ permissions:
 
 jobs:
   sync:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
     with:
       theme: receipt
+      locale: zh-CN
       include_stats_only: false
       include_origin_receipt: true
 ```
@@ -91,9 +97,9 @@ jobs:
 <p align="center">
   <a href="https://gitreceipt.github.io/gitreceipt/?u=<login>&amp;lang=zh">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/card-dark.svg" />
-      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/card-light.svg" />
-      <img alt="GitReceipt 贡献小票 — <login>" src="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/card-light.svg" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-dark.svg" />
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-light.svg" />
+      <img alt="GitReceipt 贡献小票 — <login>" src="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-light.svg" />
     </picture>
   </a>
 </p>
@@ -110,8 +116,8 @@ jobs:
 
 ```text
 请严格按照 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
-（v0.2.0，Document-SHA256: d0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022）
-为当前 GitHub 个人主页仓库配置 GitReceipt。编辑前先核对文档 SHA-256，严禁向我索要 PAT
+（v0.2.0，Document-SHA256: 85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a）
+为当前 GitHub 个人主页仓库配置 GitReceipt，使用 --locale=zh-CN 生成简体中文卡片。编辑前先核对文档 SHA-256，严禁向我索要 PAT
 或添加 Secrets，严禁在 main 分支创建数据文件，保留 40 位 SHA 固定的官方工作流引用，推送后
 运行 `npx gitreceipt@0.2.0 doctor` 完成自检。
 ```
@@ -120,12 +126,14 @@ jobs:
 - **零 PAT / 零 Secrets：** 仅申请 `contents: write` 与 `id-token: write`（严禁 `actions: write` 或 `write-all`）。
 - **主分支零污染：** 绝不在 `main` / `master` 上创建 `cards/`、`ledger/`、`proofs/` 或任何 `*.svg`。
 - **固定 SHA 官方工作流：** 严格锁定 `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`（禁止 `@main`）。
-- **幂等非交互执行：** 使用 `npx gitreceipt@0.2.0 init --yes`，并校验文档正文规范哈希 `Document-SHA256`（`d0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022`）。
+- **幂等非交互执行：** 使用 `npx gitreceipt@0.2.0 init --yes --locale=zh-CN`，并校验文档正文规范哈希 `Document-SHA256`（`85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`）。
 - **推送后闭环验证：** 提交前审计 `git status`，推送后确认 `gitreceipt-data` 分支生成并执行 `npx gitreceipt@0.2.0 doctor`。
 
 ---
 
 ## 四套原生 SVG 主题
+
+四套主题和窄屏小票都支持简体中文、英文及深浅两种配色。新安装时可用 `init --theme=rail --locale=zh-CN` 选择中文卡片。已安装的用户可在工作流的 `jobs.sync.with` 下添加 `locale: zh-CN`，下一次同步就会更新卡片。省略该项或设为 `en` 时使用英文。更换语言会保留原有图片地址、仓库名和签名数据。
 
 每套主题均成对输出深浅双色静态 SVG，直接针对 GitHub `#ffffff` 与 `#0d1117` 主页画布调校并满足 WCAG 2.1 AA（`>= 4.5:1`）文本对比度——纯系统字体、手绘矢量星标 `<path>`、零外部字体、零嵌套仪表盘 KPI 方块。在 `.github/workflows/gitreceipt.yml` 中切换主题：
 
@@ -135,49 +143,50 @@ jobs:
     uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
     with:
       theme: receipt # receipt（默认）| github | emission | rail
+      locale: zh-CN
 ```
 
 ### `receipt` *（默认旗舰 — `348px` 档案热敏小票）*
-适合希望主页一眼难忘、易于传播的开发者：锯齿热敏纸轮廓、明细 PR 账单、朱红/珊瑚色 Sigstore + `BTC #height` 存证印章，以及由已签 Head 摘要确定性生成的 Code-128 矢量条码。
+适合希望主页一眼难忘、易于传播的开发者：锯齿热敏纸轮廓、明细 PR 账单、朱红/珊瑚色 Sigstore + `BTC #height` 存证印章，以及由已签账本头摘要生成的视觉条码。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.svg" />
-  <img alt="GitReceipt receipt 主题预览" src="docs/assets/previews/receipt-light.svg" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.zh-CN.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.zh-CN.svg" />
+  <img alt="GitReceipt receipt 主题预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
 </picture>
 
 ### `github` *（Primer 原生 — `780px` 列表卡片）*
 适合追求与 GitHub 页面浑然一体的开发者：`6px` 圆角、`44px` 浅底顶栏、原生 Merge Octicon、胶囊计数与 Linguist 语言圆点。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/github-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/github-light.svg" />
-  <img alt="GitReceipt github 主题预览" src="docs/assets/previews/github-light.svg" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/github-dark.zh-CN.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/github-light.zh-CN.svg" />
+  <img alt="GitReceipt github 主题预览" src="docs/assets/previews/github-light.zh-CN.svg" />
 </picture>
 
 ### `emission` *（实验光谱 — `780px` 标定仪器面板）*
 适合工程与系统开发主页：`12px` 刻度对齐的光谱基线，每条谱线同时编码语言色相、PR 权重比例与上游仓库可达性（归档虚线、不可访问衰减短线）。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/emission-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/emission-light.svg" />
-  <img alt="GitReceipt emission 主题预览" src="docs/assets/previews/emission-light.svg" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/emission-dark.zh-CN.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/emission-light.zh-CN.svg" />
+  <img alt="GitReceipt emission 主题预览" src="docs/assets/previews/emission-light.zh-CN.svg" />
 </picture>
 
 ### `rail` *（无框分栏账本 — `780px` 瑞士网格）*
 适合极简克制的主页排版：去除左右外框，仅以对称的 `1.5px` 上下基准线、左侧 `44px` 粗体数字栏与校准权重刻度线组织信息。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/rail-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/rail-light.svg" />
-  <img alt="GitReceipt rail 主题预览" src="docs/assets/previews/rail-light.svg" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/rail-dark.zh-CN.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/rail-light.zh-CN.svg" />
+  <img alt="GitReceipt rail 主题预览" src="docs/assets/previews/rail-light.zh-CN.svg" />
 </picture>
 
 ---
 
 ## 零后端浏览器验真页与五层证据链
 
-如果只想**分享一条 PR**，加载真实快照后，展开目标 PR，点击 **下载单条 PR 证明**。浏览器会在本地生成 JSON，包含该条记录、已签账本头、Merkle 路径，以及已有的对应时间戳证明、区块头和 GitHub 回执。其他 PR 明细和本地补丁不会写入文件。收件人可以开启离线模式，把文件拖回验真页复验，或在已安装 CLI 的环境中运行 `gitreceipt verify <文件名> --offline`。
+如果只想**分享一条 PR**，加载真实快照后，展开目标 PR，点击 **下载单条 PR 证明**。浏览器会在本地生成 JSON，包含该条记录、已签账本头、Merkle 路径，以及已有的对应时间戳证明、区块头和 GitHub 回执。其他 PR 明细和本地补丁不会写入文件。收件人可以切换至“本地核对 BTC”，把文件拖回验真页复验，或在已安装 CLI 的环境中运行 `gitreceipt verify <文件名> --offline`。
 
 签名、采集器策略和账本校验通过，且没有无效证据时，页面才会提供下载按钮。因比特币锚定待确认、缺失或仅完成离线校验而显示 **部分验证** 时，仍可导出快照成员证明。页面上的 **导出 JSON 报告** 仅保存校验结果。
 
@@ -188,7 +197,6 @@ jobs:
 3. **OpenTimestamps 比特币时间锚定（`proofs/head-<seq>.ots` + `proofs/headers/<height>.json`）：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头 Merkle Root，校验证明难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对 `blockHash` 达成 `confirmed`（评级 `verified`），离线 `--offline` 仅 PoW 通过记 `confirmed_offline`（评级 `partial`）。证明升级绝不重签 `head.json`（`signatureCalls === 0`）。
 4. **GitHub `web-flow` GPG 原生提交收据（`ledger/receipts/<recordId>.json`）：** 存在收据时，将 `gpgsig` 还原回原始 Git commit 对象校验 SHA-1 与 `statement.mergeCommitSha` 一致，并用内置 `web-flow` 公钥环离线完成 OpenPGP 验签（现役 `RSA-4096`，历史 `RSA-2048` 仅限 `2024-01-16` 过期前提交）。本地命令行合入无收据记 `absent`，不影响凭证有效性。
 5. **浏览器与 Node 双端差分一致性：** `@gitreceipt/verifier-web`（纯 WebCrypto，Web Worker 内运行，零 Node 依赖）与 `@gitreceipt/verifier-node` 对相同输入输出完全一致的验证报告。
-   - **实测性能基准：** **500 条 PR + 500 份 RSA-4096 GPG 收据**全量验真耗时 **540 ms（浏览器 Web Worker）/ 148 ms（Node）**。
 
 ---
 

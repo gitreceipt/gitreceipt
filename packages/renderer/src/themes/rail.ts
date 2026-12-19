@@ -1,4 +1,4 @@
-import { escapeXml, formatSafeText } from '../escape.js';
+import { escapeXml, formatSafeText, measureDisplayWidth } from '../escape.js';
 import {
   formatCompactCount,
   formatDurationHours,
@@ -57,36 +57,39 @@ function formatPaddedNum(count: number): string {
 
 function formatAliveFact(ctx: PreparedRenderContext): string {
   const { uniqueRepos, aliveRepos, archivedRepos, goneRepos } = ctx.health;
-  if (uniqueRepos === 0) {
-    return '0/0 alive';
-  }
-  const segs: string[] = [`${formatInt(aliveRepos)}/${formatInt(uniqueRepos)} alive`];
+  const zh = ctx.locale === 'zh-CN';
+  const ratio = `${formatInt(aliveRepos)}/${formatInt(uniqueRepos)}`;
+  const first = zh ? `正常 ${ratio}` : `${ratio} alive`;
+  const segs = [first];
   if (archivedRepos > 0) {
-    segs.push(`${formatInt(archivedRepos)} arc`);
+    segs.push(zh ? `已归档 ${formatInt(archivedRepos)}` : `${formatInt(archivedRepos)} arc`);
   }
   if (goneRepos > 0) {
-    segs.push(`${formatInt(goneRepos)} 404`);
+    segs.push(zh ? `不可访问 ${formatInt(goneRepos)}` : `${formatInt(goneRepos)} 404`);
   }
   const full = segs.join(' · ');
-  return full.length <= 28 ? full : segs[0] ?? '0/0 alive';
+  return measureDisplayWidth(full) <= (zh ? 32 : 28) ? full : first;
 }
 
 function renderRail(ctx: PreparedRenderContext): string {
   const p = RAIL_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts: string[] = [];
 
   // Left typographic column (x=2..188)
   const shownStr = formatPaddedNum(ctx.appliedFilters.shownCount);
   const numeralSize = shownStr.length <= 3 ? 44 : shownStr.length <= 5 ? 36 : 28;
   const safeLogin = formatSafeText(ctx.loginRaw, 24);
-  const repoFact = `${formatInt(ctx.health.uniqueRepos)} external ${ctx.health.uniqueRepos === 1 ? 'repo' : 'repos'}`;
+  const repoFact = locale === 'zh-CN'
+    ? `${formatInt(ctx.health.uniqueRepos)} 个外部仓库`
+    : `${formatInt(ctx.health.uniqueRepos)} external ${ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos}`;
   const aliveFact = formatAliveFact(ctx);
 
   parts.push(
     `<text x="2" y="54" font-family="${SYSTEM_SANS}" font-size="${numeralSize}" font-weight="700" letter-spacing="-1.5" fill="${p.ink}">${escapeXml(shownStr)}</text>`,
   );
   parts.push(
-    `<text x="2" y="76" font-family="${SYSTEM_SANS}" font-size="12.5" font-weight="600" fill="${p.ink}">External Merged PRs</text>`,
+    `<text x="2" y="76" font-family="${SYSTEM_SANS}" font-size="12.5" font-weight="600" fill="${p.ink}">${labels.merged}</text>`,
   );
   parts.push(
     `<text x="2" y="96" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.secondary}">@${safeLogin}</text>`,
@@ -109,8 +112,8 @@ function renderRail(ctx: PreparedRenderContext): string {
   if (ctx.originReceiptCount > 0) {
     const receiptLine =
       ctx.originReceiptCount <= ctx.appliedFilters.shownCount
-        ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG receipts`
-        : `${formatInt(ctx.originReceiptCount)} GPG receipts`;
+        ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} ${labels.receipts}`
+        : `${formatInt(ctx.originReceiptCount)} ${labels.receipts}`;
     parts.push(
       `<text x="2" y="181" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(receiptLine)}</text>`,
     );
@@ -119,21 +122,21 @@ function renderRail(ctx: PreparedRenderContext): string {
 
   if (ctx.unsignedStats !== null) {
     const mergeRateStr = formatMergeRate(ctx.unsignedStats.mergeRate);
-    const medianStr = formatDurationHours(ctx.unsignedStats.medianMergeTimeHours);
-    const openStr = `${formatInt(ctx.unsignedStats.openCount)} open`;
+    const medianStr = formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale);
+    const openStr = `${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`;
     const statsDividerY = leftBottom;
 
     parts.push(
       `<line x1="2" y1="${statsDividerY}" x2="188" y2="${statsDividerY}" stroke="${p.divider}" stroke-width="0.75"/>`,
     );
     parts.push(
-      `<text x="2" y="${statsDividerY + 15}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.4" fill="${p.muted}">Unsigned stats</text>`,
+      `<text x="2" y="${statsDividerY + 15}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.4" fill="${p.muted}">${labels.unsigned}</text>`,
     );
     parts.push(
-      `<text x="2" y="${statsDividerY + 30}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">Merge rate ${escapeXml(mergeRateStr)}</text>`,
+      `<text x="2" y="${statsDividerY + 30}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate} ${escapeXml(mergeRateStr)}</text>`,
     );
     parts.push(
-      `<text x="2" y="${statsDividerY + 45}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(`Median ${medianStr} · ${openStr}`)}</text>`,
+      `<text x="2" y="${statsDividerY + 45}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(`${labels.rail.median} ${medianStr} · ${openStr}`)}</text>`,
     );
     leftBottom = statsDividerY + 54;
   }
@@ -144,8 +147,8 @@ function renderRail(ctx: PreparedRenderContext): string {
   if (ctx.topRepos.length === 0) {
     const emptyMsg =
       ctx.appliedFilters.activeTotal > 0
-        ? 'No external merged PRs match the active display filters.'
-        : 'No external merged PRs recorded yet.';
+        ? labels.filteredEmpty
+        : labels.empty;
     parts.push(
       `<text x="228" y="96" font-family="${SYSTEM_SANS}" font-size="13" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`,
     );
@@ -193,7 +196,7 @@ function renderRail(ctx: PreparedRenderContext): string {
       );
 
       const hasStatus = isArchived || isGone;
-      const prText = `${formatPaddedNum(repo.prCount)} ${repo.prCount === 1 ? 'PR' : 'PRs'}`;
+      const prText = `${formatPaddedNum(repo.prCount)} ${locale === 'zh-CN' || repo.prCount === 1 ? 'PR' : 'PRs'}`;
       const statusEndX = Math.min(646, 706 - Math.ceil(prText.length * 7.5) - 12);
       const safeRepo = formatSafeText(repo.repoFullName, hasStatus ? 36 : 50);
       const starCount = formatCompactCount(repo.stars);
@@ -204,7 +207,7 @@ function renderRail(ctx: PreparedRenderContext): string {
         `<text x="240" y="${rowY}" font-family="${SYSTEM_SANS}" font-size="13" font-weight="${i === 0 ? '600' : '400'}" fill="${p.ink}">${safeRepo}</text>`,
       );
       if (hasStatus) {
-        const statusLabel = isArchived ? 'archived' : 'unavailable';
+        const statusLabel = isArchived ? labels.archived : labels.unavailable;
         parts.push(
           `<text x="${statusEndX}" y="${rowY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${statusLabel}</text>`,
         );
@@ -235,7 +238,7 @@ function renderRail(ctx: PreparedRenderContext): string {
   let footerBaselineY = bottomRuleY + 16;
 
   if (ctx.appliedFilters.disclosureText !== null) {
-    const prefix = `Filtered ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    const prefix = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
       `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(prefix)}${formatSafeText(ctx.appliedFilters.disclosureText, 88)}</text>`,
     );
@@ -246,19 +249,19 @@ function renderRail(ctx: PreparedRenderContext): string {
     ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
       ? ` · BTC #${ctx.bitcoinBlockHeight}`
       : ctx.anchorStatus === 'pending'
-        ? ' · anchoring'
+        ? ` · ${labels.anchoring}`
         : '';
   const footerRightBase = ctx.isAttested
     ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
-      ? `SIGSTORE HEAD #${ctx.headSeq} · ${ctx.headDigestPrefix}`
-      : 'SIGSTORE ATTESTED'
+      ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}`
+      : `SIGSTORE ${labels.attested.toUpperCase()}`
     : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
-      ? `P0 COLLECTED · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
-      : 'P0 COLLECTED';
+      ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
+      : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
 
   parts.push(
-    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">GITRECEIPT · ZERO-PAT STATIC LEDGER</text>`,
+    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${labels.rail.footer}</text>`,
   );
   parts.push(
     `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(footerRight)}</text>`,
@@ -267,7 +270,7 @@ function renderRail(ctx: PreparedRenderContext): string {
   const totalHeight = footerBaselineY + 15;
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${RAIL_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RAIL_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${RAIL_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RAIL_WIDTH} ${totalHeight}" role="img"${ctx.locale === 'zh-CN' ? ' lang="zh-CN"' : ''} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<rect x="0" y="0" width="${RAIL_WIDTH}" height="${totalHeight}" fill="${p.canvas}"/>`,

@@ -637,6 +637,44 @@ describe('renderCards across all 4 themes (light & dark)', () => {
   });
 });
 
+describe('Chinese SVGs', () => {
+  for (const theme of SUPPORTED_THEMES) {
+    it(`localizes ${theme} including disclosures, accessibility text, stats and empty states`, () => {
+      const options = {
+        theme, index: sampleIndex(),
+        manifest: makeManifest({
+          backfillCompleted: false, backfillProgress: { processed: 12, discovered: 23 },
+          displayFilters: { theme, showStats: true, minStars: 1 },
+        }),
+        statsOnly: makeStatsOnly(), anchorMeta: { status: 'pending' as const },
+      };
+      const english = renderCards(options);
+      expect(renderCards({ ...options, locale: 'en' }).lightSvg === english.lightSvg).toBe(true);
+      const card = renderCards({ ...options, locale: 'zh-CN' });
+      expect(card.appliedFilters.filteredEntries).toEqual(english.appliedFilters.filteredEntries);
+      for (const svg of [card.lightSvg, card.darkSvg]) {
+        assertWellFormedXml(svg);
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        expect(svg).toContain('lang="zh-CN"');
+        expect(svg).toMatch(/aria-label="[^"]*外部仓库已合并 PR/);
+        expect(svg).toMatch(/<desc>[^<]*补采中/);
+        expect(svg).toContain('锚定中');
+        expect(svg).toContain('合并率');
+        expect(svg).toContain('未签名统计');
+        expect(svg).not.toMatch(/Backfilling|External Merged PRs|Unsigned stats|MERGE RATE|anchoring/i);
+      }
+      const filtered = renderCards({
+        theme, locale: 'zh-CN', index: sampleIndex(),
+        manifest: makeManifest({ displayFilters: { theme, minStars: 9999999 } }),
+      });
+      expect(filtered.lightSvg).toContain('星标 ≥ 9,999,999');
+      expect(filtered.lightSvg).toContain('当前筛选条件下没有符合要求的 PR');
+      const empty = renderCards({ theme, locale: 'zh-CN', index: [], manifest: makeManifest() });
+      expect(empty.darkSvg).toContain('尚未记录外部仓库中已合并的 PR');
+    });
+  }
+});
+
 describe('mandatory filter disclosure invariants across all 4 themes', () => {
   it('omits disclosure when no PRs are filtered out', () => {
     const index = sampleIndex();

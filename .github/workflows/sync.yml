@@ -8,6 +8,11 @@ on:
         required: false
         type: string
         default: 'receipt'
+      locale:
+        description: 'Card language (en or zh-CN). Only affects the generated SVGs.'
+        required: false
+        type: string
+        default: 'en'
       min_stars:
         description: 'Minimum repository stars for card display filtering (does not affect ledger collection)'
         required: false
@@ -70,6 +75,7 @@ jobs:
           GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
           GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
           INPUT_THEME: ${{ inputs.theme }}
+          INPUT_LOCALE: ${{ inputs.locale }}
           INPUT_MIN_STARS: ${{ inputs.min_stars }}
           INPUT_TOP_REPOS: ${{ inputs.top_repos }}
           INPUT_EXCLUDE_SELF_MERGED: ${{ inputs.exclude_self_merged }}

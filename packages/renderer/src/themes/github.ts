@@ -68,18 +68,19 @@ function renderMergeOcticon(color: string): string {
 
 function renderGithub(ctx: PreparedRenderContext): string {
   const p = GITHUB_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts: string[] = [];
 
   // Native Box header bar (44px)
   const countStr = formatInt(ctx.appliedFilters.shownCount);
   const pillW = Math.max(24, Math.ceil(countStr.length * 7.5 + 14));
-  const pillX = 188;
+  const pillX = locale === 'zh-CN' ? 168 : 188;
 
   const safeLogin = formatSafeText(ctx.loginRaw, 26);
-  const repoCountWord = ctx.health.uniqueRepos === 1 ? 'repo' : 'repos';
+  const repoCountWord = ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos;
   const aliveClause =
     ctx.health.uniqueRepos > 0
-      ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} alive`
+      ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} ${labels.alive}`
       : '';
   const headerRight = `@${safeLogin} · ${formatInt(ctx.health.uniqueRepos)} ${repoCountWord}${escapeXml(aliveClause)}`;
 
@@ -89,7 +90,7 @@ function renderGithub(ctx: PreparedRenderContext): string {
   );
   parts.push(renderMergeOcticon(p.purple));
   parts.push(
-    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">External Merged PRs</text>`,
+    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">${labels.merged}</text>`,
   );
   parts.push(
     `<rect x="${pillX}" y="13.5" width="${pillW}" height="18" rx="9" fill="${p.pillFill}" fill-opacity="${p.pillOpacity}"/>`,
@@ -106,8 +107,8 @@ function renderGithub(ctx: PreparedRenderContext): string {
   if (ctx.topRepos.length === 0) {
     const emptyMsg =
       ctx.appliedFilters.activeTotal > 0
-        ? 'No external merged PRs match the active display filters.'
-        : 'No external merged PRs recorded yet.';
+        ? labels.filteredEmpty
+        : labels.empty;
     parts.push(
       `<text x="${GITHUB_WIDTH / 2}" y="75" text-anchor="middle" font-family="${SYSTEM_SANS}" font-size="12.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`,
     );
@@ -137,11 +138,13 @@ function renderGithub(ctx: PreparedRenderContext): string {
           : '—';
       const statusText =
         repo.upstreamStatus === 'archived'
-          ? 'archived'
+          ? labels.archived
           : repo.upstreamStatus === 'gone'
-            ? 'unavailable'
+            ? labels.unavailable
             : null;
-      const mergedText = `${formatInt(repo.prCount)} merged`;
+      const mergedText = locale === 'zh-CN'
+        ? `已合并 ${formatInt(repo.prCount)} 个`
+        : `${formatInt(repo.prCount)} merged`;
       const starsCount = formatCompactCount(repo.stars);
       const starTextW = Math.ceil(starsCount.length * 7.25);
       const starIconX = 762 - starTextW - 4 - starIconSize;
@@ -175,14 +178,14 @@ function renderGithub(ctx: PreparedRenderContext): string {
       `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`,
     );
     const mergeRateStr = escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate));
-    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours));
-    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} open`);
+    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale));
+    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`);
 
     parts.push(
-      `<text x="18" y="${cursorY + 20}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">Merge rate <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · Median merge <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`,
+      `<text x="18" y="${cursorY + 20}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">${labels.rate} <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · ${labels.median} <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`,
     );
     parts.push(
-      `<text x="762" y="${cursorY + 20}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">Unsigned stats</text>`,
+      `<text x="762" y="${cursorY + 20}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${labels.unsigned}</text>`,
     );
     cursorY += 32;
   }
@@ -192,7 +195,7 @@ function renderGithub(ctx: PreparedRenderContext): string {
     parts.push(
       `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`,
     );
-    const prefix = `Filtered ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    const prefix = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
       `<text x="18" y="${cursorY + 18}" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${escapeXml(prefix)}${formatSafeText(ctx.appliedFilters.disclosureText, 84)}</text>`,
     );
@@ -209,12 +212,12 @@ function renderGithub(ctx: PreparedRenderContext): string {
         : ` · ${formatInt(ctx.originReceiptCount)} GPG`
       : '';
   const footerLeft = `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
-  const modeLabel = ctx.isAttested ? 'Attested' : 'P0 Collected';
+  const modeLabel = ctx.isAttested ? labels.attested : labels.collected;
   const anchorSegment =
     ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
       ? ` · BTC #${ctx.bitcoinBlockHeight}`
       : ctx.anchorStatus === 'pending'
-        ? ' · anchoring'
+        ? ` · ${labels.anchoring}`
         : '';
   const footerRightBase =
     ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
@@ -235,7 +238,7 @@ function renderGithub(ctx: PreparedRenderContext): string {
   const clipId = `gr-clip-github-${ctx.mode}`;
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${GITHUB_WIDTH}" height="${totalHeight}" viewBox="0 0 ${GITHUB_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${GITHUB_WIDTH}" height="${totalHeight}" viewBox="0 0 ${GITHUB_WIDTH} ${totalHeight}" role="img"${ctx.locale === 'zh-CN' ? ' lang="zh-CN"' : ''} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<defs><clipPath id="${clipId}"><rect x="0.5" y="0.5" width="${GITHUB_WIDTH - 1}" height="${totalHeight - 1}" rx="6"/></clipPath></defs>`,

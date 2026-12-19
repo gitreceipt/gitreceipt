@@ -1,5 +1,5 @@
 /**
- * Deterministic ISO/IEC 15417 Code-128 style vector barcode and sawtooth thermal edges.
+ * Digest-derived visual barcode and sawtooth thermal edges.
  * Mirrors packages/renderer/src/themes/receipt.ts so the browser receipt slip shares
  * the exact physical archival fingerprint of the GitReceipt SVG card.
  */

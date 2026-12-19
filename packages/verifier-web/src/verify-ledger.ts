@@ -72,6 +72,11 @@ export interface VerifyLedgerOptions
     VerifyTemporalAnchorOptions {
   /** Optional locally pinned earlier Ledger Head envelope for rollback/shrinkage detection. */
   readonly pinnedHead?: LedgerHeadEnvelope;
+  /** Final head evidence, including any policy re-evaluation after online confirmation. */
+  readonly onHeadVerified?: (
+    head: LedgerHeadVerificationResult,
+    anchor: TemporalAnchorVerificationResult['dimension'],
+  ) => void;
 }
 
 export interface VerifySingleRecordOptions extends VerifyLedgerOptions {
@@ -560,6 +565,7 @@ async function verifyParsedProofDomain(
     }
   }
 
+  options.onHeadVerified?.(headVerification, temporalAnchorResult.dimension);
   const headStatement = headVerification.headStatement;
   const headDigest = headVerification.headDigest;
   const integrityWarnings: string[] = [];
@@ -995,6 +1001,7 @@ export async function verifySingleRecordExportDetailed(
     }
   }
 
+  options.onHeadVerified?.(headVerification, temporalAnchorResult.dimension);
   const headStatement = headVerification.headStatement;
   const headDigest = headVerification.headDigest;
   const extraWarnings: string[] = [];

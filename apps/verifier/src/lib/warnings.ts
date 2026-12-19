@@ -55,8 +55,8 @@ const WARNING_RULES: readonly WarningRule[] = [
     },
     explain: (_raw, locale) =>
       locale === 'zh-CN'
-        ? 'OpenTimestamps 证明与 80 字节比特币区块头工作量证明（PoW）已在本地通过校验，但未联网与公网区块链浏览器交叉核对区块哈希。关闭离线模式即可联网确认。'
-        : 'The OpenTimestamps proof and 80-byte Bitcoin block header Proof-of-Work passed locally, but the block hash was not cross-checked against public Bitcoin explorers. Disable Offline mode to corroborate across explorers.',
+        ? 'OpenTimestamps 证明与 80 字节比特币区块头工作量证明（PoW）已在本地通过校验，但未联网与公网区块链浏览器交叉核对区块哈希。切换至在线校验即可联网确认。'
+        : 'The OpenTimestamps proof and 80-byte Bitcoin block header Proof-of-Work passed locally, but the block hash was not cross-checked against public Bitcoin explorers. Switch to Online checks to corroborate across explorers.',
   },
   {
     match: /^(TEMPORAL_ANCHOR_INVALID|OTS_INVALID)/,

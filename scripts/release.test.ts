@@ -590,6 +590,8 @@ describe('prepare-bundle helper', () => {
     expect(result.instructions).toContain('pin-sync --bundle-sha');
     expect(result.instructions).toContain('stamp-llms --version v0.1.0');
     expect(result.instructions).toContain('update-policy --release-sha');
+    expect(result.instructions).toContain('corepack pnpm build:action && corepack pnpm verify:action');
+    expect(result.instructions).toContain('git add packages/protocol/src/schemas/policy.ts .github/actions/runner/dist/index.js');
 
     const formatted = formatPrepareBundleInstructions({
       bundleRelPath: '.github/actions/runner/dist/index.js',
@@ -686,6 +688,32 @@ describe('.github/workflows/release.yml & docs/protocol-v0.1.md compliance', () 
       'OpenTimestamps',
     ]) {
       expect(spec).toContain(required);
+    }
+  });
+  it('keeps Chinese theme previews inline and localized in both READMEs', () => {
+    const read = (file: string) => readFileSync(path.join(DEFAULT_ROOT_DIR, file), 'utf8');
+    const intro = read('README.md').split('**Show the world')[0]!;
+    expect(intro).toMatch(/<details>\s*<summary><strong>简体中文[^<]*<\/strong><\/summary>/);
+    expect(intro).toContain('[单独打开完整中文文档 ↗](./README.zh-CN.md)');
+    for (const section of [intro, read('README.zh-CN.md')]) {
+      expect(section).not.toMatch(/previews\/\w+-(light|dark)\.svg/);
+      for (const theme of ['receipt', 'github', 'rail', 'emission']) {
+        for (const mode of ['light', 'dark']) {
+          const asset = `docs/assets/previews/${theme}-${mode}.zh-CN.svg`;
+          expect(section).toContain(asset);
+          expect(read(asset)).toContain('外部仓库已合并 PR');
+        }
+      }
+    }
+  });
+
+  it('keeps manual installs aligned with the generated image paths and daily schedule', () => {
+    for (const file of ['README.md', 'README.zh-CN.md']) {
+      const readme = readFileSync(path.join(DEFAULT_ROOT_DIR, file), 'utf8');
+      expect(readme).toContain('gitreceipt-data/cards/summary-dark.svg');
+      expect(readme).toContain('gitreceipt-data/cards/summary-light.svg');
+      expect(readme).not.toContain('gitreceipt-data/cards/card-');
+      expect(readme).toContain('17 3 * * *');
     }
   });
 });

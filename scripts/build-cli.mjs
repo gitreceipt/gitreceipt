@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
@@ -110,10 +110,38 @@ async function buildEntrypointBytes(entry, externalDeps) {
   return Buffer.from(finalText, 'utf8');
 }
 
+// Keep tsc's incremental outputs unchanged. The published declarations use
+// relative imports for the two workspace libraries bundled into the CLI.
+function buildStandaloneTypes(checkMode) {
+  const output = resolve(rootDir, 'packages/cli/dist/types');
+  if (!checkMode) rmSync(output, { recursive: true, force: true });
+  for (const pkg of ['cli', 'protocol', 'verifier-node']) {
+    const source = resolve(rootDir, 'packages', pkg, 'dist');
+    for (const name of readdirSync(source, { recursive: true })) {
+      const file = resolve(source, name);
+      if (!name.endsWith('.d.ts') || file.startsWith(output)) continue;
+      const dest = resolve(output, pkg, name);
+      const text = readFileSync(file, 'utf8')
+        .replace(/^\/\/# sourceMappingURL=.*$/gm, '')
+        .replace(/(['"])@gitreceipt\/(protocol|verifier-node)\1/g, (_, quote, dep) => {
+          const spec = relative(dirname(dest), resolve(output, dep, 'index.js')).replaceAll('\\', '/');
+          return quote + (spec.startsWith('.') ? spec : './' + spec) + quote;
+        });
+      if (checkMode) {
+        if (readFileSync(dest, 'utf8') !== text) throw new Error(`Stale CLI declaration: ${name}`);
+      } else {
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, text);
+      }
+    }
+  }
+}
+
 async function main() {
   const args = new Set(process.argv.slice(2));
   const checkMode = args.has('--check');
   const externalDeps = loadAndValidateExternalDeps();
+  buildStandaloneTypes(checkMode);
 
   let hasMismatch = false;
 

@@ -1,4 +1,5 @@
 import type {
+  CardLocale,
   ProofIndex,
   ProofIndexEntry,
   StatsOnlyLedger,
@@ -32,7 +33,9 @@ function compareCodeUnits(a: string, b: string): number {
 export function applyDisplayFilters(
   index: ProofIndex,
   filters: FilterCriteria,
+  locale: CardLocale = 'en',
 ): AppliedFilterResult {
+  const zh = locale === 'zh-CN';
   const activeTotal = index.length;
   const blacklist = new Set<number>(filters.blacklistedRepoIds);
 
@@ -67,18 +70,18 @@ export function applyDisplayFilters(
 
   if (shownCount < activeTotal) {
     if (excludedByMinStars) {
-      disclosureParts.push(`stars ≥ ${formatInt(filters.minStars)}`);
+      disclosureParts.push(`${zh ? '星标' : 'stars'} ≥ ${formatInt(filters.minStars)}`);
     }
     if (excludedBySelfMerged) {
-      disclosureParts.push('self-merged excluded');
+      disclosureParts.push(zh ? '排除自行合并' : 'self-merged excluded');
     }
     if (hiddenBlacklistedRepos.size > 0) {
       const count = hiddenBlacklistedRepos.size;
-      disclosureParts.push(`${count} ${count === 1 ? 'repo' : 'repos'} hidden`);
+      disclosureParts.push(zh ? `隐藏 ${count} 个仓库` : `${count} ${count === 1 ? 'repo' : 'repos'} hidden`);
     }
     // Invariant safeguard: whenever shownCount < activeTotal, disclosure must never be empty.
     if (disclosureParts.length === 0) {
-      disclosureParts.push('display filters active');
+      disclosureParts.push(zh ? '已应用筛选' : 'display filters active');
     }
   }
 
@@ -346,19 +349,21 @@ export function formatMergeRate(rate: number | null): string {
 /**
  * Format median merge duration in hours into compact engineering notation (`42m`, `6.5h`, `3.2d`).
  */
-export function formatDurationHours(hours: number | null): string {
+export function formatDurationHours(hours: number | null, locale: CardLocale = 'en'): string {
+  const zh = locale === 'zh-CN';
   if (hours === null || !Number.isFinite(hours) || hours < 0) {
     return '—';
   }
   if (hours < 1) {
     const mins = Math.round(hours * 60);
+    if (zh) return mins < 1 ? '不足 1 分钟' : `${mins} 分钟`;
     return mins < 1 ? '<1m' : `${mins}m`;
   }
   if (hours < 48) {
     const rounded = Math.round(hours * 10) / 10;
-    return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}h`;
+    return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}${zh ? ' 小时' : 'h'}`;
   }
   const days = hours / 24;
   const rounded = Math.round(days * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}d`;
+  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}${zh ? ' 天' : 'd'}`;
 }

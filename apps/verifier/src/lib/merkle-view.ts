@@ -49,20 +49,32 @@ export function computeAuditPathSides(leafIndex: number, treeSize: number): read
   return sides;
 }
 
+// UI snapshots are immutable. Cache only presentation data for the lifetime of
+// this records array. Exports and verification still recompute independently.
+const snapshotViews = new WeakMap<readonly RecordEnvelope[], {
+  root: string;
+  leaves: RecordLeafEntry[];
+  traces: Map<string, RecordMerkleTrace>;
+}>();
+
 export function buildSnapshotRecordMerkleTrace(params: {
   readonly records: readonly RecordEnvelope[];
   readonly targetRecordId: string;
   readonly expectedRoot: string;
 }): RecordMerkleTrace | null {
-  const leafEntries: RecordLeafEntry[] = [];
-  for (const rec of params.records) {
-    if (rec.statement === null) continue;
-    leafEntries.push({
-      recordId: rec.recordId,
-      leafDigest: computeStatementLeafDigest(rec.statement),
-    });
+  let view = snapshotViews.get(params.records);
+  if (!view || view.root !== params.expectedRoot) {
+    const leaves: RecordLeafEntry[] = [];
+    for (const rec of params.records) {
+      if (!rec.statement) continue;
+      leaves.push({ recordId: rec.recordId, leafDigest: computeStatementLeafDigest(rec.statement) });
+    }
+    view = { root: params.expectedRoot, leaves, traces: new Map() };
+    snapshotViews.set(params.records, view);
   }
-
+  const cached = view.traces.get(params.targetRecordId);
+  if (cached) return cached;
+  const leafEntries = view.leaves;
   if (leafEntries.length === 0) return null;
 
   try {
@@ -82,7 +94,7 @@ export function buildSnapshotRecordMerkleTrace(params: {
       siblingHash: hash,
     }));
 
-    return {
+    const trace = {
       recordId: proof.recordId,
       leafDigest: proof.leafDigest,
       leafIndex: proof.leafIndex,
@@ -91,6 +103,8 @@ export function buildSnapshotRecordMerkleTrace(params: {
       verified,
       steps,
     };
+    view.traces.set(params.targetRecordId, trace);
+    return trace;
   } catch {
     return null;
   }

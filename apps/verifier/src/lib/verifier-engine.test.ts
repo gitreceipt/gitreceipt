@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseArtifactJson } from './loader.js';
 import { buildSampleSnapshotArtifact } from './sample-snapshot.js';
+import { repositoryCounts } from './upstream.js';
 import { runWebVerification } from './verifier-engine.js';
 
 const CONFORMANCE_DIR = resolve(import.meta.dirname, '../../../../fixtures/conformance');
@@ -38,6 +39,22 @@ describe('verifier-engine (real @gitreceipt/verifier-web integration)', () => {
     expect(result.steps.find((s) => s.id === 'sigstore')?.state).toBe('pass');
     expect(result.steps.find((s) => s.id === 'ledger')?.state).toBe('pass');
     expect(emitted.some((e) => e === 'sigstore:running')).toBe(true);
+  });
+
+  it('honors an independently supplied contributor ID when verifying a snapshot', async () => {
+    const raw = readFileSync(resolve(CONFORMANCE_DIR, 'sandbox-ledger/ledger/snapshot-bundle.json'), 'utf8');
+    const artifact = parseArtifactJson(raw, { sourceLabel: 'sandbox-snapshot.json' });
+    if (artifact.kind !== 'snapshot') throw new Error('Expected a snapshot');
+    const result = await runWebVerification({
+      artifact,
+      offline: true,
+      onStep: () => {},
+      options: {
+        policy: sandboxPolicy,
+        expectedContributorUserId: artifact.raw.manifest.contributor.userId + 1,
+      },
+    });
+    expect(result.report.overallGrade).toBe('invalid');
   });
 
   it('rejects real sandbox bundle under default official policy (untrusted workflow)', async () => {
@@ -98,6 +115,23 @@ describe('verifier-engine (real @gitreceipt/verifier-web integration)', () => {
     expect(result.report.overallGrade).toBe('invalid');
     expect(result.report.ledger.headStatus).toBe('merkle_mismatch');
     expect(result.steps.find((s) => s.id === 'ledger')?.state).toBe('fail');
+  });
+
+  it('counts a repository once and uses its latest observation across PRs', () => {
+    const artifact = buildSampleSnapshotArtifact();
+    if (artifact.kind !== 'snapshot') throw new Error('Expected a snapshot');
+    const record = artifact.raw.records[0]!;
+    const observed = (upstreamStatus: 'alive' | 'archived' | 'gone', checkedAt: string) => ({
+      ...record,
+      latestObservation: { ...record.latestObservation, upstreamStatus, checkedAt },
+    });
+    const records = [
+      observed('gone', '2026-12-18T00:00:00Z'),
+      observed('archived', '2026-12-19T00:00:00Z'),
+      observed('alive', '2026-12-19T00:00:00Z'),
+    ];
+    expect(repositoryCounts(records)).toEqual({ alive: 0, archived: 1, gone: 0, unknown: 0 });
+    expect(repositoryCounts(records.reverse()).archived).toBe(1);
   });
 
   it('runs sample showcase in online (verified) and offline (partial + PoW warning) modes', async () => {

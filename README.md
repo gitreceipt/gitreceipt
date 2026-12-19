@@ -2,7 +2,66 @@
 
 # GitReceipt
 
-**English** · [简体中文](./README.zh-CN.md)
+<details>
+<summary><strong>简体中文 · 展开快速入门和四套主题预览</strong></summary>
+
+<div align="left">
+
+GitReceipt 把你在外部公开仓库中已合并的 PR 做成一张 GitHub 个人主页卡片。GitHub Actions 会定时更新卡片，无需个人访问令牌。你还可以下载签名快照，离线验证贡献记录。
+
+**安装中文卡片**（需 Node.js 22.22.2 或更高版本）
+
+当前版本尚未发布。待 npm 发布 `0.2.0` 后，进入本地的 GitHub 个人主页仓库（仓库名与用户名相同），在默认分支上运行以下命令。
+
+```bash
+npx gitreceipt@0.2.0 init --locale=zh-CN
+git add .github/workflows/gitreceipt.yml README.md
+git commit -m "chore: configure GitReceipt"
+git push
+```
+
+推送后首次同步会自动启动。等 `GitReceipt Sync` 运行成功，刷新个人主页即可看到卡片。默认使用下方的小票主题，想换样式可在初始化命令后加上 `--theme=github`、`--theme=emission` 或 `--theme=rail`。
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.zh-CN.svg" />
+  <img alt="GitReceipt 中文小票预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
+</picture>
+
+<details>
+<summary>GitHub 原生卡片 · <code>github</code></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/github-dark.zh-CN.svg" />
+  <img alt="GitReceipt 中文GitHub 原生卡片预览" src="docs/assets/previews/github-light.zh-CN.svg" />
+</picture>
+
+</details>
+
+<details>
+<summary>光谱卡片 · <code>emission</code></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/emission-dark.zh-CN.svg" />
+  <img alt="GitReceipt 中文光谱卡片预览" src="docs/assets/previews/emission-light.zh-CN.svg" />
+</picture>
+
+</details>
+
+<details>
+<summary>分栏账本 · <code>rail</code></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/rail-dark.zh-CN.svg" />
+  <img alt="GitReceipt 中文分栏账本预览" src="docs/assets/previews/rail-light.zh-CN.svg" />
+</picture>
+
+</details>
+
+[单独打开完整中文文档 ↗](./README.zh-CN.md)
+
+</details>
 
 **Show the world where your pull requests landed.**
 
@@ -42,7 +101,7 @@ git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-Pushing `.github/workflows/gitreceipt.yml` immediately triggers the first `GitReceipt Sync` run via `push.paths`—no manual workflow dispatch or PAT required. By default, GitReceipt collects only public external `MERGED` pull requests (`include_stats_only: false`; unmerged merge-rate statistics are opt-in).
+Pushing `.github/workflows/gitreceipt.yml` to the default branch immediately triggers the first `GitReceipt Sync` run via `push.paths`—no manual workflow dispatch or PAT required. By default, GitReceipt collects only public external `MERGED` pull requests (`include_stats_only: false`; unmerged merge-rate statistics are opt-in).
 
 | Command | Purpose |
 |---|---|
@@ -52,6 +111,10 @@ Pushing `.github/workflows/gitreceipt.yml` immediately triggers the first `GitRe
 | `npx gitreceipt@0.2.0 export <recordId> --out proof.json` | Export a self-contained single-record `v0.2` proof JSON with RFC 6962 `merklePath`, Head `.ots` proof, and `web-flow` receipt. |
 | `npx gitreceipt@0.2.0 archive` | Download `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`) and verify heterogeneous triple hashes without uploading anything. |
 | `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a pending tombstone (`ledger/tombstones/<id>.json`) to prevent future re-collection (does not erase historical Git commits unless the orphan branch is rewritten). |
+
+- **Initialize or update.** Use `--include-stats-only --show-stats` together to show unsigned merge statistics. To intentionally replace a customized workflow, review it first and pass `--overwrite-workflow` with all desired settings. The CLI snippet selects a compact receipt at viewport widths up to 540px, including for wide themes.
+- **Verify.** Username lookup checks the current GitHub account ID against the snapshot. An explicit `owner/repo` in the CLI can point to a mirror. For offline checks, use a downloaded file with `verify --offline`. Run `doctor --offline` to inspect only local files and Git refs.
+- **Keep or retract.** Archive writes changed or unverified diffs separately to preserve verified copies. Run `retract` in a separate working copy of `gitreceipt-data` (or pass `--dir <path>`), then review, commit and push those changes to that branch. The next sync signs the updated ledger. Earlier Git commits and downloaded copies remain.
 
 #### No Node.js? Manual YAML Setup
 
@@ -68,7 +131,7 @@ on:
     paths:
       - ".github/workflows/gitreceipt.yml"
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -77,6 +140,7 @@ permissions:
 
 jobs:
   sync:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
     with:
       theme: receipt
@@ -91,9 +155,9 @@ jobs:
 <p align="center">
   <a href="https://gitreceipt.github.io/gitreceipt/?u=<login>">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/card-dark.svg" />
-      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/card-light.svg" />
-      <img alt="GitReceipt contribution card for <login>" src="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/card-light.svg" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-dark.svg" />
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-light.svg" />
+      <img alt="GitReceipt contribution card for <login>" src="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-light.svg" />
     </picture>
   </a>
 </p>
@@ -110,7 +174,7 @@ Paste this prompt into your AI coding assistant inside your `<login>/<login>` pr
 
 ```text
 Follow https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
-(v0.2.0, Document-SHA256: d0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022)
+(v0.2.0, Document-SHA256: 85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a)
 to set up GitReceipt in this GitHub profile repository. Verify the document hash before
 editing, never ask for a PAT or Secrets, never write data files to main, keep the SHA-pinned
 official workflow reference, and run `npx gitreceipt@0.2.0 doctor` after pushing.
@@ -120,12 +184,14 @@ official workflow reference, and run `npx gitreceipt@0.2.0 doctor` after pushing
 - **Zero PAT / Zero Secrets:** Strictly `contents: write` and `id-token: write` (never `actions: write` or `write-all`).
 - **No `main` data files:** Never creates `cards/`, `ledger/`, `proofs/`, or `*.svg` on the default branch.
 - **SHA-pinned official workflow:** Locks `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0` (never `@main`).
-- **Idempotent non-interactive setup:** Uses `npx gitreceipt@0.2.0 init --yes` and verifies the canonical body `Document-SHA256` (`d0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022`).
+- **Idempotent non-interactive setup:** Uses `npx gitreceipt@0.2.0 init --yes` and verifies the canonical body `Document-SHA256` (`85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`).
 - **Post-push health check:** Audits `git status`, waits for `gitreceipt-data`, and runs `npx gitreceipt@0.2.0 doctor`.
 
 ---
 
 ## Four Native SVG Themes
+
+All four themes and the compact card support English (default) and Simplified Chinese in light and dark modes. Run `npx gitreceipt@0.2.0 init --theme=rail --locale=zh-CN` for a new installation. To switch an existing card, set `locale: zh-CN` under `jobs.sync.with` and sync. The image URLs and signed ledger stay the same. Expand **简体中文** at the top of this page to preview all four themes in Chinese.
 
 Every theme ships paired light and dark static SVGs tuned for GitHub's `#ffffff` and `#0d1117` README canvases at WCAG 2.1 AA (`>= 4.5:1`) contrast—pure system typography, authored SVG star `<path>` icons, zero external fonts, and zero nested KPI boxes. Select your theme in `.github/workflows/gitreceipt.yml`:
 
@@ -138,7 +204,7 @@ jobs:
 ```
 
 ### `receipt` *(Default Flagship — `348px` Archival Thermal Slip)*
-Pick **`receipt`** for immediate shareability: sawtooth thermal paper, itemized PR ledger, crimson/coral Sigstore + `BTC #height` attestation stamp, and a deterministic Code-128 vector barcode derived from the signed Head digest.
+Pick **`receipt`** for immediate shareability: sawtooth thermal paper, itemized PR ledger, crimson/coral Sigstore + `BTC #height` attestation stamp, and a visual barcode derived from the signed Head digest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
@@ -177,7 +243,7 @@ Pick **`rail`** for maximum quietness: zero outer card frame, symmetric `1.5px` 
 
 ## Zero-Backend Browser Verifier & 5-Layer Proof Chain
 
-To **share one PR**, load a real snapshot, expand the PR, and choose **Download PR proof**. The browser saves a JSON file with that record, the signed ledger head, its Merkle path and any matching timestamp proof, block header and GitHub receipt. Other PR records and local patches stay out of the file. To verify it offline, enable offline mode and drop it back into the verifier, or run `gitreceipt verify <file> --offline` with the CLI installed.
+To **share one PR**, load a real snapshot, expand the PR, and choose **Download PR proof**. The browser saves a JSON file with that record, the signed ledger head, its Merkle path and any matching timestamp proof, block header and GitHub receipt. Other PR records and local patches stay out of the file. To verify it offline, choose **Local BTC check** and drop it back into the verifier, or run `gitreceipt verify <file> --offline` with the CLI installed.
 
 The download is available when the signature, collector policy and ledger checks pass and no evidence is invalid. A **Partial** result can still establish snapshot membership while Bitcoin confirmation is pending, absent or checked offline. **JSON report** saves the verification results separately.
 
@@ -188,7 +254,6 @@ Every verification—whether run offline via `npx gitreceipt@0.2.0 verify` or cl
 3. **OpenTimestamps Bitcoin Anchoring (`proofs/head-<seq>.ots` + `proofs/headers/<height>.json`):** Replays `.ots` operations from `headDigest = sha256(JCS(head.bundle))` to the 80-byte Bitcoin block header's Merkle root, verifies Proof-of-Work (`dSHA256(header) <= target(nBits)`), and cross-checks `blockHash` at `height` across ≥ 2 explorers (`mempool.space`, `blockstream.info`) for `confirmed` (`overallGrade: "verified"`), or `confirmed_offline` (`partial`) with `--offline`. Upgrading proofs never re-signs `head.json` (`signatureCalls === 0`).
 4. **GitHub `web-flow` GPG Origin Receipts (`ledger/receipts/<recordId>.json`):** When present, reconstructs the raw Git commit object with `gpgsig`, verifies its SHA-1 equals `statement.mergeCommitSha`, and verifies the OpenPGP signature against GitHub's bundled `web-flow` keyring (`RSA-4096` current, `RSA-2048` pre-`2024-01-16` legacy). Absent receipts report `absent` and never invalidate a record.
 5. **Differential Browser / Node Parity:** `@gitreceipt/verifier-web` (pure WebCrypto inside a Web Worker, zero Node built-ins) produces deep-equal verification reports to `@gitreceipt/verifier-node`.
-   - **Measured benchmark:** **500 PRs + 500 RSA-4096 GPG receipts** verified in **540 ms** in-browser Web Worker / **148 ms** in Node.
 
 ---
 

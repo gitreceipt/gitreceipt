@@ -27,6 +27,10 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 - **No Per-Record Sigstore Bundles:** `v0.2` intentionally does **NOT** sign per-record Sigstore bundles. Signing a single `LedgerHeadStatement` over the RFC 6962 `recordsMerkleRoot` (`UTF8(JCS({ leafDigest, recordId }))`) provides cryptographically equivalent record authenticity with $O(1)$ Sigstore calls per publish instead of $O(N)$, avoiding Fulcio/Rekor rate limits and repository bloat.
 - **Post-Quantum Crypto-Agility:** Diff content remains protected by heterogeneous triple-hashing (`sha256`, `sha384`, `sha3_256`), envelopes retain reserved `extraSignatures[]` slots (`ml-dsa-65` / FIPS 204, `slh-dsa-sha2-128s` / FIPS 205), and Bitcoin SHA-256 Proof-of-Work anchoring over `headDigest` provides a hash-only post-quantum temporal shield: a signature proven to exist before an algorithm's `sunsetBitcoinHeight` cannot be backdated by a future quantum adversary.
 
+### 1.2 Collector scheduling
+
+The reference collector keeps the v0.1 sorted batches of 50 records for upstream status checks. With `day` equal to the UTC day number since the Unix epoch and `n` the positive batch count, it uses `day % n` unless `n` is divisible by seven. In that case it uses `(day + floor(day / n)) % n` so a fixed weekly schedule can visit every batch. Missing origin receipts rotate separately within the request budget. These scheduling choices require no changes to signed records or verifier inputs.
+
 ---
 
 ## 2. Updated Identifiers & Schema URIs

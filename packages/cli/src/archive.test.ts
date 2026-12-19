@@ -195,4 +195,22 @@ describe('gitreceipt archive', () => {
     const saved = await readFile(path.join(outDir, `${classicId}.diff`), 'utf8');
     expect(saved).toContain('export const legacy = true;');
   });
+  it('keeps the verified archive intact across later drift', async () => {
+    const homeDir = await makeTempDir('gitreceipt-preserve-');
+    const fixture = buildSignedLedgerFixture();
+    await writeLedgerFixtureToDir(homeDir, fixture);
+    const args = ['archive', '--dir', homeDir, '--json'];
+    const original = fixture.diffBytesByRecordId.get('PR_kwDOAlpha001')!;
+    const run = async (body: BodyInit) => {
+      const res = await runCli(args, { homeDir, env: {}, fetchFn: async () => new Response(body) });
+      const report = JSON.parse(res.stdout) as ArchiveReport;
+      return report.records.find(r => r.recordId === 'PR_kwDOAlpha001')!;
+    };
+    const first = await run(original);
+    const second = await run('changed');
+    expect(first.status).toBe('verified');
+    expect(second.status).toBe('hash_changed');
+    expect(await readFile(first.filePath!)).toEqual(Buffer.from(original));
+    expect(await readFile(second.filePath!, 'utf8')).toBe('changed');
+  });
 });

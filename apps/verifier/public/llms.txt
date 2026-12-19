@@ -8,7 +8,7 @@ Follow the canonical deterministic installation guide before making any edits to
 
 - Canonical install protocol (`v0.2.0`): https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 - Repository page: https://github.com/gitreceipt/gitreceipt/blob/main/docs/llms-install.md
-- Pinned `Document-SHA256` (canonical body below header block): `d0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022`
+- Pinned `Document-SHA256` (canonical body below header block): `85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`
 
 ### Hard Guardrails (Never Violate)
 
@@ -29,18 +29,18 @@ git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-- `npx gitreceipt@0.2.0 init [--yes] [--theme=receipt|github|emission|rail] [--min-stars=N] [--top-repos=N] [--show-stats] [--no-origin-receipt]`
+- `npx gitreceipt@0.2.0 init [--yes] [--theme=receipt|github|emission|rail] [--locale=en|zh-CN] [--min-stars=N] [--top-repos=N] [--include-stats-only [--show-stats]] [--no-origin-receipt]`
 - `npx gitreceipt@0.2.0 doctor [--offline]`
 - `npx gitreceipt@0.2.0 verify <username | snapshot-bundle.json | export.json | dir> [--offline] [--json]`
 - `npx gitreceipt@0.2.0 export <recordId> --out file.json`
 - `npx gitreceipt@0.2.0 archive`
-- `npx gitreceipt@0.2.0 retract <recordId> --reason <user_request|privacy|upstream_takedown>` (removes from active ledger and prevents re-collection; does not erase historical Git commits unless the orphan branch is rewritten)
+- `npx gitreceipt@0.2.0 retract <recordId> --reason <user_request|privacy|upstream_takedown>` (run in a separate working copy of gitreceipt-data, review and push changes there, then sync. Historical commits remain.)
 
 Default collection scope: public external `MERGED` PRs only (`include_stats_only: false`; unmerged PR merge-rate stats are opt-in).
 
 ## Themes (Light & Dark Static Zero-JS SVGs)
 
-- `receipt` (default, 348px): Archival thermal-paper slip with sawtooth contour, crimson/coral attestation stamp, BTC anchor mark, and Code-128 barcode.
+- `receipt` (default, 348px): Archival thermal-paper slip with sawtooth contour, crimson/coral attestation stamp, BTC anchor mark, and a digest-derived visual barcode.
 - `github` (780px): Native GitHub Primer 6px Box with counter capsule, merge Octicon, and Linguist language dots.
 - `emission` (780px): Calibrated laboratory spectrogram with 12px-grid-snapped proportional language emission lines.
 - `rail` (780px): Borderless Swiss-grid split ledger anchored by matched 1.5px architectural rules.
@@ -51,5 +51,5 @@ Default collection scope: public external `MERGED` PRs only (`include_stats_only
 - Expand a PR in a valid, non-demo snapshot and choose "Download PR proof" to save a single-record JSON locally. Reopen the proof in the browser or use `gitreceipt verify <file> --offline`. The JSON report contains results only.
 - Protocol v0.2 specification: https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md
 - Design system (`DESIGN.md`): https://github.com/gitreceipt/gitreceipt/blob/main/DESIGN.md
-- Performance telemetry: 500 external merged PRs + 500 RSA-4096 GPG receipts verified in 540 ms in-browser (Web Worker) / 148 ms in Node.
+- Verify a single PR or the full snapshot locally without uploading the file. Username lookups require GitHub account ID confirmation.
 - Honest claim scope: Verification proves membership in a signed snapshot (`snapshot_membership`); it is never a claim of completeness of all pull requests.

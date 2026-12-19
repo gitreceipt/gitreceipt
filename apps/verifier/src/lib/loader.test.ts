@@ -53,6 +53,9 @@ describe('artifact loader', () => {
 
     const mockFetch: typeof fetch = async (input) => {
       const url = String(input);
+      if (url.startsWith('https://api.github.com/users/')) {
+        return Response.json({ id: JSON.parse(snapText).manifest.contributor.userId });
+      }
       if (url.endsWith('/ledger/snapshot-bundle.json')) {
         return new Response(snapText, { status: 200, headers: { 'content-type': 'application/json' } });
       }
@@ -70,6 +73,14 @@ describe('artifact loader', () => {
       expect(loaded.raw.proofs?.heads[0]?.headSeq).toBe(1);
       expect(loaded.raw.proofs?.heads[0]?.status).toBe('pending');
     }
+  });
+
+  it('rejects a different profile ID before fetching auxiliary files', async () => {
+    const snap = readFileSync(resolve(CONFORMANCE_DIR, 'sandbox-ledger/ledger/snapshot-bundle.json'), 'utf8');
+    const otherId = JSON.parse(snap).manifest.contributor.userId + 1;
+    const fetchFn: typeof fetch = async url => String(url).includes('api.github.com/users/')
+      ? Response.json({ id: otherId }) : new Response(snap);
+    await expect(fetchGitHubSnapshot('other', fetchFn)).rejects.toThrow('identity mismatch');
   });
 
   it('rejects non-GitReceipt JSON objects cleanly', () => {

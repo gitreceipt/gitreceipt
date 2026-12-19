@@ -8,7 +8,7 @@ import {
 } from './barcode.js';
 
 describe('barcode & sawtooth contour', () => {
-  it('generates deterministic Code-128 SVG rects for 8-char hex digests', () => {
+  it('generates deterministic visual barcode SVG rects for 8-char hex digests', () => {
     const svgA = renderBarcodeSvg('5d04fb9b');
     const svgB = renderBarcodeSvg('5D04FB9B');
     expect(svgA).toBe(svgB);

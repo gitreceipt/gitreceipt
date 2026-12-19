@@ -106,6 +106,7 @@ function renderMillimeterTicks(stroke: string): string {
 
 function renderEmission(ctx: PreparedRenderContext): string {
   const p = EMISSION_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts: string[] = [];
 
   // Separated top header (y=0..34)
@@ -113,12 +114,14 @@ function renderEmission(ctx: PreparedRenderContext): string {
   const loginDisplayCols = measureDisplayWidth(truncatedLogin) + 1;
   const summaryX = Math.max(148, Math.round(24 + loginDisplayCols * 7.4 + 14));
 
-  const repoWord = ctx.health.uniqueRepos === 1 ? 'repo' : 'repos';
+  const repoWord = ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos;
   const aliveSegment =
     ctx.health.uniqueRepos > 0
-      ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} alive`
+      ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} ${labels.alive}`
       : '';
-  const summaryText = `${formatInt(ctx.appliedFilters.shownCount)} External Merged PRs · ${formatInt(ctx.health.uniqueRepos)} ${repoWord}${aliveSegment}`;
+  const count = formatInt(ctx.appliedFilters.shownCount);
+  const merged = locale === 'zh-CN' ? `${labels.merged} ${count} 个` : `${count} ${labels.merged}`;
+  const summaryText = `${merged} · ${formatInt(ctx.health.uniqueRepos)} ${repoWord}${aliveSegment}`;
 
   parts.push(
     `<text x="24" y="24" font-family="${SYSTEM_MONO}" font-size="12" font-weight="600" fill="${p.ink}">@${escapeXml(truncatedLogin)}</text>`,
@@ -171,7 +174,7 @@ function renderEmission(ctx: PreparedRenderContext): string {
       parts.push(
         `<line x1="${x + 2}" y1="${topY}" x2="${x + 2}" y2="${RAIL_BASELINE_Y}" stroke="${lineColor}" stroke-width="1.5"${dashAttr}${opacityAttr}/>`,
       );
-      const leadTag = `${formatInt(repo.prCount)} ${repo.prCount === 1 ? 'PR' : 'PRs'}`;
+      const leadTag = `${formatInt(repo.prCount)} ${locale === 'zh-CN' || repo.prCount === 1 ? 'PR' : 'PRs'}`;
       parts.push(
         `<text x="${x}" y="${topY - 4}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8" font-weight="600" fill="${lineColor}">${escapeXml(leadTag)}</text>`,
       );
@@ -185,7 +188,7 @@ function renderEmission(ctx: PreparedRenderContext): string {
         `<line x1="${x}" y1="${topY}" x2="${x}" y2="${RAIL_BASELINE_Y}" stroke="${lineColor}" stroke-width="1.25"${dashAttr}${opacityAttr}/>`,
       );
       if ((isArchived || isGone) && x - lastTopLabelX >= 36) {
-        const tag = isArchived ? 'ARC' : '404';
+        const tag = isArchived ? labels.archivedTag : labels.goneTag;
         parts.push(
           `<text x="${x}" y="${topY - 5}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="7.5" fill="${p.secondary}">${tag}</text>`,
         );
@@ -208,8 +211,8 @@ function renderEmission(ctx: PreparedRenderContext): string {
   if (ctx.topRepos.length === 0) {
     const emptyMsg =
       ctx.appliedFilters.activeTotal > 0
-        ? 'No external merged PRs match the active display filters.'
-        : 'No external merged PRs recorded yet.';
+        ? labels.filteredEmpty
+        : labels.empty;
     parts.push(
       `<text x="${EMISSION_WIDTH / 2}" y="128" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="11" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`,
     );
@@ -254,10 +257,10 @@ function renderEmission(ctx: PreparedRenderContext): string {
       }
 
       const safeRepo = formatSafeText(repo.repoFullName, 54);
-      const statusText = isArchived ? 'archived' : isGone ? 'unavailable' : null;
-      const prText = `${formatInt(repo.prCount)} ${repo.prCount === 1 ? 'PR' : 'PRs'}`;
+      const statusText = isArchived ? labels.archived : isGone ? labels.unavailable : null;
+      const prText = `${formatInt(repo.prCount)} ${locale === 'zh-CN' || repo.prCount === 1 ? 'PR' : 'PRs'}`;
       const statusEndX = Math.min(636, 688 - Math.ceil(prText.length * 7) - 10);
-      const statusWidthPx = statusText !== null ? statusText.length * 6.1 : 0;
+      const statusWidthPx = statusText !== null ? statusText.length * (locale === 'zh-CN' ? 10 : 6.1) : 0;
       const langMaxCols =
         statusText !== null
           ? Math.max(8, Math.floor((statusEndX - statusWidthPx - 480 - 8) / 6.4))
@@ -298,14 +301,14 @@ function renderEmission(ctx: PreparedRenderContext): string {
       `<line x1="24" y1="${cursorY}" x2="756" y2="${cursorY}" stroke="${p.divider}" stroke-width="0.75"/>`,
     );
     const mergeRateStr = escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate));
-    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours));
-    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} open`);
+    const medianStr = escapeXml(formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale));
+    const openStr = escapeXml(`${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`);
 
     parts.push(
-      `<text x="24" y="${cursorY + 17}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">Merge rate <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · Median merge <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`,
+      `<text x="24" y="${cursorY + 17}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate} <tspan font-weight="600" fill="${p.ink}">${mergeRateStr}</tspan> · ${labels.median} <tspan font-weight="600" fill="${p.ink}">${medianStr}</tspan> · ${openStr}</text>`,
     );
     parts.push(
-      `<text x="756" y="${cursorY + 17}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" letter-spacing="0.4" fill="${p.muted}">UNSIGNED STATS</text>`,
+      `<text x="756" y="${cursorY + 17}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" letter-spacing="0.4" fill="${p.muted}">${labels.unsigned.toUpperCase()}</text>`,
     );
     cursorY += 26;
   }
@@ -315,7 +318,7 @@ function renderEmission(ctx: PreparedRenderContext): string {
     parts.push(
       `<line x1="24" y1="${cursorY}" x2="756" y2="${cursorY}" stroke="${p.divider}" stroke-width="0.75"/>`,
     );
-    const prefix = `Filtered ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    const prefix = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
       `<text x="24" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${escapeXml(prefix)}${formatSafeText(ctx.appliedFilters.disclosureText, 86)}</text>`,
     );
@@ -336,15 +339,15 @@ function renderEmission(ctx: PreparedRenderContext): string {
     ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
       ? ` · BTC #${ctx.bitcoinBlockHeight}`
       : ctx.anchorStatus === 'pending'
-        ? ' · anchoring'
+        ? ` · ${labels.anchoring}`
         : '';
   const footerRightBase = ctx.isAttested
     ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
-      ? `SIGSTORE HEAD #${ctx.headSeq} · ${ctx.headDigestPrefix}`
-      : 'SIGSTORE ATTESTED'
+      ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}`
+      : `SIGSTORE ${labels.attested.toUpperCase()}`
     : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
-      ? `P0 COLLECTED · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
-      : 'P0 COLLECTED';
+      ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
+      : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
 
   parts.push(
@@ -358,7 +361,7 @@ function renderEmission(ctx: PreparedRenderContext): string {
   );
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${EMISSION_WIDTH}" height="${totalHeight}" viewBox="0 0 ${EMISSION_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${EMISSION_WIDTH}" height="${totalHeight}" viewBox="0 0 ${EMISSION_WIDTH} ${totalHeight}" role="img"${ctx.locale === 'zh-CN' ? ' lang="zh-CN"' : ''} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<rect x="0.5" y="0.5" width="${EMISSION_WIDTH - 1}" height="${totalHeight - 1}" rx="4" fill="${p.bg}" stroke="${p.border}" stroke-width="1"/>`,

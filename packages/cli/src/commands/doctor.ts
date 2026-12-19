@@ -78,7 +78,7 @@ function formatDoctorHelp(): string {
     '',
     'Options:',
     '      --json          Output structured JSON report',
-    '      --offline       Skip online OpenTimestamps calendar reachability probes',
+    '      --offline       Only inspect local Git refs and files. Skip all network checks',
     '      --cwd <path>    Target repository directory [default: current directory]',
     '  -h, --help          Show this help message',
     '',
@@ -136,18 +136,21 @@ function parseDoctorArgs(argv: readonly string[]): ParsedDoctorOptions {
 async function defaultCheckDataBranch(
   cwd: string,
   execCommand: NonNullable<CliDeps['execCommand']>,
+  offline: boolean,
 ): Promise<DataBranchCheckResult> {
-  const remoteRes = await execCommand(
-    'git',
-    ['ls-remote', '--heads', 'origin', DATA_BRANCH_NAME],
-    { cwd },
-  );
-  if (remoteRes.exitCode === 0 && remoteRes.stdout.trim().length > 0) {
-    return {
-      exists: true,
-      source: 'remote',
-      detail: `origin/${DATA_BRANCH_NAME}`,
-    };
+  if (!offline) {
+    const remoteRes = await execCommand(
+      'git',
+      ['ls-remote', '--heads', 'origin', DATA_BRANCH_NAME],
+      { cwd },
+    );
+    if (remoteRes.exitCode === 0 && remoteRes.stdout.trim().length > 0) {
+      return {
+        exists: true,
+        source: 'remote',
+        detail: `origin/${DATA_BRANCH_NAME}`,
+      };
+    }
   }
 
   const localHeadRes = await execCommand(
@@ -750,7 +753,7 @@ export async function runDoctorCommand(
   const branchCheck =
     deps.checkDataBranch !== undefined
       ? await deps.checkDataBranch(targetCwd)
-      : await defaultCheckDataBranch(targetCwd, execCommand);
+      : await defaultCheckDataBranch(targetCwd, execCommand, options.offline);
 
   if (branchCheck.exists) {
     checks.push({
@@ -761,9 +764,11 @@ export async function runDoctorCommand(
   } else {
     checks.push({
       id: 'data-branch',
-      status: 'fail',
-      message: `Branch "${DATA_BRANCH_NAME}" not found locally or on remote "origin".`,
-      remediation: `Push ${WORKFLOW_PATH} to main/master or run "gh workflow run ${WORKFLOW_FILENAME}" to generate the initial branch.`,
+      status: options.offline ? 'skipped' : 'fail',
+      message: options.offline ? 'Data branch is not available locally (--offline).' : `Branch "${DATA_BRANCH_NAME}" not found locally or on remote "origin".`,
+      remediation: options.offline
+        ? 'Run doctor online to check whether the data branch exists on origin.'
+        : `Push ${WORKFLOW_PATH} to the default branch or run "gh workflow run ${WORKFLOW_FILENAME}" to generate the initial branch.`,
     });
   }
 
@@ -773,7 +778,7 @@ export async function runDoctorCommand(
     deps.readManifest !== undefined
       ? await deps.readManifest(targetCwd, repo)
       : branchCheck.exists
-        ? await defaultReadManifest(targetCwd, repo, execCommand, fetchFn)
+        ? await defaultReadManifest(targetCwd, options.offline ? null : repo, execCommand, fetchFn)
         : null;
 
   if (manifestData === null) {
@@ -925,11 +930,11 @@ export async function runDoctorCommand(
   }
 
   // 9. Optional GitHub Actions workflow state check via `gh api`
-  if (repo === null) {
+  if (options.offline || repo === null) {
     checks.push({
       id: 'workflow-state',
       status: 'skipped',
-      message: 'Skipped GitHub Actions state check (no GitHub origin remote detected).',
+      message: options.offline ? 'Skipped GitHub Actions state check (--offline).' : 'Skipped GitHub Actions state check (no GitHub origin remote detected).',
     });
   } else {
     const wfState =

@@ -1,6 +1,8 @@
+import type { CardLocale, ThemeName } from '@gitreceipt/protocol';
+
 export const LLMS_INSTALL_VERSION = '0.2.0' as const;
 export const LLMS_INSTALL_SHA256 =
-  'd0ab7e4157125bf62141e42cd9bff0876dea4998dbc64167bc50790e4b219022' as const;
+  '85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a' as const;
 export const LLMS_INSTALL_RAW_URL =
   'https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md' as const;
 export const PROTOCOL_V02_URL =
@@ -10,21 +12,28 @@ export const MANUAL_YAML_EN_URL =
 export const MANUAL_YAML_ZH_URL =
   'https://github.com/gitreceipt/gitreceipt/blob/main/README.zh-CN.md#无-nodejs-纯网页手动配置' as const;
 
-export const CLI_QUICKSTART_COMMANDS = `cd <login>/<login>
-npx gitreceipt@0.2.0 init
+export function cliQuickstartCommands(locale: CardLocale, theme: ThemeName = 'receipt'): string {
+  const themeFlag = theme === 'receipt' ? '' : ` --theme=${theme}`;
+  return `cd <login>/<login>
+npx gitreceipt@0.2.0 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''}
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push`;
+}
+
+export const CLI_QUICKSTART_COMMANDS = cliQuickstartCommands('en');
 
 export const CLI_EXPORT_COMMAND = 'npx gitreceipt@0.2.0 export <recordId> --out proof.json';
 
-export const AI_AGENT_PROMPT = `Install GitReceipt v0.2.0 in my GitHub profile repository (<login>/<login>) by following the canonical protocol at:
+export const agentPromptEn = (theme: ThemeName) => `Install GitReceipt v0.2.0 in my GitHub profile repository (<login>/<login>) by following the canonical protocol at:
 ${LLMS_INSTALL_RAW_URL}
 
 Before editing any file:
 1. Verify the canonical body SHA-256 matches: ${LLMS_INSTALL_SHA256}
 2. Obey all hard guardrails: ZERO Personal Access Tokens or Secrets, SHA-pinned official workflow only, zero data/SVG/proof files on main (everything goes to orphan branch gitreceipt-data), and only contents:write + id-token:write permissions.
-3. Run \`npx gitreceipt@0.2.0 init --yes --theme=receipt\` and confirm with \`npx gitreceipt@0.2.0 doctor\`.`;
+3. Run \`npx gitreceipt@0.2.0 init --yes --theme=${theme}\` and confirm with \`npx gitreceipt@0.2.0 doctor\`.`;
+
+export const AI_AGENT_PROMPT = agentPromptEn('receipt');
 
 export interface SecondaryCliCommand {
   readonly cmd: string;
@@ -97,7 +106,7 @@ export const WORKFLOW_COMPARISON_ROWS: readonly WorkflowComparisonRow[] = [
   {
     aspect: 'Integrity check',
     cli: 'Exact npm version pin + SHA-pinned workflow',
-    agent: 'SHA-256 verified document body (d0ab7e41…b219022)',
+    agent: `SHA-256 verified document body (${LLMS_INSTALL_SHA256.slice(0, 8)}…${LLMS_INSTALL_SHA256.slice(-7)})`,
   },
   {
     aspect: 'Idempotency',

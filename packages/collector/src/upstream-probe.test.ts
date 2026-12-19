@@ -367,4 +367,14 @@ describe('upstream-probe', () => {
     expect(result.updatedRecords.size).toBe(0);
     expect(result.updatedIndexEntries.size).toBe(0);
   });
+  it('covers every batch on stable daily and weekly schedules', () => {
+    for (const total of [7, 14, 15]) {
+      const entries = Array.from({ length: total }, (_, i) => makeFixture(String(i), 'org/r').entry);
+      for (const interval of [1, 7]) {
+        const visited = new Set(Array.from({ length: total * 2 }, (_, i) =>
+          selectUpstreamProbeBatch(entries, Date.UTC(2026, 11, 21 + i * interval), 1).batchIndex));
+        expect(visited.size).toBe(total);
+      }
+    }
+  });
 });

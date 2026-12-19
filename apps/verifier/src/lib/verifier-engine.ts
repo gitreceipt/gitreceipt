@@ -1,3 +1,4 @@
+import { repositoryCounts } from './upstream.js';
 import {
   computeHeadBundleDigest,
   GITHUB_WEB_FLOW_CURRENT_FINGERPRINT,
@@ -7,7 +8,6 @@ import {
   type VerificationReport,
 } from '@gitreceipt/protocol';
 import {
-  verifyLedgerHeadBundle,
   verifySingleRecordExportDetailed,
   verifySnapshotBundle,
   type LedgerHeadVerificationResult,
@@ -74,6 +74,7 @@ function extractRecordMeta(
 function buildStepsFromReport(params: {
   readonly report: SnapshotVerificationReport;
   readonly headResult: LedgerHeadVerificationResult | null;
+  readonly anchor: VerificationReport['dimensions']['temporalAnchor'] | undefined;
   readonly headDigest: string | null;
   readonly recordsMerkleRoot: string | null;
   readonly allRecords: readonly RecordEnvelope[];
@@ -87,7 +88,7 @@ function buildStepsFromReport(params: {
 
   const collector = firstRec?.dimensions.collectorIntegrity ?? headResult?.collectorIntegrity;
   const sig = firstRec?.dimensions.cryptographicSignature ?? headResult?.cryptographicSignature;
-  const anchor = firstRec?.dimensions.temporalAnchor;
+  const anchor = params.anchor ?? firstRec?.dimensions.temporalAnchor;
   const oidc = headResult?.oidc ?? null;
 
   const collectorPass = collector?.status === 'pass';
@@ -268,7 +269,7 @@ function buildStepsFromReport(params: {
       anchorStatus === 'confirmed'
         ? `Confirmed at Bitcoin block #${blockHeight?.toLocaleString('en-US')} (${confirmedExplorers.length || 2} explorers)`
         : anchorStatus === 'confirmed_offline'
-          ? `Block #${blockHeight?.toLocaleString('en-US')} PoW verified offline (turn off Offline mode for explorer check)`
+          ? `Block #${blockHeight?.toLocaleString('en-US')} PoW verified offline (switch to Online checks for explorer confirmation)`
           : anchorStatus === 'pending'
             ? `Pending Bitcoin block confirmation (${pendingCalendars.length || 1} OTS calendar${pendingCalendars.length === 1 ? '' : 's'})`
             : anchorStatus === 'missing'
@@ -309,20 +310,12 @@ function buildStepsFromReport(params: {
     ],
   };
 
-  let aliveCount = 0;
-  let archivedCount = 0;
-  let goneCount = 0;
-  let unknownCount = 0;
-  for (const rec of allRecords) {
-    const st = rec.latestObservation.upstreamStatus;
-    if (st === 'alive') aliveCount += 1;
-    else if (st === 'archived') archivedCount += 1;
-    else if (st === 'gone') goneCount += 1;
-    else unknownCount += 1;
-  }
+  const { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount } =
+    repositoryCounts(allRecords);
 
   const step6: VerificationStepUpdate = {
     id: 'upstream',
+    repositoryCounts: { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount },
     title: 'Upstream repository status',
     state: 'info',
     summary: `${aliveCount} alive · ${archivedCount} archived · ${goneCount} unavailable${unknownCount > 0 ? ` · ${unknownCount} unknown` : ''}`,
@@ -377,45 +370,17 @@ export async function runWebVerification(params: {
     summary: 'Verifying Fulcio chain, DSSE ECDSA-P256 signature, and Rekor/TSA…',
   });
 
-  const expectedContributorUserId =
+  const expectedContributorUserId = options?.expectedContributorUserId ?? (
     artifact.kind === 'snapshot'
       ? artifact.raw.manifest.contributor.userId
-      : artifact.raw.record.statement?.predicate.contributor.userId;
+      : artifact.raw.record.statement?.predicate.contributor.userId
+  );
 
-  const tHeadStart = performance.now();
-  const headResult = await verifyLedgerHeadBundle(headEnvelope, {
-    ...(options?.policy ? { policy: options.policy } : {}),
-    ...(options?.trustedRoot ? { trustedRoot: options.trustedRoot } : {}),
-    ...(expectedContributorUserId !== undefined ? { expectedContributorUserId } : {}),
-    ...(options?.now !== undefined ? { now: options.now } : {}),
-  });
-  const headMs = Math.max(1, Math.round(performance.now() - tHeadStart));
-
-  onStep({
-    id: 'collector',
-    title: 'Collector identity',
-    state: headResult.collectorIntegrity.status === 'pass' ? 'pass' : 'fail',
-    summary:
-      headResult.collectorIntegrity.status === 'pass'
-        ? `Policy ${headResult.collectorIntegrity.collectorStatus} · ${headResult.collectorIntegrity.runnerEnvironment ?? 'github-hosted'}`
-        : `Collector check failed${headResult.collectorIntegrity.reason ? ` (${headResult.collectorIntegrity.reason})` : ''}`,
-    durationMs: headMs,
-  });
-
-  onStep({
-    id: 'sigstore',
-    title: 'Sigstore signature & transparency log',
-    state:
-      headResult.cryptographicSignature.status === 'pass' ||
-      headResult.cryptographicSignature.status === 'historical_valid'
-        ? 'pass'
-        : 'fail',
-    summary:
-      headResult.cryptographicSignature.status === 'pass'
-        ? `Verified against bundled Sigstore TUF root`
-        : headResult.failureReason ?? 'Sigstore signature verification failed',
-    durationMs: headMs,
-  });
+  const details: {
+    head?: LedgerHeadVerificationResult;
+    anchor?: VerificationReport['dimensions']['temporalAnchor'];
+  } = {};
+  let headMs = 0;
 
   // Stage 2: Full authoritative verification (Merkle + OTS/Bitcoin + OpenPGP receipts)
   onStep({
@@ -442,6 +407,12 @@ export async function runWebVerification(params: {
   const verifyOptions: VerifyLedgerOptions = {
     ...options,
     offline,
+    ...(expectedContributorUserId !== undefined ? { expectedContributorUserId } : {}),
+    onHeadVerified(head, anchor) {
+      headMs = Math.max(1, Math.round(performance.now() - tVerifyStart));
+      details.head = head;
+      details.anchor = anchor;
+    },
     ...(options?.fetch ? { fetch: options.fetch } : typeof fetch === 'function' ? { fetch } : {}),
   };
 
@@ -477,10 +448,12 @@ export async function runWebVerification(params: {
     recordMetaById[rec.recordId] = extractRecordMeta(rec, indexById.get(rec.recordId) ?? null);
   }
 
-  const recordsMerkleRoot = headResult.headStatement?.predicate.recordsMerkleRoot ?? null;
+  const headResult = details.head ?? null;
+  const recordsMerkleRoot = headResult?.headStatement?.predicate.recordsMerkleRoot ?? null;
   const steps = buildStepsFromReport({
     report,
     headResult,
+    anchor: details.anchor,
     headDigest,
     recordsMerkleRoot,
     allRecords,
@@ -499,12 +472,14 @@ export async function runWebVerification(params: {
     artifact.kind === 'snapshot'
       ? artifact.raw.manifest.contributor.userId
       : firstRecord?.statement?.predicate.contributor.userId ??
-        headResult.headStatement?.predicate.contributorUserId ??
+        headResult?.headStatement?.predicate.contributorUserId ??
         null;
 
   return {
     artifact,
     engineMode: 'verifier-web',
+    ...(details.anchor ? { headAnchor: details.anchor } : {}),
+    trustedTime: headResult?.cryptographicSignature.trustedTime ?? null,
     report,
     headDigest,
     recordsMerkleRoot,

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import {
   AlgorithmPolicySchema,
+  checkProfileOwner,
   DATA_BRANCH_NAME,
   LedgerHeadEnvelopeSchema,
   RecordEnvelopeSchema,
@@ -647,6 +648,7 @@ export async function runVerifyCommand(
   let response: Response;
   try {
     response = await fetchFn(snapshotUrl, {
+      signal: AbortSignal.timeout(30_000),
       headers: { accept: 'application/json' },
     });
   } catch (error: unknown) {
@@ -682,8 +684,23 @@ export async function runVerifyCommand(
   const parsedBundle = SnapshotBundleSchema.safeParse(remoteJson);
   const bundleRecords = parsedBundle.success ? parsedBundle.data.records : [];
 
+  const contributor = parsedBundle.success ? parsedBundle.data.manifest.contributor : null;
+  if (contributor && !options.target.includes('/') && report.overallGrade !== 'invalid') {
+    try {
+      await checkProfileOwner(remoteTarget.owner, contributor, url =>
+        fetchFn(url, { signal: AbortSignal.timeout(10_000) }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        stdout: options.json ? JSON.stringify({ error: message, requested: remoteTarget.owner, contributor }) + '\n' : '',
+        stderr: `gitreceipt verify: ${message}\n`,
+        exitCode: 1,
+      };
+    }
+  }
+  const description = contributor ? ` · snapshot @${contributor.login} (#${contributor.userId})` : '';
   return finalizeSnapshotVerification({
-    targetLabel: `${remoteTarget.owner}/${remoteTarget.repo} (${snapshotUrl})`,
+    targetLabel: `${snapshotUrl}${description}`,
     report,
     options,
     diffBytes,

@@ -19,7 +19,9 @@ import { VerifierWorkerClient } from './lib/worker-client.js';
 import type { LoadedArtifact, StepId } from './types/verifier-contract.js';
 import {
   INITIAL_STEPS,
+  RECORD_PAGE_SIZE,
   renderApp,
+  renderRecordResults,
   type AppState,
   type QuickstartTrack,
   type RecordFilterMode,
@@ -140,7 +142,18 @@ function setState(patch: Partial<AppState>, preserveFocusId?: string): void {
   }
 }
 
-async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
+let activeRequest: AbortController | null = null;
+const diffRequests = new Map<string, symbol>();
+
+function beginRequest(): AbortSignal {
+  activeRequest?.abort();
+  activeRequest = new AbortController();
+  diffRequests.clear();
+  return activeRequest.signal;
+}
+
+async function verifyArtifact(artifact: LoadedArtifact, signal = beginRequest()): Promise<void> {
+  if (signal.aborted) return;
   const initialExpandedRecords = new Set<string>();
   if (artifact.kind === 'single-record') {
     initialExpandedRecords.add(artifact.raw.record.recordId);
@@ -155,6 +168,7 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
     expandedSteps: new Set<StepId>(),
     expandedRecords: initialExpandedRecords,
     recordQuery: '',
+    recordLimit: RECORD_PAGE_SIZE,
     recordFilter: 'all',
     recordYearFilter: '',
     recordLanguageFilter: '',
@@ -166,8 +180,10 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
   try {
     const result = await workerClient.verify({
       artifact,
+      signal,
       offline: state.offline,
       onStep: (step) => {
+        if (signal.aborted) return;
         const nextSteps = state.liveSteps.map((existing) =>
           existing.id === step.id ? step : existing,
         );
@@ -175,6 +191,7 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
       },
     });
 
+    if (signal.aborted) return;
     const expandedSteps = new Set<StepId>();
     for (const s of result.steps) {
       if (s.state === 'fail') expandedSteps.add(s.id);
@@ -187,6 +204,7 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
       expandedSteps,
     });
   } catch (err) {
+    if (signal.aborted) return;
     setState({
       status: 'idle',
       activeArtifact: null,
@@ -197,19 +215,25 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
 }
 
 async function loadFromGitHubLogin(rawLogin: string): Promise<void> {
+  const signal = beginRequest();
+  updateUrlParam('u', null);
   const login = rawLogin.trim().replace(/^@/, '');
   setState({
     loginInput: login,
     status: 'loading',
+    session: null,
+    activeArtifact: null,
     loadingMessage: `Fetching @${login}'s snapshot…`,
     error: null,
   });
 
   try {
-    const artifact = await fetchGitHubSnapshot(login);
+    const artifact = await fetchGitHubSnapshot(login, fetch, signal);
+    if (signal.aborted) return;
     updateUrlParam('u', login);
-    await verifyArtifact(artifact);
+    await verifyArtifact(artifact, signal);
   } catch (err) {
+    if (signal.aborted) return;
     setState({
       status: state.session ? 'ready' : 'idle',
       error: err instanceof Error ? err.message : String(err),
@@ -218,8 +242,12 @@ async function loadFromGitHubLogin(rawLogin: string): Promise<void> {
 }
 
 async function loadFromFile(file: File): Promise<void> {
+  const signal = beginRequest();
+  updateUrlParam('u', null);
   setState({
     status: 'loading',
+    session: null,
+    activeArtifact: null,
     loadingMessage: `Reading ${file.name}…`,
     error: null,
     isDraggingFile: false,
@@ -227,10 +255,11 @@ async function loadFromFile(file: File): Promise<void> {
 
   try {
     const text = await file.text();
+    if (signal.aborted) return;
     const artifact = parseArtifactJson(text, { sourceLabel: file.name });
-    updateUrlParam('u', null);
-    await verifyArtifact(artifact);
+    await verifyArtifact(artifact, signal);
   } catch (err) {
+    if (signal.aborted) return;
     setState({
       status: state.session ? 'ready' : 'idle',
       error: err instanceof Error ? err.message : String(err),
@@ -256,7 +285,7 @@ function applyLocale(next: Locale): void {
   }
   syncDocumentLocale(next);
   updateUrlParam('lang', next === 'zh-CN' ? 'zh' : 'en');
-  setState({ locale: next });
+  setState({ locale: next, copiedKey: null });
 }
 
 function toggleOfflineMode(): void {
@@ -272,10 +301,18 @@ function toggleOfflineMode(): void {
   }
 }
 
-function copyWithFeedback(key: string, value: string): void {
-  void navigator.clipboard?.writeText(value).catch(() => {
-    // Fallback ignored
-  });
+async function copyWithFeedback(key: string, value: string): Promise<void> {
+  const request = activeRequest;
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    if (request === activeRequest) {
+      setState({ copiedKey: null, error: state.locale === 'zh-CN'
+        ? '剪贴板不可用，请手动复制。' : 'Clipboard unavailable. Please copy manually.' });
+    }
+    return;
+  }
+  if (request !== activeRequest) return;
   if (copyResetTimer !== null) {
     window.clearTimeout(copyResetTimer);
   }
@@ -290,16 +327,23 @@ async function checkLocalDiffFile(recordId: string, file: File): Promise<void> {
   const session = state.session;
   if (!session) return;
   const envelope = session.recordMetaById[recordId]?.recordEnvelope ?? null;
-  const buf = await file.arrayBuffer();
-  const entry = await checkLocalDiffBytes(envelope, file.name, new Uint8Array(buf));
-  if (!entry) return;
-  setState({
-    diffChecksByRecordId: {
-      ...state.diffChecksByRecordId,
-      [recordId]: entry,
-    },
-    draggingDiffRecordId: null,
-  });
+  const token = Symbol();
+  diffRequests.set(recordId, token);
+  const current = () => session === state.session && diffRequests.get(recordId) === token;
+  try {
+    const buf = await file.arrayBuffer();
+    if (!current()) return;
+    const entry = await checkLocalDiffBytes(envelope, file.name, new Uint8Array(buf));
+    if (!entry || !current()) return;
+    setState({
+      diffChecksByRecordId: { ...state.diffChecksByRecordId, [recordId]: entry },
+      draggingDiffRecordId: null,
+    });
+  } catch (error) {
+    if (current()) setState({ error: String(error) });
+  } finally {
+    if (current()) diffRequests.delete(recordId);
+  }
 }
 
 function downloadJson(data: unknown, filename: string): void {
@@ -355,6 +399,7 @@ appRoot.addEventListener('click', (event) => {
   const action = target.dataset['action'];
   switch (action) {
     case 'go-home': {
+      beginRequest();
       updateUrlParam('u', null);
       setState({
         status: 'idle',
@@ -385,7 +430,7 @@ appRoot.addEventListener('click', (event) => {
     case 'set-specimen-theme': {
       const themeName = target.dataset['themeName'] as ThemeName | undefined;
       if (!themeName || themeName === state.specimenTheme) return;
-      setState({ specimenTheme: themeName }, `tab-theme-${themeName}`);
+      setState({ specimenTheme: themeName, copiedKey: null }, `tab-theme-${themeName}`);
       break;
     }
     case 'toggle-lang': {
@@ -427,13 +472,24 @@ appRoot.addEventListener('click', (event) => {
       setState({ expandedRecords: next });
       break;
     }
+    case 'more-records': {
+      const firstNew = state.recordLimit ?? RECORD_PAGE_SIZE;
+      state = { ...state, recordLimit: firstNew + RECORD_PAGE_SIZE };
+      const results = document.getElementById('record-results');
+      if (results) {
+        results.innerHTML = renderRecordResults(state);
+        results.querySelectorAll<HTMLButtonElement>('.record-row-btn')[firstNew]?.focus({ preventScroll: true });
+      }
+      break;
+    }
     case 'set-record-filter': {
       const filter = target.dataset['filter'] as RecordFilterMode | undefined;
       if (!filter) return;
-      setState({ recordFilter: filter });
+      setState({ recordLimit: RECORD_PAGE_SIZE, recordFilter: filter });
       break;
     }
     case 'clear-diff-check': {
+      diffRequests.delete(target.dataset['recordId'] ?? '');
       const recordId = target.dataset['recordId'];
       if (!recordId) return;
       const next = { ...state.diffChecksByRecordId };
@@ -452,7 +508,7 @@ appRoot.addEventListener('click', (event) => {
       break;
     }
     case 'download-report': {
-      if (state.session) {
+      if (state.session && !state.session.artifact.isSample) {
         downloadJson(state.session.report, `gitreceipt-verification-${state.session.contributorLogin}.json`);
       }
       break;
@@ -503,7 +559,7 @@ appRoot.addEventListener('keydown', (event) => {
             ? (idx + 1) % order.length
             : (idx - 1 + order.length) % order.length;
     const nextTheme = order[nextIdx] ?? 'receipt';
-    setState({ specimenTheme: nextTheme }, `tab-theme-${nextTheme}`);
+    setState({ specimenTheme: nextTheme, copiedKey: null }, `tab-theme-${nextTheme}`);
   }
 });
 
@@ -536,7 +592,9 @@ appRoot.addEventListener('input', (event) => {
       hint.textContent = `https://raw.githubusercontent.com/${clean}/${clean}/gitreceipt-data/ledger/snapshot-bundle.json`;
     }
   } else if (el.dataset['input'] === 'record-search') {
-    setState({ recordQuery: el.value }, el.id);
+    state = { ...state, recordLimit: RECORD_PAGE_SIZE, recordQuery: el.value };
+    const results = document.getElementById('record-results');
+    if (results) results.innerHTML = renderRecordResults(state);
   }
 });
 
@@ -555,9 +613,9 @@ appRoot.addEventListener('change', (event) => {
     }
   } else if (target instanceof HTMLSelectElement) {
     if (target.dataset['select'] === 'record-year') {
-      setState({ recordYearFilter: target.value }, target.id);
+      setState({ recordLimit: RECORD_PAGE_SIZE, recordYearFilter: target.value }, target.id);
     } else if (target.dataset['select'] === 'record-language') {
-      setState({ recordLanguageFilter: target.value }, target.id);
+      setState({ recordLimit: RECORD_PAGE_SIZE, recordLanguageFilter: target.value }, target.id);
     }
   }
 });

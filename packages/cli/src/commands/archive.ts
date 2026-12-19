@@ -1,4 +1,5 @@
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, rename, rm, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -470,10 +471,17 @@ export async function runArchiveCommand(
 
     const arrayBuf = await response.arrayBuffer();
     const diffBytes = new Uint8Array(arrayBuf);
-    const outFile = path.join(archiveDir, `${record.recordId}.diff`);
-    await writeFile(outFile, diffBytes);
-
     const diffCheck = verifyDiffAgainstStatement(stmt, diffBytes);
+    // Only verified bytes may replace the canonical backup. Keep other versions separately.
+    const suffix = diffCheck.status === 'match' ? '' : `.${diffCheck.status}.${randomUUID()}`;
+    const outFile = path.join(archiveDir, `${record.recordId}${suffix}.diff`);
+    const temporary = `${outFile}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temporary, diffBytes, { flag: 'wx', mode: 0o600 });
+      await rename(temporary, outFile);
+    } finally {
+      await rm(temporary, { force: true });
+    }
 
     if (diffCheck.status === 'match') {
       outcomes.push({
@@ -494,7 +502,7 @@ export async function runArchiveCommand(
         status: 'hash_changed',
         filePath: outFile,
         bytes: diffBytes.byteLength,
-        message: `Saved (${String(diffBytes.byteLength)} bytes), but triple-hash mismatched (${diffCheck.mismatchedAlgorithms.join(', ')}): GitHub diff output may have changed since capture; credential remains valid.`,
+        message: `Saved (${String(diffBytes.byteLength)} bytes) separately. Canonical path unchanged. Triple-hash mismatched (${diffCheck.mismatchedAlgorithms.join(', ')}): GitHub diff output may have changed since capture; credential remains valid.`,
         credentialRemainsValid: true,
       });
     } else {
@@ -505,7 +513,7 @@ export async function runArchiveCommand(
         status: 'fallback_saved',
         filePath: outFile,
         bytes: diffBytes.byteLength,
-        message: `Saved (${String(diffBytes.byteLength)} bytes); original capture used fallback gitCommit digest (diffStatus="${diffCheck.diffStatus}").`,
+        message: `Saved (${String(diffBytes.byteLength)} bytes) separately. Original capture used fallback gitCommit digest (diffStatus="${diffCheck.diffStatus}").`,
         credentialRemainsValid: true,
       });
     }

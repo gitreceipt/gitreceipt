@@ -1,3 +1,4 @@
+import { repositoryCounts } from './upstream.js';
 import {
   computeHeadBundleDigest,
   computeManifestSha256,
@@ -683,20 +684,12 @@ export async function runLocalVerification(params: {
 
   // Step 6: Upstream repository status
   const t6 = performance.now();
-  let aliveCount = 0;
-  let archivedCount = 0;
-  let goneCount = 0;
-  let unknownCount = 0;
-  for (const rec of allRecords) {
-    const st = rec.latestObservation.upstreamStatus;
-    if (st === 'alive') aliveCount += 1;
-    else if (st === 'archived') archivedCount += 1;
-    else if (st === 'gone') goneCount += 1;
-    else unknownCount += 1;
-  }
+  const { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount } =
+    repositoryCounts(allRecords);
 
   emit({
     id: 'upstream',
+    repositoryCounts: { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount },
     title: 'Upstream repository status',
     state: 'info',
     summary: `${aliveCount} alive · ${archivedCount} archived · ${goneCount} unavailable${unknownCount > 0 ? ` · ${unknownCount} unknown` : ''}`,

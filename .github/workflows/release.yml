@@ -455,6 +455,8 @@ jobs:
               `  --release-sha ${releaseSha} \\`,
               `  --bundle-sha ${bundleSha} \\`,
               `  --version ${tag}`,
+              "corepack pnpm build:action && corepack pnpm verify:action",
+              "git add packages/protocol/src/schemas/policy.ts .github/actions/runner/dist/index.js",
               "```",
               "",
             ].join("\n");

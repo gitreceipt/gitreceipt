@@ -4,7 +4,7 @@
  * GitReceipt v0.2 themes into `docs/assets/previews/`.
  *
  * Usage:
- *   node scripts/generate-readme-previews.mjs          # write 8 SVGs & validate safety
+ *   node scripts/generate-readme-previews.mjs          # write 16 SVGs & validate safety
  *   node scripts/generate-readme-previews.mjs --check  # assert committed SVGs match
  */
 
@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ManifestSchema, ProofIndexSchema, SCHEMA_URIS } from '../packages/protocol/dist/index.js';
+import { CardLocaleSchema, ManifestSchema, ProofIndexSchema, SCHEMA_URIS } from '../packages/protocol/dist/index.js';
 import { SUPPORTED_THEMES, renderCards, validateSvgSafety } from '../packages/renderer/dist/index.js';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -227,58 +227,62 @@ function main() {
   mkdirSync(OUT_DIR, { recursive: true });
 
   let written = 0;
-  for (const theme of SUPPORTED_THEMES) {
-    const output = renderCards({
-      manifest: buildDemoManifest(theme),
-      index: DEMO_INDEX,
-      statsOnly: null,
-      theme,
-      headMeta: {
-        headSeq: 12,
-        headDigestPrefix: '9f4c2b1a',
-      },
-      anchorMeta: {
-        status: 'confirmed',
-        bitcoinBlockHeight: BITCOIN_BLOCK_HEIGHT,
-      },
-      originReceiptCount: 4,
-    });
+  for (const locale of CardLocaleSchema.options) {
+    const suffix = locale === 'en' ? '' : `.${locale}`;
+    for (const theme of SUPPORTED_THEMES) {
+      const output = renderCards({
+        locale,
+        manifest: buildDemoManifest(theme),
+        index: DEMO_INDEX,
+        statsOnly: null,
+        theme,
+        headMeta: {
+          headSeq: 12,
+          headDigestPrefix: '9f4c2b1a',
+        },
+        anchorMeta: {
+          status: 'confirmed',
+          bitcoinBlockHeight: BITCOIN_BLOCK_HEIGHT,
+        },
+        originReceiptCount: 4,
+      });
 
-    for (const [mode, svg] of [
-      ['light', output.lightSvg],
-      ['dark', output.darkSvg],
-    ]) {
-      const safety = validateSvgSafety(svg);
-      if (!safety.ok) {
-        throw new Error(
-          `SVG safety check failed for ${theme}-${mode}.svg: ${safety.errors.join('; ')}`,
-        );
-      }
-
-      const fileName = `${theme}-${mode}.svg`;
-      const absPath = resolve(OUT_DIR, fileName);
-      const content = svg.endsWith('\n') ? svg : `${svg}\n`;
-
-      if (checkMode) {
-        if (!existsSync(absPath)) {
-          throw new Error(`Missing preview SVG: docs/assets/previews/${fileName}`);
-        }
-        const existing = readFileSync(absPath, 'utf8');
-        if (existing !== content) {
+      for (const [mode, svg] of [
+        ['light', output.lightSvg],
+        ['dark', output.darkSvg],
+      ]) {
+        const safety = validateSvgSafety(svg);
+        if (!safety.ok) {
           throw new Error(
-            `Preview SVG out of date: docs/assets/previews/${fileName}. Run "node scripts/generate-readme-previews.mjs".`,
+            `SVG safety check failed for ${theme}-${mode}${suffix}.svg: ${safety.errors.join('; ')}`,
           );
         }
-      } else {
-        writeFileSync(absPath, content, 'utf8');
+
+        const fileName = `${theme}-${mode}${suffix}.svg`;
+        const absPath = resolve(OUT_DIR, fileName);
+        const content = svg.endsWith('\n') ? svg : `${svg}\n`;
+
+        if (checkMode) {
+          if (!existsSync(absPath)) {
+            throw new Error(`Missing preview SVG: docs/assets/previews/${fileName}`);
+          }
+          const existing = readFileSync(absPath, 'utf8');
+          if (existing !== content) {
+            throw new Error(
+              `Preview SVG out of date: docs/assets/previews/${fileName}. Run "node scripts/generate-readme-previews.mjs".`,
+            );
+          }
+        } else {
+          writeFileSync(absPath, content, 'utf8');
+        }
+        written += 1;
       }
-      written += 1;
     }
   }
 
   const label = checkMode ? 'Verified' : 'Generated';
   console.log(
-    `[readme-previews] ${label} ${String(written)} safe SVGs (${SUPPORTED_THEMES.join(', ')} × light/dark) in docs/assets/previews/`,
+    `[readme-previews] ${label} ${String(written)} safe SVGs (${SUPPORTED_THEMES.join(', ')} × light/dark × en/zh-CN) in docs/assets/previews/`,
   );
 }
 

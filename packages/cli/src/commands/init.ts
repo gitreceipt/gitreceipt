@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 
@@ -9,6 +10,8 @@ import {
   WORKFLOW_FILENAME,
   WORKFLOW_PATH,
   parseRepoIdList,
+  parseCardLocale,
+  type CardLocale,
   type ThemeName,
 } from '@gitreceipt/protocol';
 
@@ -36,6 +39,7 @@ interface ParsedInitOptions {
   readonly help: boolean;
   readonly yes: boolean;
   readonly theme: ThemeName;
+  readonly locale: CardLocale;
   readonly themeExplicit: boolean;
   readonly minStars: number;
   readonly minStarsExplicit: boolean;
@@ -48,6 +52,7 @@ interface ParsedInitOptions {
   readonly injectReadme: boolean;
   readonly readmeExplicit: boolean;
   readonly dependabot: boolean;
+  readonly overwriteWorkflow: boolean;
   readonly workflowRef: string | undefined;
   readonly cronMinute: number | undefined;
   readonly cwd: string | undefined;
@@ -65,18 +70,20 @@ function formatInitHelp(): string {
     'Options:',
     '  -y, --yes                       Non-interactive mode using defaults/flags',
     `      --theme <name>              Card theme (${SUPPORTED_THEMES.join(' | ')}) [default: ${DEFAULT_THEME}]`,
+    '      --locale <name>             Card language (en | zh-CN) [default: en]',
     '      --min-stars <n>             Minimum repository stars to display [default: 0]',
     '      --top-repos <1-20>          Number of top repositories shown [default: 5]',
     '      --exclude-self-merged[=bool] Exclude self-merged PRs from display [default: true]',
     '      --no-exclude-self-merged    Include self-merged PRs in display',
     '      --exclude-repo-ids <ids>    Comma-separated repository IDs to hide from display',
-    '      --show-stats[=bool]         Show unsigned merge rate & median merge time [default: false]',
+    '      --show-stats[=bool]         Show unsigned stats (requires --include-stats-only) [default: false]',
     '      --no-show-stats             Hide unsigned stats section',
     '      --include-stats-only[=bool] Collect external OPEN/CLOSED PR metadata [default: false]',
     '      --no-stats-only             Disable stats-only metadata collection',
     '      --include-origin-receipt[=bool] Collect GitHub web-flow GPG commit receipts [default: true]',
     '      --no-origin-receipt         Disable GitHub web-flow GPG commit receipt collection',
     '      --no-readme                 Skip inserting/updating README.md card snippet',
+    '      --overwrite-workflow        Replace a customized workflow with the requested settings',
     '      --dependabot                Create .github/dependabot.yml for weekly Action updates',
     '      --workflow-ref <ref>        Override official sync.yml commit SHA or Git ref',
     '      --cron-minute <0-59>        Explicit UTC cron minute [default: randomized 0..59]',
@@ -117,6 +124,7 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
   let help = false;
   let yes = false;
   let theme: ThemeName = DEFAULT_THEME;
+  let locale: CardLocale = 'en';
   let themeExplicit = false;
   let minStars = 0;
   let minStarsExplicit = false;
@@ -128,6 +136,7 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
   let includeOriginReceipt = true;
   let injectReadme = true;
   let readmeExplicit = false;
+  let overwriteWorkflow = false;
   let dependabot = false;
   let workflowRef: string | undefined;
   let cronMinute: number | undefined;
@@ -150,6 +159,10 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     if (arg === '--no-readme') {
       injectReadme = false;
       readmeExplicit = true;
+      continue;
+    }
+    if (arg === '--overwrite-workflow') {
+      overwriteWorkflow = true;
       continue;
     }
     if (arg === '--dependabot') {
@@ -208,6 +221,10 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     };
 
     switch (flag) {
+      case '--locale': {
+        locale = parseCardLocale(readRequiredValue('--locale'));
+        break;
+      }
       case '--theme': {
         const value = readRequiredValue('--theme').trim();
         if (!isThemeName(value)) {
@@ -283,6 +300,7 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     help,
     yes,
     theme,
+    locale,
     themeExplicit,
     minStars,
     minStarsExplicit,
@@ -295,6 +313,7 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     injectReadme,
     readmeExplicit,
     dependabot,
+    overwriteWorkflow,
     workflowRef,
     cronMinute,
     cwd,
@@ -325,6 +344,17 @@ async function readTextFileIfExists(filePath: string): Promise<string | null> {
       return null;
     }
     throw error;
+  }
+}
+
+async function replaceText(filename: string, content: string): Promise<void> {
+  const temporary = filename + '.' + randomUUID() + '.tmp';
+  const mode = await stat(filename).then(file => file.mode, () => 0o644);
+  try {
+    await writeFile(temporary, content, { mode, flag: 'wx' });
+    await rename(temporary, filename);
+  } finally {
+    await rm(temporary, { force: true });
   }
 }
 
@@ -470,6 +500,9 @@ export async function runInitCommand(
   const workflowAbsPath = path.join(targetCwd, WORKFLOW_PATH);
   const existingWorkflow = await readTextFileIfExists(workflowAbsPath);
 
+  const remoteHead = await execCommand('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: targetCwd });
+  const defaultBranch = remoteHead.exitCode === 0 ? remoteHead.stdout.trim().replace(/^origin\//, '') : '';
+  const branchOptions = defaultBranch && !['main', 'master'].includes(defaultBranch) ? { defaultBranch } : {};
   const effectiveCronMinute =
     options.cronMinute !== undefined
       ? options.cronMinute
@@ -479,7 +512,9 @@ export async function runInitCommand(
   let workflowYaml: string;
   try {
     workflowYaml = generateWorkflowYaml({
+      ...branchOptions,
       theme: selectedTheme,
+      locale: options.locale,
       minStars: selectedMinStars,
       topRepos: options.topRepos,
       excludeSelfMerged: options.excludeSelfMerged,
@@ -502,11 +537,18 @@ export async function runInitCommand(
 
   const touchedFiles: string[] = [];
 
-  await mkdir(path.dirname(workflowAbsPath), { recursive: true });
+  const planned: { filename: string; before: string | null; content: string }[] = [];
   if (existingWorkflow === workflowYaml) {
     stdoutLines.push(`Unchanged ${WORKFLOW_PATH} (already up to date)`);
   } else {
-    await writeFile(workflowAbsPath, workflowYaml, 'utf8');
+    if (existingWorkflow !== null && !options.overwriteWorkflow &&
+        existingWorkflow !== generateWorkflowYaml({ ...branchOptions, cronMinute: extractExistingCronMinute(existingWorkflow) ?? effectiveCronMinute })) {
+      return {
+        exitCode: 1, stdout: '',
+        stderr: 'gitreceipt init: Existing workflow contains custom settings. Review it and use --overwrite-workflow with all desired options to replace it.\n',
+      };
+    }
+    planned.push({ filename: workflowAbsPath, before: existingWorkflow, content: workflowYaml });
     const actionLabel = existingWorkflow === null ? 'Created' : 'Updated';
     stdoutLines.push(`${actionLabel} ${WORKFLOW_PATH} (daily cron minute: ${String(effectiveCronMinute)})`);
   }
@@ -517,6 +559,7 @@ export async function runInitCommand(
     const existingReadme = await readTextFileIfExists(readmeAbsPath);
     const snippet = generateReadmeSnippet({
       username: repoRef.owner,
+      locale: options.locale,
       repoName: repoRef.repo,
     });
 
@@ -526,7 +569,7 @@ export async function runInitCommand(
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       return {
-        stdout: stdoutLines.join('\n') + '\n',
+        stdout: '',
         stderr: `gitreceipt init: ${message}\n`,
         exitCode: 1,
       };
@@ -535,7 +578,7 @@ export async function runInitCommand(
     if (upserted.action === 'unchanged') {
       stdoutLines.push(`Unchanged ${README_FILENAME} (GitReceipt block already up to date)`);
     } else {
-      await writeFile(readmeAbsPath, upserted.content, 'utf8');
+      planned.push({ filename: readmeAbsPath, before: existingReadme, content: upserted.content });
       const verb =
         upserted.action === 'created'
           ? 'Created'
@@ -555,8 +598,7 @@ export async function runInitCommand(
     const dependabotYaml = generateDependabotYaml();
 
     if (existingDependabot === null) {
-      await mkdir(path.dirname(dependabotAbsPath), { recursive: true });
-      await writeFile(dependabotAbsPath, dependabotYaml, 'utf8');
+      planned.push({ filename: dependabotAbsPath, before: null, content: dependabotYaml });
       stdoutLines.push(`Created ${DEPENDABOT_PATH} (weekly github-actions updates)`);
       touchedFiles.push(DEPENDABOT_PATH);
     } else if (/package-ecosystem:\s*['"]?github-actions['"]?/.test(existingDependabot)) {
@@ -566,6 +608,31 @@ export async function runInitCommand(
         `Warning: ${DEPENDABOT_PATH} already exists without a "github-actions" entry; left untouched so existing Dependabot rules are preserved. Add a github-actions update block manually if desired.`,
       );
     }
+  }
+
+  // Validate every target before changing any file. Roll back completed writes on IO errors.
+  const completed: typeof planned = [];
+  try {
+    for (const change of planned) {
+      await mkdir(path.dirname(change.filename), { recursive: true });
+      if (await readTextFileIfExists(change.filename) !== change.before) {
+        throw new Error(`File changed during setup: ${change.filename}`);
+      }
+      await replaceText(change.filename, change.content);
+      completed.push(change);
+    }
+  } catch (error) {
+    const failures: string[] = [];
+    for (const { filename, before } of completed.reverse()) {
+      try {
+        if (before === null) await unlink(filename);
+        else await replaceText(filename, before);
+      } catch {
+        failures.push(filename);
+      }
+    }
+    const detail = failures.length ? ` Could not restore ${failures.join(', ')}.` : '';
+    return { stdout: '', stderr: `gitreceipt init: ${String(error)}${detail}\n`, exitCode: 1 };
   }
 
   const effectiveRef = options.workflowRef ?? EMBEDDED_RELEASE.defaultWorkflowRef;
@@ -596,7 +663,7 @@ export async function runInitCommand(
     `  git add ${touchedFiles.join(' ')} && git commit -m "chore: configure GitReceipt" && git push`,
   );
   stdoutLines.push(
-    `  (Pushing ${WORKFLOW_PATH} to main/master automatically triggers the first sync for an instant initial SVG.)`,
+    `  (Pushing ${WORKFLOW_PATH} to the default branch automatically triggers the first sync for an instant initial SVG.)`,
   );
 
   if (ghStatus.installed) {

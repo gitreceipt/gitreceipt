@@ -9,7 +9,7 @@ import type {
 export class VerifierWorkerClient {
   private worker: Worker | null = null;
   private nextId = 1;
-  private activeId = 0;
+  private cancel: (() => void) | null = null;
 
   private ensureWorker(): Worker {
     if (!this.worker) {
@@ -23,20 +23,18 @@ export class VerifierWorkerClient {
   public verify(params: {
     readonly artifact: LoadedArtifact;
     readonly offline: boolean;
+    readonly signal?: AbortSignal;
     readonly onStep: (step: VerificationStepUpdate) => void;
   }): Promise<VerificationSessionResult> {
     const id = this.nextId++;
-    this.activeId = id;
+    this.cancel?.();
+    if (params.signal?.aborted) return Promise.reject(params.signal.reason);
     const worker = this.ensureWorker();
 
     return new Promise<VerificationSessionResult>((resolve, reject) => {
       const handleMessage = (event: MessageEvent<WorkerResponse>): void => {
         const msg = event.data;
         if (msg.id !== id) return;
-        if (msg.id !== this.activeId) {
-          cleanup();
-          return;
-        }
         if (msg.type === 'step') {
           params.onStep(msg.step);
           return;
@@ -54,11 +52,21 @@ export class VerifierWorkerClient {
         reject(new Error(event.message || 'Verification worker failed unexpectedly.'));
       };
 
+      const cancel = () => {
+        cleanup();
+        worker.terminate();
+        this.worker = null;
+        reject(new DOMException('Superseded verification', 'AbortError'));
+      };
       const cleanup = (): void => {
+        this.cancel = null;
+        params.signal?.removeEventListener('abort', cancel);
         worker.removeEventListener('message', handleMessage);
         worker.removeEventListener('error', handleError);
       };
 
+      this.cancel = cancel;
+      params.signal?.addEventListener('abort', cancel, { once: true });
       worker.addEventListener('message', handleMessage);
       worker.addEventListener('error', handleError);
 
@@ -67,11 +75,17 @@ export class VerifierWorkerClient {
         artifact: params.artifact,
         offline: params.offline,
       };
-      worker.postMessage(req);
+      try {
+        worker.postMessage(req);
+      } catch (error) {
+        cleanup();
+        reject(error);
+      }
     });
   }
 
   public dispose(): void {
+    this.cancel?.();
     this.worker?.terminate();
     this.worker = null;
   }

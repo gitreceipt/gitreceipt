@@ -9,6 +9,8 @@ export { DEFAULT_THEME, SUPPORTED_THEMES, type ThemeName };
 
 export const RENDERER_PROTOCOL_VERSION = PROTOCOL_VERSION;
 
+export type { CardLocale } from '@gitreceipt/protocol';
+
 export type {
   AnchorMeta,
   AppliedFilterResult,

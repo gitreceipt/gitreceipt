@@ -1,5 +1,6 @@
 import {
   BitcoinBlockHeaderRecordSchema,
+  checkProfileOwner,
   computeHeadBundleDigest,
   extractOtsCommitments,
   OriginReceiptFileSchema,
@@ -133,7 +134,8 @@ export function parseArtifactJson(
  */
 export async function fetchGitHubSnapshot(
   rawLogin: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchFn: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<LoadedArtifact> {
   const login = rawLogin.trim().replace(/^@/, '');
   if (!isValidGitHubLogin(login)) {
@@ -143,6 +145,10 @@ export async function fetchGitHubSnapshot(
     );
   }
 
+  const fetchImpl: typeof fetch = (url, init) => {
+    const timeout = AbortSignal.timeout(20_000);
+    return fetchFn(url, { ...init, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  };
   const urls = buildRawSnapshotUrls(login);
   let res: Response;
   try {
@@ -179,10 +185,11 @@ export async function fetchGitHubSnapshot(
   });
 
   if (artifact.kind !== 'snapshot') {
-    return artifact;
+    throw new ArtifactLoadError('UNSUPPORTED_FORMAT', 'A GitHub profile must serve a full snapshot.');
   }
 
   const snap = artifact.raw;
+  await checkProfileOwner(login, snap.manifest.contributor, fetchImpl);
   const heads: HeadProofEntry[] = [...(snap.proofs?.heads ?? [])];
   const headers: BitcoinBlockHeaderRecord[] = [...(snap.proofs?.headers ?? [])];
   const receipts: OriginReceiptFile[] = [...(snap.receipts ?? [])];

@@ -10,7 +10,7 @@ import {
 
 import type { GitHubClient } from './github-client.js';
 
-const MS_PER_DAY = 86_400_000;
+import { rotatingBatch } from './rotation.js';
 
 export const PROBE_UPSTREAM_NODES_QUERY = /* GraphQL */ `
   query ProbeUpstreamPullRequests($ids: [ID!]!) {
@@ -70,7 +70,7 @@ export interface UpstreamProbeResult {
 /**
  * Stateless UTC-day-modulo batch selector (RFC §9.5 & IMPLEMENTATION_PLAN §5.1.3):
  * Sorts proof index entries by `recordId` (`compareCodeUnits`), chunks into `batchSize` (50),
- * and selects `Math.floor(nowMs / 86400000) % totalBatches`.
+ * and rotates the weekday for batch counts divisible by seven.
  */
 export function selectUpstreamProbeBatch(
   index: readonly ProofIndexEntry[],
@@ -90,8 +90,7 @@ export function selectUpstreamProbeBatch(
 
   const sorted = [...index].sort((a, b) => compareCodeUnits(a.recordId, b.recordId));
   const totalBatches = Math.ceil(sorted.length / batchSize);
-  const utcDay = Math.floor(nowMs / MS_PER_DAY);
-  const batchIndex = ((utcDay % totalBatches) + totalBatches) % totalBatches;
+  const batchIndex = rotatingBatch(nowMs, totalBatches);
   const start = batchIndex * batchSize;
 
   return {

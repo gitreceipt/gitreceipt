@@ -1,4 +1,4 @@
-import { escapeXml, formatSafeText } from '../escape.js';
+import { escapeXml, formatSafeText, measureDisplayWidth } from '../escape.js';
 import {
   formatCompactCount,
   formatDurationHours,
@@ -204,6 +204,13 @@ function formatPaddedCount(count: number): string {
 
 function formatAliveLine(ctx: PreparedRenderContext): string {
   const { uniqueRepos, aliveRepos, archivedRepos, goneRepos } = ctx.health;
+  if (ctx.locale === 'zh-CN') {
+    const counts = [`正常 ${formatInt(aliveRepos)}/${formatInt(uniqueRepos)}`];
+    if (archivedRepos > 0) counts.push(`已归档 ${formatInt(archivedRepos)}`);
+    if (goneRepos > 0) counts.push(`不可访问 ${formatInt(goneRepos)}`);
+    const summary = counts.join(' · ');
+    return measureDisplayWidth(summary) <= 38 ? summary : counts[0]!;
+  }
   if (uniqueRepos === 0) {
     return '0/0';
   }
@@ -220,6 +227,7 @@ function formatAliveLine(ctx: PreparedRenderContext): string {
 
 function renderReceipt(ctx: PreparedRenderContext): string {
   const p = RECEIPT_PALETTES[ctx.mode];
+  const { labels, locale } = ctx;
   const parts: string[] = [];
 
   // Masthead
@@ -227,7 +235,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
     `<text x="${CENTER_X}" y="38" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" letter-spacing="4" fill="${p.ink}">GITRECEIPT</text>`,
   );
   parts.push(
-    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">EXTERNAL OPEN-SOURCE PR LEDGER</text>`,
+    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">${labels.receipt.subtitle}</text>`,
   );
   parts.push(
     `<line x1="${PAD_X}" y1="66" x2="${RIGHT_X}" y2="66" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
@@ -235,56 +243,46 @@ function renderReceipt(ctx: PreparedRenderContext): string {
 
   // Metadata rows
   const safeLogin = formatSafeText(ctx.loginRaw, 22);
-  const syncLabel = ctx.isBackfilling ? 'STATUS' : 'SYNCED';
+  const syncLabel = ctx.isBackfilling ? labels.receipt.status : labels.synced.toUpperCase();
   const syncValue = ctx.isBackfilling
-    ? `Backfilling ${formatInt(ctx.backfillProcessed)}/${formatInt(ctx.backfillDiscovered)}`
+    ? ctx.syncStatusText
     : ctx.syncDate;
 
   const attestationLabel = ctx.isAttested
     ? ctx.headSeq !== null
-      ? `SIGSTORE · HEAD #${ctx.headSeq}`
-      : 'SIGSTORE ATTESTED'
-    : 'P0 COLLECTED';
+      ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}`
+      : `SIGSTORE ${labels.attested.toUpperCase()}`
+    : labels.collected.toUpperCase();
   const attestationColor = ctx.isAttested ? p.stamp : p.secondary;
 
   parts.push(
-    `<text x="${PAD_X}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">CONTRIBUTOR</text>`,
+    `<text x="${PAD_X}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.contributor}</text>`,
   );
   parts.push(
     `<text x="${RIGHT_X}" y="84" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">@${safeLogin}</text>`,
   );
   parts.push(
-    `<text x="${PAD_X}" y="100" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${syncLabel}</text>`,
+    `<text x="${PAD_X}" y="105" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="700" fill="${p.ink}">${labels.merged.toUpperCase()}</text>`,
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="100" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(syncValue)}</text>`,
-  );
-  parts.push(
-    `<text x="${PAD_X}" y="116" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">ATTESTATION</text>`,
-  );
-  parts.push(
-    `<text x="${RIGHT_X}" y="116" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${attestationColor}">${escapeXml(attestationLabel)}</text>`,
+    `<text x="${RIGHT_X}" y="105" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.appliedFilters.shownCount))}</text>`,
   );
 
-  let metaPerfY = 128;
-  if (ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null) {
-    parts.push(
-      `<text x="${PAD_X}" y="132" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">BITCOIN ANCHOR</text>`,
-    );
-    parts.push(
-      `<text x="${RIGHT_X}" y="132" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`BTC #${ctx.bitcoinBlockHeight}`)}</text>`,
-    );
-    metaPerfY = 144;
-  } else if (ctx.anchorStatus === 'pending') {
-    parts.push(
-      `<text x="${PAD_X}" y="132" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">BITCOIN ANCHOR</text>`,
-    );
-    parts.push(
-      `<text x="${RIGHT_X}" y="132" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">anchoring</text>`,
-    );
-    metaPerfY = 144;
-  }
+  parts.push(
+    `<text x="${PAD_X}" y="123" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.externalRepos}</text>`,
+  );
+  parts.push(
+    `<text x="${RIGHT_X}" y="123" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.health.uniqueRepos))}</text>`,
+  );
 
+  parts.push(
+    `<text x="${PAD_X}" y="139" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.upstream}</text>`,
+  );
+  parts.push(
+    `<text x="${RIGHT_X}" y="139" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatAliveLine(ctx))}</text>`,
+  );
+
+  const metaPerfY = 152;
   parts.push(
     `<line x1="${PAD_X}" y1="${metaPerfY}" x2="${RIGHT_X}" y2="${metaPerfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
   );
@@ -293,13 +291,13 @@ function renderReceipt(ctx: PreparedRenderContext): string {
   const tableHeaderY = metaPerfY + 15;
   const tableRuleY = metaPerfY + 22;
   parts.push(
-    `<text x="${PAD_X}" y="${tableHeaderY}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">REPOSITORY</text>`,
+    `<text x="${PAD_X}" y="${tableHeaderY}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.repository}</text>`,
   );
   parts.push(
-    `<text x="${PRS_RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">PRS</text>`,
+    `<text x="${PRS_RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.prs}</text>`,
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">STARS</text>`,
+    `<text x="${RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.stars}</text>`,
   );
   parts.push(
     `<line x1="${PAD_X}" y1="${tableRuleY}" x2="${RIGHT_X}" y2="${tableRuleY}" stroke="${p.rule}" stroke-width="0.75"/>`,
@@ -310,8 +308,8 @@ function renderReceipt(ctx: PreparedRenderContext): string {
   if (ctx.topRepos.length === 0) {
     const emptyMsg =
       ctx.appliedFilters.activeTotal > 0
-        ? 'No external merged PRs match active filters.'
-        : 'No external merged PRs recorded yet.';
+        ? labels.receipt.filteredEmpty
+        : labels.empty;
     parts.push(
       `<text x="${CENTER_X}" y="${tableRuleY + 26}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`,
     );
@@ -327,16 +325,17 @@ function renderReceipt(ctx: PreparedRenderContext): string {
       const rowY = rowStartY + i * rowStep;
       const marker =
         repo.upstreamStatus === 'archived'
-          ? ' [ARC]'
+          ? ` [${labels.archivedTag}]`
           : repo.upstreamStatus === 'gone'
-            ? ' [404]'
+            ? ` [${labels.goneTag}]`
             : '';
       const prStr =
         repo.prCount >= 1000
           ? formatCompactCount(repo.prCount)
           : formatPaddedCount(repo.prCount);
       const widePrAdjustment = prStr.length >= 4 ? 2 : 0;
-      const maxCols = (marker.length > 0 ? 28 : 34) - widePrAdjustment;
+      const markerCols = locale === 'zh-CN' ? measureDisplayWidth(marker) : 6;
+      const maxCols = 34 - (marker ? markerCols : 0) - widePrAdjustment;
       const safeRepo = formatSafeText(repo.repoFullName, maxCols);
       const markerTspan =
         marker.length > 0 ? `<tspan fill="${p.muted}" font-size="9.5">${marker}</tspan>` : '';
@@ -363,32 +362,39 @@ function renderReceipt(ctx: PreparedRenderContext): string {
     `<line x1="${PAD_X}" y1="${doubleRuleY + 3}" x2="${RIGHT_X}" y2="${doubleRuleY + 3}" stroke="${p.ink}" stroke-width="0.75" opacity="0.35"/>`,
   );
 
-  const totalPrsY = doubleRuleY + 25;
-  const totalReposY = doubleRuleY + 44;
-  const aliveY = doubleRuleY + 60;
-
+  const syncY = doubleRuleY + 22;
+  const attestationY = syncY + 16;
   parts.push(
-    `<text x="${PAD_X}" y="${totalPrsY}" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="700" fill="${p.ink}">EXTERNAL MERGED PRS</text>`,
+    `<text x="${PAD_X}" y="${syncY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${syncLabel}</text>`,
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${totalPrsY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.appliedFilters.shownCount))}</text>`,
-  );
-
-  parts.push(
-    `<text x="${PAD_X}" y="${totalReposY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">EXTERNAL REPOSITORIES</text>`,
+    `<text x="${RIGHT_X}" y="${syncY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(syncValue)}</text>`,
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${totalReposY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.health.uniqueRepos))}</text>`,
+    `<text x="${PAD_X}" y="${attestationY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.attestation}</text>`,
+  );
+  parts.push(
+    `<text x="${RIGHT_X}" y="${attestationY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${attestationColor}">${escapeXml(attestationLabel)}</text>`,
   );
 
-  parts.push(
-    `<text x="${PAD_X}" y="${aliveY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">UPSTREAM ALIVE</text>`,
-  );
-  parts.push(
-    `<text x="${RIGHT_X}" y="${aliveY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatAliveLine(ctx))}</text>`,
-  );
-
-  let cursorY = aliveY;
+  let cursorY = attestationY;
+  if (ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null) {
+    parts.push(
+      `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`,
+    );
+    parts.push(
+      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`BTC #${ctx.bitcoinBlockHeight}`)}</text>`,
+    );
+    cursorY += 16;
+  } else if (ctx.anchorStatus === 'pending') {
+    parts.push(
+      `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`,
+    );
+    parts.push(
+      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${labels.anchoring}</text>`,
+    );
+    cursorY += 16;
+  }
 
   if (ctx.originReceiptCount > 0) {
     const receiptsY = cursorY + 16;
@@ -397,7 +403,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
         ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG`
         : `${formatInt(ctx.originReceiptCount)} GPG`;
     parts.push(
-      `<text x="${PAD_X}" y="${receiptsY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">WEB-FLOW RECEIPTS</text>`,
+      `<text x="${PAD_X}" y="${receiptsY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.origin}</text>`,
     );
     parts.push(
       `<text x="${RIGHT_X}" y="${receiptsY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(receiptRatio)}</text>`,
@@ -412,22 +418,22 @@ function renderReceipt(ctx: PreparedRenderContext): string {
       `<line x1="${PAD_X}" y1="${statsRuleY}" x2="${RIGHT_X}" y2="${statsRuleY}" stroke="${p.rule}" stroke-width="0.75" stroke-dasharray="3 3"/>`,
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 15}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">UNSIGNED STATS</text>`,
+      `<text x="${PAD_X}" y="${statsRuleY + 15}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">${labels.unsigned.toUpperCase()}</text>`,
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${statsRuleY + 15}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8" letter-spacing="0.6" fill="${p.muted}">NOT ATTESTED</text>`,
+      `<text x="${RIGHT_X}" y="${statsRuleY + 15}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8" letter-spacing="0.6" fill="${p.muted}">${labels.receipt.notAttested}</text>`,
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 31}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">MERGE RATE</text>`,
+      `<text x="${PAD_X}" y="${statsRuleY + 31}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate.toUpperCase()}</text>`,
     );
     parts.push(
       `<text x="${RIGHT_X}" y="${statsRuleY + 31}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate))}</text>`,
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 46}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">MEDIAN MERGE · OPEN</text>`,
+      `<text x="${PAD_X}" y="${statsRuleY + 46}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.medianOpen}</text>`,
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${statsRuleY + 46}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(`${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours)} · ${formatInt(ctx.unsignedStats.openCount)} OPEN`)}</text>`,
+      `<text x="${RIGHT_X}" y="${statsRuleY + 46}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(`${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale)} · ${formatInt(ctx.unsignedStats.openCount)} ${labels.open.toUpperCase()}`)}</text>`,
     );
     cursorY = statsRuleY + 48;
   }
@@ -435,7 +441,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
   // Mandatory filter disclosure when shownCount < activeTotal
   if (ctx.appliedFilters.disclosureText !== null) {
     const filterY = cursorY + 16;
-    const filterHeader = `FILTERED ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)}`;
+    const filterHeader = `${labels.filtered.toUpperCase()} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)}`;
     parts.push(
       `<text x="${PAD_X}" y="${filterY}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.6" fill="${p.muted}">${escapeXml(filterHeader)}</text>`,
     );
@@ -459,15 +465,15 @@ function renderReceipt(ctx: PreparedRenderContext): string {
     ctx.headSeq !== null
       ? `HEAD-${String(ctx.headSeq).padStart(3, '0')}`
       : ctx.isAttested
-        ? 'ATTESTED'
-        : 'P0-SNAPSHOT';
+        ? labels.attested.toUpperCase()
+        : locale === 'zh-CN' ? 'P0 快照' : 'P0-SNAPSHOT';
   const barcodeCaption = `${formattedCode} · ${snapshotSuffix}`;
 
   parts.push(
     `<line x1="${PAD_X}" y1="${perfY}" x2="${RIGHT_X}" y2="${perfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
   );
   parts.push(
-    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">OFFLINE VERIFIABLE SNAPSHOT</text>`,
+    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">${labels.receipt.snapshot}</text>`,
   );
   parts.push(renderBarcode(effectiveCode, perfY + 24, p.ink));
   parts.push(
@@ -478,7 +484,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
   const sawtoothPath = buildSawtoothPath(totalHeight);
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${RECEIPT_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RECEIPT_WIDTH} ${totalHeight}" role="img" aria-label="${ctx.titleText}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${RECEIPT_WIDTH}" height="${totalHeight}" viewBox="0 0 ${RECEIPT_WIDTH} ${totalHeight}" role="img"${ctx.locale === 'zh-CN' ? ' lang="zh-CN"' : ''} aria-label="${ctx.titleText}">`,
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<path d="${sawtoothPath}" fill="${p.paper}" stroke="${p.rule}" stroke-width="1"/>`,

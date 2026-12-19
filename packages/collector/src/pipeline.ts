@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   BitcoinBlockHeaderRecordSchema,
   DEFAULT_ALGORITHM_POLICY,
@@ -55,6 +58,7 @@ import {
   renderCards,
   validateSvgSafety,
   type AnchorMeta,
+  type RenderCardInput,
 } from '@gitreceipt/renderer';
 import {
   verifyLedgerDirectory,
@@ -387,17 +391,39 @@ function computeCardAnchorMeta(params: {
   }
 }
 
-function countActiveReceipts(
-  index: readonly ProofIndexEntry[],
-  receipts: ReadonlyMap<string, OriginReceiptFile>,
-): number | null {
-  let count = 0;
-  for (const entry of index) {
-    if (receipts.has(entry.recordId)) {
-      count += 1;
-    }
+// Locale is a presentation choice. Switching it updates the SVGs without
+// mutating the manifest or requesting a new signature for an unchanged ledger.
+function cardsNeedRefresh(
+  workDir: string,
+  light: string | null,
+  dark: string | null,
+  locale: CollectorConfig['inputs']['locale'],
+): boolean {
+  const wrongLocale = (svg: string | null) =>
+    !svg || svg.includes(' lang="zh-CN"') !== (locale === 'zh-CN');
+  return wrongLocale(light) || wrongLocale(dark) ||
+    !existsSync(join(workDir, 'cards/compact-light.svg')) ||
+    !existsSync(join(workDir, 'cards/compact-dark.svg'));
+}
+
+function renderVerifiedCards(input: RenderCardInput) {
+  const cards = renderCards(input);
+  for (const [mode, svg] of [['light', cards.lightSvg], ['dark', cards.darkSvg]] as const) {
+    const result = validateSvgSafety(svg);
+    if (!result.ok) throw new Error(`Rendered ${mode} SVG failed safety validation: ${result.errors.join('; ')}`);
   }
-  return count > 0 ? count : null;
+  return cards;
+}
+
+function renderCardFiles(input: RenderCardInput): Map<string, string | Uint8Array> {
+  const regular = renderVerifiedCards(input);
+  const compact = input.theme === 'receipt' ? regular : renderVerifiedCards({ ...input, theme: 'receipt' });
+  return new Map([
+    ['cards/summary-light.svg', regular.lightSvg],
+    ['cards/summary-dark.svg', regular.darkSvg],
+    ['cards/compact-light.svg', compact.lightSvg],
+    ['cards/compact-dark.svg', compact.darkSvg],
+  ]);
 }
 
 function buildSnapshotBundleV02(params: {
@@ -887,7 +913,7 @@ export async function runCollectorPipeline(
     let isP0ToP1Migration = false;
     let isBackfill = true;
     let proofDomainChanged = false;
-    let cardsMissing = false;
+    let refreshCards = false;
 
     if (isP1 && hasHeadFile) {
       // --- P1 Incremental Verify-Before-Inherit Gate (Addendum IV §1 & IMPLEMENTATION_PLAN §2.6) ---
@@ -953,7 +979,9 @@ export async function runCollectorPipeline(
       existingActiveIndex = [...indexMap.values()];
       isBackfill =
         existingManifest === null || !existingManifest.syncState.backfillCompleted;
-      cardsMissing = existingLightSvg === null || existingDarkSvg === null;
+      refreshCards = cardsNeedRefresh(
+        workspace.workDir, existingLightSvg, existingDarkSvg, config.inputs.locale,
+      );
       proofDomainChanged =
         appliedPendingTombstones > 0 ||
         existingManifest === null ||
@@ -1023,10 +1051,12 @@ export async function runCollectorPipeline(
       existingActiveIndex = [...indexMap.values()];
       isBackfill =
         existingManifest === null || !existingManifest.syncState.backfillCompleted;
-      cardsMissing = existingLightSvg === null || existingDarkSvg === null;
+      refreshCards = cardsNeedRefresh(
+        workspace.workDir, existingLightSvg, existingDarkSvg, config.inputs.locale,
+      );
       proofDomainChanged =
         existingManifest === null ||
-        cardsMissing ||
+        refreshCards ||
         removedTombstonedEntries ||
         existingManifest.contributor.login !== contributor.login ||
         haveDisplayFilterSettingsChanged(existingManifest.displayFilters, config.inputs);
@@ -1174,7 +1204,7 @@ export async function runCollectorPipeline(
       proofDomainChanged = true;
     }
 
-    // Step 7: Stateless UTC-day-modulo upstream liveness probe on inherited active records.
+    // Step 7: Rotating UTC-day upstream liveness probe on inherited active records.
     // Note: updates ONLY `latestObservation` + `indexEntry`, preserving immutable `record.statement`!
     let probeRan = false;
     let probeChangedRecords = 0;
@@ -1242,46 +1272,49 @@ export async function runCollectorPipeline(
           budget,
           incrementalCursorIso: isFullStatsSync
             ? null
-            : (existingManifest?.syncState.lastIncrementalCursor ??
-              existingManifest?.generatedAt ??
-              null),
+            : existingStatsOnly?.generatedAt ?? null,
           ...(options.bisectThreshold !== undefined
             ? { bisectThreshold: options.bisectThreshold }
             : {}),
         });
 
-        const mergedStatsMap = new Map<string, StatsOnlyEntry>();
-        if (!isFullStatsSync && existingStatsOnly !== null) {
-          for (const prevEntry of existingStatsOnly.entries) {
-            mergedStatsMap.set(prevEntry.nodeId, prevEntry);
+        if (statsCollection.checkpointed) {
+          // Keep the last complete stats generation and its own high-water mark.
+          runWarnings.push(`STATS_SYNC_PAUSED:${statsCollection.checkpointReason}`);
+        } else {
+          const mergedStatsMap = new Map<string, StatsOnlyEntry>();
+          if (!isFullStatsSync && existingStatsOnly !== null) {
+            for (const prevEntry of existingStatsOnly.entries) {
+              mergedStatsMap.set(prevEntry.nodeId, prevEntry);
+            }
           }
-        }
-        for (const entry of statsCollection.entries) {
-          mergedStatsMap.set(entry.nodeId, entry);
-        }
-        // Remove any PR that is now MERGED (in proofIndex) or retracted (in tombstones).
-        for (const nodeId of [...mergedStatsMap.keys()]) {
-          if (indexMap.has(nodeId) || tombstonesMap.has(nodeId)) {
-            mergedStatsMap.delete(nodeId);
+          for (const entry of statsCollection.entries) {
+            mergedStatsMap.set(entry.nodeId, entry);
           }
-        }
+          // Remove any PR that is now MERGED (in proofIndex) or retracted (in tombstones).
+          for (const nodeId of [...mergedStatsMap.keys()]) {
+            if (indexMap.has(nodeId) || tombstonesMap.has(nodeId)) {
+              mergedStatsMap.delete(nodeId);
+            }
+          }
 
-        const sortedStatsEntries = [...mergedStatsMap.values()].sort((a, b) =>
-          compareCodeUnits(a.nodeId, b.nodeId),
-        );
+          const sortedStatsEntries = [...mergedStatsMap.values()].sort((a, b) =>
+            compareCodeUnits(a.nodeId, b.nodeId),
+          );
 
-        statsOnlyChanged = haveStatsOnlyEntriesChanged(
-          existingStatsOnly?.entries ?? null,
-          sortedStatsEntries,
-        );
+          statsOnlyChanged = haveStatsOnlyEntriesChanged(
+            existingStatsOnly?.entries ?? null,
+            sortedStatsEntries,
+          );
 
-        if (statsOnlyChanged || existingStatsOnly === null || addedRecords > 0) {
-          nextStatsOnly = StatsOnlyLedgerSchema.parse({
-            schema: SCHEMA_URIS.statsOnly,
-            generatedAt: startedAtIso,
-            entries: sortedStatsEntries,
-            summary: computeStatsOnlySummary(sortedStatsEntries, sortedProofIndex),
-          });
+          if (statsOnlyChanged || existingStatsOnly === null || addedRecords > 0) {
+            nextStatsOnly = StatsOnlyLedgerSchema.parse({
+              schema: SCHEMA_URIS.statsOnly,
+              generatedAt: startedAtIso,
+              entries: sortedStatsEntries,
+              summary: computeStatsOnlySummary(sortedStatsEntries, sortedProofIndex),
+            });
+          }
         }
       }
     } else {
@@ -1399,6 +1432,15 @@ export async function runCollectorPipeline(
       blacklistedRepoIds: config.inputs.excludeRepoIds,
     });
 
+    // The numerator and denominator must describe exactly the same visible set.
+    const cardInput = {
+      index: sortedProofIndex,
+      statsOnly: nextStatsOnly,
+      theme: config.inputs.theme,
+      locale: config.inputs.locale,
+      originReceiptCount: appliedFilters.filteredEntries.filter(entry => receiptsMap.has(entry.recordId)).length,
+    };
+
     const sortedRetainedEntries = [...retainedUnverifiedMap.values()].sort((a, b) =>
       compareCodeUnits(a.recordId, b.recordId),
     );
@@ -1409,7 +1451,7 @@ export async function runCollectorPipeline(
       !statsOnlyChanged &&
       !proofsChanged &&
       !receiptsChanged &&
-      !cardsMissing
+      !refreshCards
     ) {
       return {
         contributor,
@@ -1443,7 +1485,7 @@ export async function runCollectorPipeline(
 
     // Domain isolation (IMPLEMENTATION_PLAN §2.3 & v0.2 D1/D2):
     // When ONLY unsigned auxiliary domains (`proofs/`, `ledger/receipts/`, `ledger/stats-only.json`)
-    // or missing SVGs changed in an existing P1 ledger (no proof-domain change and no 30-day heartbeat),
+    // or the SVGs need refreshing in an existing P1 ledger (no proof-domain change and no 30-day heartbeat),
     // update ONLY auxiliary files & SVGs WITHOUT mutating or re-signing `head.json` (`signatureCalls === 0`)!
     if (
       isP1 &&
@@ -1453,7 +1495,7 @@ export async function runCollectorPipeline(
       existingLeavesFile !== null &&
       !proofDomainChanged &&
       !heartbeatTriggered &&
-      (statsOnlyChanged || proofsChanged || receiptsChanged || cardsMissing)
+      (statsOnlyChanged || proofsChanged || receiptsChanged || refreshCards)
     ) {
       if (nextStatsOnly !== null) {
         StatsOnlyLedgerSchema.parse(nextStatsOnly);
@@ -1472,34 +1514,12 @@ export async function runCollectorPipeline(
         headProofs: headProofsMap,
         blockHeaders: blockHeadersMap,
       });
-      const auxReceiptCount = countActiveReceipts(sortedProofIndex, receiptsMap);
-
-      const renderedAux = renderCards({
+      const auxStagedFiles = renderCardFiles({
+        ...cardInput,
         manifest: existingManifest,
-        index: sortedProofIndex,
-        statsOnly: nextStatsOnly,
-        theme: config.inputs.theme,
         headMeta: existingHeadMeta,
         ...(auxAnchorMeta !== null ? { anchorMeta: auxAnchorMeta } : {}),
-        ...(auxReceiptCount !== null ? { originReceiptCount: auxReceiptCount } : {}),
       });
-
-      const lightValidation = validateSvgSafety(renderedAux.lightSvg);
-      if (!lightValidation.ok) {
-        throw new Error(
-          `Rendered light SVG failed safety validation: ${lightValidation.errors.join('; ')}`,
-        );
-      }
-      const darkValidation = validateSvgSafety(renderedAux.darkSvg);
-      if (!darkValidation.ok) {
-        throw new Error(
-          `Rendered dark SVG failed safety validation: ${darkValidation.errors.join('; ')}`,
-        );
-      }
-
-      const auxStagedFiles = new Map<string, string | Uint8Array>();
-      auxStagedFiles.set('cards/summary-light.svg', renderedAux.lightSvg);
-      auxStagedFiles.set('cards/summary-dark.svg', renderedAux.darkSvg);
 
       if (nextStatsOnly !== null && statsOnlyChanged) {
         auxStagedFiles.set('ledger/stats-only.json', serializeJson(nextStatsOnly));
@@ -1549,11 +1569,9 @@ export async function runCollectorPipeline(
       if (nextStatsOnly === null) {
         auxRemoveIfAbsent.push('ledger/stats-only.json');
       }
+      const activeReceiptPaths = new Set(Array.from(receiptsMap.keys(), receiptPathForId));
       for (const oldReceiptPath of existingReceiptPaths) {
-        const stillNeeded = [...receiptsMap.keys()].some(
-          (id) => receiptPathForId(id) === oldReceiptPath,
-        );
-        if (!stillNeeded) {
+        if (!activeReceiptPaths.has(oldReceiptPath)) {
           auxRemoveIfAbsent.push(oldReceiptPath);
         }
       }
@@ -1825,37 +1843,16 @@ export async function runCollectorPipeline(
       headProofs: headProofsMap,
       blockHeaders: blockHeadersMap,
     });
-    const cardReceiptCount = countActiveReceipts(sortedProofIndex, receiptsMap);
-
-    const rendered = renderCards({
+    const stagedFiles = renderCardFiles({
+      ...cardInput,
       manifest,
-      index: sortedProofIndex,
-      statsOnly: nextStatsOnly,
-      theme: config.inputs.theme,
       headMeta,
       ...(cardAnchorMeta !== null ? { anchorMeta: cardAnchorMeta } : {}),
-      ...(cardReceiptCount !== null ? { originReceiptCount: cardReceiptCount } : {}),
     });
 
-    const lightValidation = validateSvgSafety(rendered.lightSvg);
-    if (!lightValidation.ok) {
-      throw new Error(
-        `Rendered light SVG failed safety validation: ${lightValidation.errors.join('; ')}`,
-      );
-    }
-    const darkValidation = validateSvgSafety(rendered.darkSvg);
-    if (!darkValidation.ok) {
-      throw new Error(
-        `Rendered dark SVG failed safety validation: ${darkValidation.errors.join('; ')}`,
-      );
-    }
-
     // Step 13: Assemble staged file map (signed proof domain + unsigned auxiliary domains + SVGs).
-    const stagedFiles = new Map<string, string | Uint8Array>();
     stagedFiles.set('ledger/manifest.json', serializeJson(manifest));
     stagedFiles.set('ledger/index.json', serializeJson(sortedProofIndex));
-    stagedFiles.set('cards/summary-light.svg', rendered.lightSvg);
-    stagedFiles.set('cards/summary-dark.svg', rendered.darkSvg);
 
     for (let i = 0; i < sortedProofIndex.length; i += 1) {
       const entry = sortedProofIndex[i];

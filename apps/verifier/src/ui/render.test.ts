@@ -12,7 +12,7 @@ import {
 } from '../lib/quickstart.js';
 import { buildSampleSnapshotArtifact } from '../lib/sample-snapshot.js';
 import { runWebVerification } from '../lib/verifier-engine.js';
-import { INITIAL_STEPS, renderApp, type AppState } from './render.js';
+import { INITIAL_STEPS, renderApp, renderRecordResults, type AppState } from './render.js';
 
 function baseState(overrides?: Partial<AppState>): AppState {
   return {
@@ -66,7 +66,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('raw.githubusercontent.com');
     expect(html).toContain('Drop JSON bundle anywhere on this page');
     expect(html).toContain('5-layer cryptographic proof chain');
-    expect(html).toContain('540 ms in-browser (Web Worker) · 148 ms in Node');
+    expect(html).toContain('One PR or the full snapshot · No file upload');
     expect(html).not.toContain('fonts.googleapis.com');
     expect(html).not.toContain('★');
   });
@@ -101,6 +101,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     );
 
     expect(html).toContain('VERIFIED');
+    expect(html).not.toContain('data-action="download-report"');
     expect(html).toContain('<span>Overview</span>');
     expect(html).not.toContain('Show the world where your pull requests landed.');
     expect(html).toContain('not a claim of completeness');
@@ -146,6 +147,46 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(invalid).not.toContain('This record belongs to the signed snapshot');
     expect(invalid).toContain('The path matches the supplied Merkle root, but verification failed.');
     expect(invalid).toContain('data-action="download-report"');
+  });
+
+  it('shows the finished head evidence for a signed empty ledger', async () => {
+    const sample = buildSampleSnapshotArtifact();
+    if (sample.kind !== 'snapshot') throw new Error('Expected a snapshot');
+    const session = await runWebVerification({ artifact: sample, offline: true, onStep: () => {} });
+    const artifact = { ...sample, raw: { ...sample.raw, records: [], index: [] } };
+    const html = renderApp(baseState({
+      status: 'ready', activeArtifact: artifact,
+      session: {
+        ...session, artifact,
+        headAnchor: session.report.records[0]!.dimensions.temporalAnchor,
+        report: {
+          ...session.report, records: [],
+          ledger: { ...session.report.ledger, verifiedRecordCount: 0 },
+        },
+      },
+    }));
+    expect(html).toContain('Signature and empty ledger verified');
+    expect(html).toContain('This snapshot contains no PR records.');
+    expect(html).toContain('(POW)');
+    expect(html).not.toContain('CHECKING…');
+  });
+
+  it('limits long result lists but searches every record before pagination', async () => {
+    const artifact = buildSampleSnapshotArtifact();
+    const session = await runWebVerification({ artifact, offline: true, onStep: () => {} });
+    const records = Array.from({ length: 51 }, (_, index) => ({
+      ...session.report.records[0]!, recordId: `PR_test_${index}`,
+    }));
+    const state = baseState({ session: { ...session, report: { ...session.report, records } } });
+    const page = renderRecordResults(state);
+    expect(page).toContain('Show more');
+    expect(page).not.toContain('data-record-id="PR_test_50"');
+    const all = renderRecordResults({ ...state, recordLimit: 100 });
+    expect(all).toContain('data-record-id="PR_test_50"');
+    expect(all).not.toContain('Show more');
+    const match = renderRecordResults({ ...state, recordQuery: 'PR_test_50' });
+    expect(match).toContain('data-record-id="PR_test_50"');
+    expect(match).not.toContain('data-record-id="PR_test_0"');
   });
 
   it('escapes hostile PR titles against HTML/XSS injection', async () => {

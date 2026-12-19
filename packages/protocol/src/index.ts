@@ -19,3 +19,5 @@ export * from './schemas/statement.js';
 export * from './schemas/ledger.js';
 export * from './schemas/policy.js';
 export * from './schemas/json-schema.js';
+
+export { checkProfileOwner } from './profile.js';

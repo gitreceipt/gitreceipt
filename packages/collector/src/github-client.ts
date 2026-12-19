@@ -290,6 +290,7 @@ export class GitHubClient {
       let response: Response;
       try {
         response = await this.fetchFn(url, {
+          signal: AbortSignal.timeout(30_000),
           method,
           headers,
           ...(options?.body !== undefined ? { body: options.body } : {}),

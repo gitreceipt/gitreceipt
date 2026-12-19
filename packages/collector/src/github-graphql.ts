@@ -433,15 +433,9 @@ export function normalizeExternalMergedPrNode(
     return null;
   }
 
-  // Defense against login-rename race: if author metadata is present, require immutable userId match.
-  if (node.author !== undefined && node.author !== null) {
-    if (
-      node.author.__typename !== 'User' ||
-      typeof node.author.databaseId !== 'number' ||
-      node.author.databaseId !== contributor.userId
-    ) {
-      return null;
-    }
+  // A search qualifier alone cannot establish the immutable contributor ID.
+  if (node.author?.__typename !== 'User' || node.author.databaseId !== contributor.userId) {
+    return null;
   }
 
   const nodeId = normalizeOptionalNonEmpty(node.id);
@@ -532,14 +526,8 @@ export function normalizeExternalStatsOnlyPrNode(
   ) {
     return null;
   }
-  if (node.author !== undefined && node.author !== null) {
-    if (
-      node.author.__typename !== 'User' ||
-      typeof node.author.databaseId !== 'number' ||
-      node.author.databaseId !== contributor.userId
-    ) {
-      return null;
-    }
+  if (node.author?.__typename !== 'User' || node.author.databaseId !== contributor.userId) {
+    return null;
   }
 
   const nodeId = normalizeOptionalNonEmpty(node.id);

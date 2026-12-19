@@ -159,6 +159,9 @@ describe('gitreceipt verify', () => {
     const mockFetch: typeof fetch = async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
       fetchedUrls.push(url);
+      if (url === 'https://api.github.com/users/alice') {
+        return Response.json({ id: fixture.manifest.contributor.userId });
+      }
       if (url === 'https://raw.githubusercontent.com/alice/alice/gitreceipt-data/ledger/snapshot-bundle.json') {
         return new Response(JSON.stringify(fixture.snapshotBundle), {
           status: 200,
@@ -172,6 +175,7 @@ describe('gitreceipt verify', () => {
     expect(res.exitCode).toBe(0);
     expect(fetchedUrls).toEqual([
       'https://raw.githubusercontent.com/alice/alice/gitreceipt-data/ledger/snapshot-bundle.json',
+      'https://api.github.com/users/alice',
     ]);
     const report = SnapshotVerificationReportSchema.parse(JSON.parse(res.stdout));
     expect(report.overallGrade).toBe('partial');
@@ -545,5 +549,17 @@ describe('gitreceipt verify', () => {
     });
     expect(offlineRemote.exitCode).toBe(1);
     expect(offlineRemote.stderr).toContain('--offline');
+  });
+  it('binds username lookups to the immutable ID, allowing login changes and explicit mirrors', async () => {
+    const fixture = buildSignedLedgerFixture();
+    const verify = (target: string, id: number | null) => runCli(['verify', target, '--json'], makeVerifyDeps({
+      fetchFn: async url => String(url).startsWith('https://api.github.com/users/')
+        ? Response.json({ id }) : Response.json(fixture.snapshotBundle),
+    }));
+    const id = fixture.manifest.contributor.userId;
+    expect((await verify('renamed', id)).exitCode).toBe(0);
+    expect((await verify('other', id + 1)).stderr).toContain('identity mismatch');
+    expect((await verify('other', null)).exitCode).toBe(1);
+    expect((await verify('other/mirror', null)).exitCode).toBe(0);
   });
 });

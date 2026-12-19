@@ -9,6 +9,7 @@ import {
 } from '@gitreceipt/protocol';
 import { verifyOriginReceipt } from '@gitreceipt/verifier-node';
 
+import { rotatingBatch } from './rotation.js';
 import type { GitHubClient } from './github-client.js';
 import { checkCollectionBudget, type CollectionBudget } from './github-graphql.js';
 
@@ -48,6 +49,11 @@ function splitRepoFullName(repoFullName: string): { owner: string; repo: string 
     return null;
   }
   return { owner: parts[0], repo: parts[1] };
+}
+
+function gcd(a: number, b: number): number {
+  while (b !== 0) [a, b] = [b, a % b];
+  return a;
 }
 
 /**
@@ -90,10 +96,16 @@ export async function collectOriginReceipts(
     })
     .sort((a, b) => compareCodeUnits(a.recordId, b.recordId));
 
+  // Move by nearly one full budget per day. A stride coprime to the list
+  // length lets every record go first, even if the API cuts us off after one.
+  const count = candidates.length;
+  let stride = count > maxPerRun ? Math.floor(maxPerRun) : 1;
+  while (stride > 1 && gcd(stride, count) !== 1) stride--;
+  const start = count > 1 ? (rotatingBatch(budget.startedAtMs, count) * stride) % count : 0;
   let fetchedThisRun = 0;
 
   for (let i = 0; i < candidates.length; i += 1) {
-    const record = candidates[i]!;
+    const record = candidates[(start + i) % candidates.length]!;
     if (fetchedThisRun >= maxPerRun) {
       skippedDueToBudget += candidates.length - i;
       break;
