@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@gitreceipt/protocol": "workspace:*",
+    "@gitreceipt/renderer": "workspace:*",
     "@gitreceipt/verifier-web": "workspace:*"
   },
   "devDependencies": {

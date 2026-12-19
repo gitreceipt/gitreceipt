@@ -1,14 +1,19 @@
 import './styles/tokens.css';
 import './styles/app.css';
 
+import type { ThemeName } from '@gitreceipt/protocol';
+
+import { parseUrlUserParam } from './lib/format.js';
 import { fetchGitHubSnapshot, parseArtifactJson } from './lib/loader.js';
 import { buildSampleSnapshotArtifact } from './lib/sample-snapshot.js';
+import { THEME_SPECIMENS } from './lib/specimen.js';
 import { VerifierWorkerClient } from './lib/worker-client.js';
 import type { LoadedArtifact, StepId } from './types/verifier-contract.js';
 import {
   INITIAL_STEPS,
   renderApp,
   type AppState,
+  type QuickstartTrack,
   type RecordFilterMode,
   type ThemeMode,
 } from './ui/render.js';
@@ -30,9 +35,7 @@ function readInitialOffline(): boolean {
 }
 
 function readUrlUserParam(): string | null {
-  const params = new URLSearchParams(window.location.search);
-  const u = params.get('u');
-  return u && u.trim().length > 0 ? u.trim().replace(/^@/, '') : null;
+  return parseUrlUserParam(window.location.search);
 }
 
 function updateUrlUserParam(login: string | null): void {
@@ -61,6 +64,8 @@ let dragDepth = 0;
 let state: AppState = {
   theme: readInitialTheme(),
   offline: readInitialOffline(),
+  activeTrack: 'cli',
+  specimenTheme: 'receipt',
   loginInput: readUrlUserParam() ?? '',
   status: 'idle',
   loadingMessage: '',
@@ -78,19 +83,17 @@ let state: AppState = {
 
 function setState(patch: Partial<AppState>, preserveFocusId?: string): void {
   const activeEl = preserveFocusId ? document.getElementById(preserveFocusId) : null;
-  const selStart =
-    activeEl instanceof HTMLInputElement ? activeEl.selectionStart : null;
-  const selEnd =
-    activeEl instanceof HTMLInputElement ? activeEl.selectionEnd : null;
+  const selStart = activeEl instanceof HTMLInputElement ? activeEl.selectionStart : null;
+  const selEnd = activeEl instanceof HTMLInputElement ? activeEl.selectionEnd : null;
 
   state = { ...state, ...patch };
   appRoot!.innerHTML = renderApp(state);
 
   if (preserveFocusId) {
     const nextEl = document.getElementById(preserveFocusId);
-    if (nextEl instanceof HTMLInputElement) {
+    if (nextEl instanceof HTMLElement) {
       nextEl.focus();
-      if (selStart !== null && selEnd !== null) {
+      if (nextEl instanceof HTMLInputElement && selStart !== null && selEnd !== null) {
         nextEl.setSelectionRange(selStart, selEnd);
       }
     }
@@ -114,6 +117,7 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
     recordQuery: '',
     recordFilter: 'all',
   });
+  window.scrollTo(0, 0);
 
   try {
     const result = await workerClient.verify({
@@ -127,7 +131,6 @@ async function verifyArtifact(artifact: LoadedArtifact): Promise<void> {
       },
     });
 
-    // Auto-expand any failed step so the user sees the root cause immediately
     const expandedSteps = new Set<StepId>();
     for (const s of result.steps) {
       if (s.state === 'fail') expandedSteps.add(s.id);
@@ -243,6 +246,15 @@ function downloadJsonReport(): void {
   URL.revokeObjectURL(url);
 }
 
+function scrollToVerifyWorkbench(): void {
+  const section = document.getElementById('verify-workbench');
+  section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const input = document.getElementById('github-login-input');
+  if (input instanceof HTMLInputElement) {
+    window.setTimeout(() => input.focus({ preventScroll: true }), 260);
+  }
+}
+
 // Event delegation on #app
 appRoot.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
@@ -259,6 +271,29 @@ appRoot.addEventListener('click', (event) => {
         error: null,
         liveSteps: INITIAL_STEPS,
       });
+      window.scrollTo(0, 0);
+      break;
+    }
+    case 'scroll-verify': {
+      event.preventDefault();
+      scrollToVerifyWorkbench();
+      break;
+    }
+    case 'jump-agent-spec': {
+      setState({ activeTrack: 'agent' }, 'tab-track-agent');
+      document.getElementById('quickstart-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      break;
+    }
+    case 'set-track': {
+      const track = target.dataset['track'] as QuickstartTrack | undefined;
+      if (!track || track === state.activeTrack) return;
+      setState({ activeTrack: track }, `tab-track-${track}`);
+      break;
+    }
+    case 'set-specimen-theme': {
+      const themeName = target.dataset['themeName'] as ThemeName | undefined;
+      if (!themeName || themeName === state.specimenTheme) return;
+      setState({ specimenTheme: themeName }, `tab-theme-${themeName}`);
       break;
     }
     case 'toggle-theme': {
@@ -316,6 +351,49 @@ appRoot.addEventListener('click', (event) => {
       downloadJsonReport();
       break;
     }
+  }
+});
+
+// WAI-ARIA keyboard arrow support for both role="tablist" switchers
+appRoot.addEventListener('keydown', (event) => {
+  const tab = (event.target as HTMLElement | null)?.closest<HTMLElement>('[role="tab"]');
+  if (!tab) return;
+  const tablist = tab.closest<HTMLElement>('[data-tablist]');
+  const kind = tablist?.dataset['tablist'];
+  if (!kind) return;
+
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+
+  if (kind === 'quickstart') {
+    const order: readonly QuickstartTrack[] = ['cli', 'agent'];
+    const idx = order.indexOf(state.activeTrack);
+    const nextIdx =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? order.length - 1
+          : event.key === 'ArrowRight'
+            ? (idx + 1) % order.length
+            : (idx - 1 + order.length) % order.length;
+    const nextTrack = order[nextIdx] ?? 'cli';
+    setState({ activeTrack: nextTrack }, `tab-track-${nextTrack}`);
+    return;
+  }
+
+  if (kind === 'specimen') {
+    const order = THEME_SPECIMENS.map((m) => m.theme);
+    const idx = order.indexOf(state.specimenTheme);
+    const nextIdx =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? order.length - 1
+          : event.key === 'ArrowRight'
+            ? (idx + 1) % order.length
+            : (idx - 1 + order.length) % order.length;
+    const nextTheme = order[nextIdx] ?? 'receipt';
+    setState({ specimenTheme: nextTheme }, `tab-theme-${nextTheme}`);
   }
 });
 
@@ -397,7 +475,7 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-// Initial render + automatic `?u=<login>` lookup
+// Initial render + automatic `?u=<login>` direct-to-report deep-link
 appRoot.innerHTML = renderApp(state);
 const initialUser = readUrlUserParam();
 if (initialUser) {

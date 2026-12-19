@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { parseUrlUserParam } from './format.js';
 import { ArtifactLoadError, fetchGitHubSnapshot, parseArtifactJson } from './loader.js';
 
 const CONFORMANCE_DIR = resolve(import.meta.dirname, '../../../../fixtures/conformance');
@@ -75,5 +76,12 @@ describe('artifact loader', () => {
     expect(() => parseArtifactJson('{"hello":"world"}', { sourceLabel: 'bad.json' })).toThrow(
       ArtifactLoadError,
     );
+  });
+
+  it('parses ?u=<login> deep-link query parameter cleanly', () => {
+    expect(parseUrlUserParam('?u=torvalds')).toBe('torvalds');
+    expect(parseUrlUserParam('?u=%40MiohalationM&other=1')).toBe('MiohalationM');
+    expect(parseUrlUserParam('?u=   ')).toBeNull();
+    expect(parseUrlUserParam('')).toBeNull();
   });
 });

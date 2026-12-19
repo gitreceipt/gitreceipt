@@ -30,7 +30,10 @@ export type IconName =
   | 'wifi-off'
   | 'wifi'
   | 'download'
-  | 'reset';
+  | 'reset'
+  | 'arrow-left'
+  | 'terminal'
+  | 'code';
 
 const ICON_PATHS: Readonly<Record<IconName, string>> = {
   'receipt-mark':
@@ -87,6 +90,12 @@ const ICON_PATHS: Readonly<Record<IconName, string>> = {
     '<path d="M8 2.5v7.5M5 7.25l3 3 3-3M2.5 11v1.75c0 .7.55 1.25 1.25 1.25h8.5c.7 0 1.25-.55 1.25-1.25V11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
   reset:
     '<path d="M3.25 8a4.75 4.75 0 1 1 1.1 3.05M3.25 4.25V8H7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  'arrow-left':
+    '<path d="M12.5 8H3.75M7.25 4.25L3.5 8l3.75 3.75" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>',
+  terminal:
+    '<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M4.5 6.25L7 8.25l-2.5 2M8.25 10.25h3" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
+  code:
+    '<path d="M5.25 4.5L2 8l3.25 3.5M10.75 4.5L14 8l-3.25 3.5M9 3.25L7 12.75" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 
 export function icon(name: IconName, className = '', size = 16): string {

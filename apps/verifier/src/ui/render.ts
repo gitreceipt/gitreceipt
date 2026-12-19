@@ -1,3 +1,5 @@
+import type { ThemeName } from '@gitreceipt/protocol';
+
 import { renderBarcodeSvg, renderSawtoothEdgeSvg, formatSnapshotCode } from '../lib/barcode.js';
 import {
   buildBlockstreamBlockUrl,
@@ -17,22 +19,36 @@ import {
   buildSnapshotRecordMerkleTrace,
   type RecordMerkleTrace,
 } from '../lib/merkle-view.js';
+import {
+  AI_AGENT_PROMPT,
+  CLI_QUICKSTART_COMMANDS,
+  FIVE_LAYER_PROOF_CHAIN,
+  LLMS_INSTALL_RAW_URL,
+  LLMS_INSTALL_SHA256,
+  PROTOCOL_V02_URL,
+  SECONDARY_CLI_COMMANDS,
+  WORKFLOW_COMPARISON_ROWS,
+} from '../lib/quickstart.js';
+import { renderLiveThemeSpecimen, THEME_SPECIMENS } from '../lib/specimen.js';
 import { deduplicateWarnings } from '../lib/warnings.js';
 import type {
   LoadedArtifact,
   OverallGrade,
   StepId,
+  VerificationReport,
   VerificationSessionResult,
   VerificationStepUpdate,
-  VerificationReport,
 } from '../types/verifier-contract.js';
 
 export type ThemeMode = 'light' | 'dark';
 export type RecordFilterMode = 'all' | 'receipt' | 'archived' | 'gone';
+export type QuickstartTrack = 'cli' | 'agent';
 
 export interface AppState {
   readonly theme: ThemeMode;
   readonly offline: boolean;
+  readonly activeTrack: QuickstartTrack;
+  readonly specimenTheme: ThemeName;
   readonly loginInput: string;
   readonly status: 'idle' | 'loading' | 'verifying' | 'ready';
   readonly loadingMessage: string;
@@ -152,20 +168,37 @@ function stepIconName(
   }
 }
 
+function isReportView(state: AppState): boolean {
+  return !(state.status === 'idle' || (state.status === 'loading' && !state.activeArtifact));
+}
+
 function renderMasthead(state: AppState): string {
-  const showQuickLookup = state.status !== 'idle';
+  const inReport = isReportView(state);
   return `
     <header class="masthead">
       <div class="masthead-inner">
-        <button type="button" class="brand-link" data-action="go-home" aria-label="GitReceipt Verifier home">
-          ${icon('receipt-mark', '', 18)}
-          <span class="brand-name">GITRECEIPT</span>
-          <span class="brand-sep" aria-hidden="true">/</span>
-          <span class="brand-role">Verifier</span>
-        </button>
+        <div class="masthead-left">
+          <button type="button" class="brand-link" data-action="go-home" aria-label="GitReceipt overview">
+            ${icon('receipt-mark', '', 18)}
+            <span class="brand-name">GITRECEIPT</span>
+          </button>
+          ${
+            inReport
+              ? `<button type="button" class="overview-back-btn" data-action="go-home">
+                  ${icon('arrow-left', '', 14)}
+                  <span>Overview</span>
+                </button>`
+              : `<nav class="masthead-nav" aria-label="Primary navigation">
+                  <a class="nav-link" href="#overview-hero">Overview</a>
+                  <a class="nav-link" href="#verify-workbench" data-action="scroll-verify">Verify</a>
+                  <a class="nav-link" href="#protocol-chain">Protocol</a>
+                  <button type="button" class="nav-link is-mono" data-action="jump-agent-spec">llms-install.md</button>
+                </nav>`
+          }
+        </div>
         <div class="masthead-controls">
           ${
-            showQuickLookup
+            inReport
               ? `<form class="toolbar-quick-form" data-form="quick-lookup" aria-label="Verify another GitHub login">
                   <label class="sr-only" for="quick-login-input">GitHub username</label>
                   <input
@@ -222,25 +255,172 @@ function renderErrorBanner(error: string): string {
   `;
 }
 
-function renderIntake(state: AppState): string {
+function renderQuickstartBox(state: AppState): string {
+  const isCli = state.activeTrack === 'cli';
+  const copyBtn = (key: string, label: string, value: string): string => `
+    <button
+      type="button"
+      class="copy-btn"
+      data-action="copy-text"
+      data-copy-key="${escapeHtml(key)}"
+      data-copy-value="${escapeHtml(value)}"
+      aria-label="${escapeHtml(label)}"
+    >
+      ${icon(state.copiedKey === key ? 'check' : 'copy', '', 11)}
+      <span>${state.copiedKey === key ? 'Copied' : 'Copy'}</span>
+    </button>
+  `;
+
+  return `
+    <div id="quickstart-tabs" class="quickstart-box">
+      <div class="tablist-bar" role="tablist" aria-label="Quickstart track" data-tablist="quickstart">
+        <button
+          id="tab-track-cli"
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="${isCli ? 'true' : 'false'}"
+          aria-controls="panel-track-cli"
+          tabindex="${isCli ? '0' : '-1'}"
+          data-action="set-track"
+          data-track="cli"
+        >
+          ${icon('terminal', '', 14)}
+          <span>Traditional Dev (CLI)</span>
+        </button>
+        <button
+          id="tab-track-agent"
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="${!isCli ? 'true' : 'false'}"
+          aria-controls="panel-track-agent"
+          tabindex="${!isCli ? '0' : '-1'}"
+          data-action="set-track"
+          data-track="agent"
+        >
+          ${icon('code', '', 14)}
+          <span>AI Agent (llms-install.md)</span>
+        </button>
+      </div>
+
+      ${
+        isCli
+          ? `<div id="panel-track-cli" class="tab-panel" role="tabpanel" aria-labelledby="tab-track-cli">
+              <div class="code-frame">
+                <div class="code-frame-bar">
+                  <span>3-step profile setup · Node &gt;= 22.22.2</span>
+                  ${copyBtn('cli-install', 'Copy 3-step CLI install commands', CLI_QUICKSTART_COMMANDS)}
+                </div>
+                <pre class="code-block"><code>${escapeHtml(CLI_QUICKSTART_COMMANDS)}</code></pre>
+              </div>
+              <div class="secondary-cli-list" aria-label="Secondary CLI commands">
+                ${SECONDARY_CLI_COMMANDS.map(
+                  (row) => `
+                  <div class="secondary-cli-row">
+                    <code class="secondary-cli-cmd">${escapeHtml(row.cmd)}</code>
+                    <span class="secondary-cli-desc">${escapeHtml(row.desc)}</span>
+                  </div>
+                `,
+                ).join('')}
+              </div>
+              <div class="micro-trust-strip">
+                <span>Zero PAT · Orphan gitreceipt-data branch · Atomic never-overwrite</span>
+              </div>
+            </div>`
+          : `<div id="panel-track-agent" class="tab-panel" role="tabpanel" aria-labelledby="tab-track-agent">
+              <div class="code-frame">
+                <div class="code-frame-bar">
+                  <span>Prompt for Claude Code · Cursor · Codex · Antigravity</span>
+                  ${copyBtn('agent-prompt', 'Copy AI Agent installation prompt', AI_AGENT_PROMPT)}
+                </div>
+                <pre class="prompt-block">${escapeHtml(AI_AGENT_PROMPT)}</pre>
+              </div>
+              <div class="sha-row">
+                <div class="sha-row-main">
+                  <span class="sha-label">Document-SHA256</span>
+                  <code class="sha-value">${LLMS_INSTALL_SHA256}</code>
+                </div>
+                ${copyBtn('llms-sha256', 'Copy Document-SHA256', LLMS_INSTALL_SHA256)}
+              </div>
+              <div class="micro-trust-strip">
+                <span>ZERO PAT · SHA-PINNED WORKFLOW · IDEMPOTENT --yes · 12 JSON SCHEMAS</span>
+                <span>
+                  <a href="./llms.txt">llms.txt</a> ·
+                  <a href="${LLMS_INSTALL_RAW_URL}" target="_blank" rel="noopener noreferrer">llms-install.md ${icon('external', '', 11)}</a>
+                </span>
+              </div>
+            </div>`
+      }
+    </div>
+  `;
+}
+
+function renderSpecimenColumn(state: AppState): string {
+  const rendered = renderLiveThemeSpecimen(state.specimenTheme);
+  const svgMarkup = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
+  const activeMeta =
+    THEME_SPECIMENS.find((m) => m.theme === state.specimenTheme) ?? THEME_SPECIMENS[0]!;
+
+  return `
+    <div class="specimen-box" aria-label="Interactive static SVG theme specimen">
+      <div class="specimen-bar">
+        <div class="specimen-tabs" role="tablist" aria-label="Card theme preview" data-tablist="specimen">
+          ${THEME_SPECIMENS.map((item) => {
+            const selected = item.theme === state.specimenTheme;
+            return `
+              <button
+                id="tab-theme-${item.theme}"
+                type="button"
+                class="specimen-tab"
+                role="tab"
+                aria-selected="${selected ? 'true' : 'false'}"
+                aria-controls="specimen-panel"
+                tabindex="${selected ? '0' : '-1'}"
+                data-action="set-specimen-theme"
+                data-theme-name="${item.theme}"
+              >
+                ${escapeHtml(item.label)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <span class="specimen-live-tag">Live SVG · ${state.theme}</span>
+      </div>
+      <div
+        id="specimen-panel"
+        class="specimen-stage ${activeMeta.widthHint === 'wide' ? 'is-wide' : ''}"
+        role="tabpanel"
+        aria-labelledby="tab-theme-${activeMeta.theme}"
+      >
+        <div class="specimen-svg-host">
+          ${svgMarkup}
+        </div>
+      </div>
+      <div class="specimen-footer">
+        <span>theme: ${escapeHtml(activeMeta.theme)} · BTC #928,412 · 3/4 GPG</span>
+        <span>${escapeHtml(activeMeta.caption)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderVerifyWorkbench(state: AppState): string {
   const previewLogin = state.loginInput.trim().replace(/^@/, '') || '<login>';
   const isBusy = state.status === 'loading';
 
   return `
-    <section class="intake-wrap" aria-labelledby="intake-heading">
-      ${state.error ? renderErrorBanner(state.error) : ''}
-      <div class="intake-header">
-        <h1 id="intake-heading" class="intake-title">Verify a GitReceipt snapshot</h1>
-        <p class="intake-lead">
-          Inspect Sigstore signatures, Rekor transparency logs, RFC 6962 Merkle proofs, Bitcoin OpenTimestamps anchors, and GitHub web-flow commit receipts — computed locally in your browser with zero backend.
-        </p>
+    <section id="verify-workbench" class="intake-wrap" aria-labelledby="workbench-heading">
+      <div class="section-head">
+        <h2 id="workbench-heading" class="section-title">Live zero-backend verifier</h2>
+        <span class="section-meta">Web Worker · WebCrypto · Offline capable · Bundled trust roots</span>
       </div>
 
       <div class="intake-grid">
         <div class="intake-pane">
-          <h2 class="pane-heading">${icon('search', '', 15)} Load from GitHub</h2>
+          <h3 class="pane-heading">${icon('search', '', 15)} Load from GitHub</h3>
           <p class="pane-desc">
-            Enter a GitHub username to fetch the public snapshot from their <span class="mono">gitreceipt-data</span> branch.
+            Enter a GitHub username to fetch and verify the public snapshot from their <span class="mono">gitreceipt-data</span> orphan branch.
           </p>
           <form class="lookup-form" data-form="intake-lookup">
             <label class="sr-only" for="github-login-input">GitHub username</label>
@@ -267,7 +447,7 @@ function renderIntake(state: AppState): string {
           </p>
 
           <div class="sample-row">
-            <span class="sample-caption">No handle handy? Inspect a synthetic v0.2 ledger:</span>
+            <span class="sample-caption">Inspect a complete v0.2 ledger with Merkle path drill-down:</span>
             <button type="button" class="btn-secondary" data-action="load-sample" ${isBusy ? 'disabled' : ''}>
               Load sample snapshot
             </button>
@@ -275,7 +455,7 @@ function renderIntake(state: AppState): string {
         </div>
 
         <div class="intake-pane">
-          <h2 class="pane-heading">${icon('upload', '', 15)} Verify an offline file</h2>
+          <h3 class="pane-heading">${icon('upload', '', 15)} Verify an offline file</h3>
           <p class="pane-desc">
             Drop or choose a downloaded <span class="mono">snapshot-bundle.json</span> or CLI single-record export. Files never leave your device.
           </p>
@@ -296,22 +476,128 @@ function renderIntake(state: AppState): string {
           </div>
         </div>
       </div>
+    </section>
+  `;
+}
 
-      <div class="guarantee-strip" aria-label="Verification guarantees">
-        <div class="guarantee-cell">
-          <h3 class="guarantee-label">Browser Web Worker</h3>
-          <p class="guarantee-text">All signature, Merkle, PoW, and GPG checks run in a dedicated local worker using WebCrypto.</p>
+function renderProofChainSection(): string {
+  return `
+    <section id="protocol-chain" aria-labelledby="proof-chain-heading">
+      <div class="section-head">
+        <h2 id="proof-chain-heading" class="section-title">5-layer cryptographic proof chain</h2>
+        <span class="section-meta">Protocol v0.2 · zero-server static verification</span>
+      </div>
+      <div class="proof-chain-ledger">
+        ${FIVE_LAYER_PROOF_CHAIN.map(
+          (layer) => `
+          <article class="proof-layer-cell">
+            <span class="proof-layer-num">${escapeHtml(layer.num)}</span>
+            <h3 class="proof-layer-name">${escapeHtml(layer.name)}</h3>
+            <p class="proof-layer-mech">${escapeHtml(layer.mechanism)}</p>
+            <p class="proof-layer-detail">${escapeHtml(layer.detail)}</p>
+          </article>
+        `,
+        ).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderScopeAndComparison(): string {
+  return `
+    <section aria-labelledby="scope-heading">
+      <div class="section-head">
+        <h2 id="scope-heading" class="section-title">Honest claim scope &amp; explicit non-goals</h2>
+        <span class="section-meta">claimScope: snapshot_membership</span>
+      </div>
+      <div class="scope-grid">
+        <div class="scope-pane">
+          <h3 class="scope-pane-title">${icon('check-circle', '', 15)} What a verified receipt proves</h3>
+          <ul class="scope-list">
+            <li>Each displayed external PR record belongs to a Ledger Head signed on an official GitHub-hosted collector run via Sigstore OIDC.</li>
+            <li>Every record's RFC 8785 canonical statement matches the RFC 6962 Merkle root committed in <span class="mono">head.json</span> alongside manifest, index, and tombstones.</li>
+            <li>When Bitcoin-anchored, the Ledger Head existed no later than the confirmed Bitcoin block height verified by 80-byte PoW and ≥2 explorers.</li>
+            <li>When a GitHub <span class="mono">web-flow</span> receipt is present, GitHub's GPG key signed the exact SHA-1 merge commit object.</li>
+          </ul>
         </div>
-        <div class="guarantee-cell">
-          <h3 class="guarantee-label">Bundled Trust Roots</h3>
-          <p class="guarantee-text">Sigstore roots, collector policy, and GitHub web-flow keys are compiled in — never read from untrusted files.</p>
-        </div>
-        <div class="guarantee-cell">
-          <h3 class="guarantee-label">Honest Scope</h3>
-          <p class="guarantee-text">Verification proves that records belong to a signed snapshot; it is never a claim of completeness.</p>
+        <div class="scope-pane">
+          <h3 class="scope-pane-title">${icon('info', '', 15)} Explicit non-goals &amp; boundaries</h3>
+          <ul class="scope-list">
+            <li><strong>Not a claim of completeness:</strong> a snapshot proves inclusion of captured PRs, never that a contributor had no other PRs or retractions.</li>
+            <li><strong>No arbitrary grades or vanity totals:</strong> primary metric is strictly <em>External Merged PRs</em>; optional stats are labeled unsigned.</li>
+            <li><strong>Unavailable ≠ deleted:</strong> upstream repositories marked <span class="mono">unavailable</span> may be private, renamed, DMCA-blocked, or deleted.</li>
+            <li><strong>Historical backfill honesty:</strong> PRs merged before installation carry <span class="mono">BACKFILLED_RECORD</span> noting capture time vs merge time.</li>
+          </ul>
         </div>
       </div>
     </section>
+
+    <section aria-labelledby="workflow-compare-heading">
+      <div class="section-head">
+        <h2 id="workflow-compare-heading" class="section-title">Two workflows, one verifiable ledger</h2>
+        <span class="section-meta">Same SHA-pinned workflow · same orphan gitreceipt-data branch</span>
+      </div>
+      <div class="gh-box">
+        <div class="compare-table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">Stage</th>
+                <th scope="col">Traditional CLI Developer</th>
+                <th scope="col">AI Coding Agent</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${WORKFLOW_COMPARISON_ROWS.map(
+                (row) => `
+                <tr>
+                  <th scope="row">${escapeHtml(row.aspect)}</th>
+                  <td data-label="Traditional CLI">${escapeHtml(row.cli)}</td>
+                  <td data-label="AI Coding Agent">${escapeHtml(row.agent)}</td>
+                </tr>
+              `,
+              ).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="benchmark-bar">
+          <span>Measured v0.2 verification throughput (500 PRs + 500 RSA-4096 GPG receipts)</span>
+          <span class="benchmark-strong">540 ms in-browser (Web Worker) · 148 ms in Node</span>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderOverview(state: AppState): string {
+  const isBusy = state.status === 'loading';
+  return `
+    <div class="home-stack">
+      ${state.error ? renderErrorBanner(state.error) : ''}
+      <section id="overview-hero" class="hero-grid" aria-labelledby="hero-heading">
+        <div class="hero-left">
+          <p class="hero-eyebrow">STATIC · ZERO-PAT · CRYPTOGRAPHICALLY VERIFIABLE</p>
+          <h1 id="hero-heading" class="hero-headline">Verifiable receipts for your external GitHub PRs.</h1>
+          <p class="hero-sub">
+            Generate self-contained light &amp; dark SVG cards for your GitHub Profile README on an isolated orphan branch — backed by Sigstore OIDC, RFC 6962 Merkle proofs, Bitcoin OpenTimestamps, and GitHub web-flow GPG receipts.
+          </p>
+          ${renderQuickstartBox(state)}
+          <div class="hero-actions">
+            <button type="button" class="btn-primary" data-action="scroll-verify" ${isBusy ? 'disabled' : ''}>
+              Verify a snapshot
+            </button>
+            <button type="button" class="btn-secondary" data-action="load-sample" ${isBusy ? 'disabled' : ''}>
+              Inspect live sample
+            </button>
+          </div>
+        </div>
+        ${renderSpecimenColumn(state)}
+      </section>
+
+      ${renderVerifyWorkbench(state)}
+      ${renderProofChainSection()}
+      ${renderScopeAndComparison()}
+    </div>
   `;
 }
 
@@ -324,7 +610,9 @@ function renderReceiptSlip(state: AppState): string {
 
   const login =
     session?.contributorLogin ??
-    (state.activeArtifact?.kind === 'snapshot' ? state.activeArtifact.login ?? state.activeArtifact.raw.manifest.contributor.login : 'checking');
+    (state.activeArtifact?.kind === 'snapshot'
+      ? state.activeArtifact.login ?? state.activeArtifact.raw.manifest.contributor.login
+      : 'checking');
   const headSeq = report?.ledger.headSeq ?? null;
   const headDigest = session?.headDigest ?? '';
   const totalRecords =
@@ -643,10 +931,7 @@ function renderMerkleTraceHtml(trace: RecordMerkleTrace | null, copiedKey: strin
   `;
 }
 
-function renderRecordDrawer(
-  state: AppState,
-  recReport: VerificationReport,
-): string {
+function renderRecordDrawer(state: AppState, recReport: VerificationReport): string {
   const session = state.session!;
   const meta = session.recordMetaById[recReport.recordId];
   const prUrl =
@@ -947,10 +1232,14 @@ export function renderApp(state: AppState): string {
   return `
     ${renderMasthead(state)}
     <main id="main-content" class="page-shell">
-      ${state.status === 'idle' || (state.status === 'loading' && !state.activeArtifact) ? renderIntake(state) : renderWorkspace(state)}
+      ${isReportView(state) ? renderWorkspace(state) : renderOverview(state)}
     </main>
     <footer class="page-footer">
-      <span>GitReceipt Verifier · Static client-side verification · Zero analytics · Zero server storage</span>
+      <div class="footer-links">
+        <span>GitReceipt · Static client-side verification · Zero analytics · Zero server storage</span>
+        <a class="mono" href="./llms.txt">llms.txt</a>
+        <a class="mono" href="${PROTOCOL_V02_URL}" target="_blank" rel="noopener noreferrer">protocol-v0.2.md</a>
+      </div>
       <span class="mono">${state.session?.engineMode === 'mock-local' ? 'Demo preview · synthetic showcase' : 'Engine: @gitreceipt/verifier-web (WebCrypto)'}</span>
     </footer>
     ${

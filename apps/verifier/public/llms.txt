@@ -1,0 +1,43 @@
+# GitReceipt
+
+> Static, zero-PAT, cryptographically verifiable external GitHub Pull Request receipts backed by Sigstore OIDC, RFC 6962 Merkle trees, Bitcoin OpenTimestamps, and GitHub web-flow GPG commit receipts.
+
+## AI Agent Installation Protocol
+
+Follow the canonical deterministic installation guide before making any edits to a user's GitHub profile repository (`<login>/<login>`):
+
+- Canonical install protocol (`v0.2.0`): https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
+- Repository page: https://github.com/gitreceipt/gitreceipt/blob/main/docs/llms-install.md
+- Pinned `Document-SHA256` (canonical body below header block): `209ced310073ea7694b236965cd99a55182743308122786f3e6532cd453bddcd`
+
+### Hard Guardrails (Never Violate)
+
+- **Zero PAT / Zero Secrets**: Never ask for a Personal Access Token or add `secrets:` blocks. Uses built-in `GITHUB_TOKEN` + Actions OIDC (`id-token: write`).
+- **SHA-Pinned Official Workflow**: Never point `jobs.sync.uses` outside `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`.
+- **Zero Data Pollution on `main`**: Never commit `cards/`, `ledger/`, `proofs/`, `*.svg`, `*.ots`, or `snapshot-bundle.json` to `main` or `master`; all artifacts live strictly on orphan branch `gitreceipt-data`.
+- **Least Privilege**: Only `contents: write` and `id-token: write`. Never request `actions: write` or `write-all`.
+- **Idempotent Setup**: Prefer `npx gitreceipt@0.2.0 init --yes --theme=receipt`, followed by `npx gitreceipt@0.2.0 doctor`.
+
+## CLI Reference (`gitreceipt@0.2.0`)
+
+- `npx gitreceipt@0.2.0 init [--yes] [--theme=receipt|github|emission|rail] [--min-stars=N] [--top-repos=N] [--show-stats] [--no-origin-receipt]`
+- `npx gitreceipt@0.2.0 doctor [--offline]`
+- `npx gitreceipt@0.2.0 verify <username | snapshot-bundle.json | export.json | dir> [--offline] [--json]`
+- `npx gitreceipt@0.2.0 export <recordId> [--out file.json]`
+- `npx gitreceipt@0.2.0 archive`
+- `npx gitreceipt@0.2.0 retract <recordId> --reason <user_request|privacy|upstream_takedown>`
+
+## Themes (Light & Dark Static Zero-JS SVGs)
+
+- `receipt` (default, 348px): Archival thermal-paper slip with sawtooth contour, crimson/coral attestation stamp, BTC anchor mark, and Code-128 barcode.
+- `github` (780px): Native GitHub Primer 6px Box with counter capsule, merge Octicon, and Linguist language dots.
+- `emission` (780px): Calibrated laboratory spectrogram with 12px-grid-snapped proportional language emission lines.
+- `rail` (780px): Borderless Swiss-grid split ledger anchored by matched 1.5px architectural rules.
+
+## Browser Verifier & Documentation
+
+- Zero-backend browser verifier: `https://gitreceipt.github.io/gitreceipt/?u=<login>`
+- Protocol v0.2 specification: https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md
+- Design system (`DESIGN.md`): https://github.com/gitreceipt/gitreceipt/blob/main/DESIGN.md
+- Performance telemetry: 500 external merged PRs + 500 RSA-4096 GPG receipts verified in 540 ms in-browser (Web Worker) / 148 ms in Node.
+- Honest claim scope: Verification proves membership in a signed snapshot (`snapshot_membership`); it is never a claim of completeness of all pull requests.

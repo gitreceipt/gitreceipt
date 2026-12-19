@@ -47,6 +47,14 @@ export function isValidGitHubLogin(login: string): boolean {
   return /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(login);
 }
 
+export function parseUrlUserParam(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const raw = params.get('u');
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^@/, '');
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export function buildRawSnapshotUrls(login: string): {
   readonly base: string;
   readonly snapshotBundle: string;
