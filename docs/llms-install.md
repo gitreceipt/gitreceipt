@@ -1,9 +1,9 @@
 # GitReceipt AI Agent Installation Protocol (`llms-install.md`)
 
-> **Document-Version:** `0.1.0` (`v0.1-lite`, Stage 2 / P1)
+> **Document-Version:** `0.1.0` (`v0.2-full-proof`, Stage 3 / P2)
 > **Canonical-Repository:** `https://github.com/gitreceipt/gitreceipt`
 > **Release-Tag:** `v0.1.0`
-> **Document-SHA256:** `705bd5a5430bdcd7cb96885c9f228644a6d7ae4645b5c8506d206e925604771c`
+> **Document-SHA256:** `a395cc77e7206901748fcbc0077d0ed635ed3bd571b7ddcb29443de01265a9d7`
 > **Integrity Note:** `Document-SHA256` is the SHA-256 hex digest of the canonical body below this metadata header block, stamped and verified via `node scripts/release.mjs stamp-llms --version v0.1.0 --check`. The copy hosted at `https://gitreceipt.dev/llms-install.md` MUST match the exact SHA-256 of `docs/llms-install.md` in signed git tag `v0.1.0`.
 
 This document is a deterministic, zero-ambiguity installation protocol for AI coding assistants (Claude Code, Cursor, Codex, etc.) configuring **GitReceipt** in a user's GitHub profile repository.
@@ -52,8 +52,8 @@ You MUST obey every guardrail below without exception:
   - NEVER replace a pinned 40-character release commit SHA with a mutable branch like `@main`.
   - ALWAYS preserve the trailing `# v0.1.0` version comment on the `uses:` line (required for Dependabot compatibility).
 - **NO data files on `main` (or `master`):**
-  - NEVER create `cards/`, `ledger/`, `*.svg`, `manifest.json`, `index.json`, or `snapshot-bundle.json` on the default branch.
-  - All SVG cards, signed Ledger Heads, and offline snapshot bundles are written exclusively by `github-actions[bot]` to the orphan branch `gitreceipt-data`.
+  - NEVER create `cards/`, `ledger/`, `proofs/`, `*.svg`, `*.ots`, `manifest.json`, `index.json`, or `snapshot-bundle.json` on the default branch.
+  - All SVG cards, signed Ledger Heads, OpenTimestamps proofs, `web-flow` receipts, and offline snapshot bundles are written exclusively by `github-actions[bot]` to the orphan branch `gitreceipt-data`.
 - **NO `actions: write` or `write-all` permissions:**
   - `.github/workflows/gitreceipt.yml` MUST request ONLY:
     - `contents: write`
@@ -81,6 +81,7 @@ Optional user-requested flags (only include if requested by the user):
 - `--no-exclude-self-merged` (default excludes self-merged PRs from card display)
 - `--exclude-repo-ids=<id1,id2>` (comma-separated numeric repository IDs)
 - `--show-stats` (displays unsigned merge rate & median merge time with explicit unsigned label; default: `false`)
+- `--no-origin-receipt` (skip collecting GitHub `web-flow` GPG commit receipts into `ledger/receipts/*.json`; default collects them)
 - `--no-readme` (skip editing `README.md`)
 - `--dependabot` (explicitly opt into `.github/dependabot.yml` for weekly `github-actions` updates)
 
@@ -136,7 +137,7 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
     <img alt="GitReceipt external merged PRs summary for <owner>" src="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-light.svg" />
   </picture>
 </a>
-<p><sub><a href="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/ledger/snapshot-bundle.json">Download offline snapshot</a></sub></p>
+<p><sub><a href="https://gitreceipt.github.io/gitreceipt/?u=<owner>">Verify this receipt</a> · <a href="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/ledger/snapshot-bundle.json">Download offline snapshot</a></sub></p>
 <!-- GITRECEIPT:END -->
 ```
 
@@ -183,8 +184,8 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
 
 4. **Optional offline retention & management commands (Node.js >= 22.22.2):**
    - Download & triple-hash-verify local `.diff` archives outside GitHub: `npx gitreceipt@0.1.0 archive`
-   - Export a self-contained single-record offline proof JSON: `npx gitreceipt@0.1.0 export <recordId> --out proof.json`
-   - Verify a downloaded `snapshot-bundle.json` or exported proof completely offline: `npx gitreceipt@0.1.0 verify snapshot-bundle.json`
+   - Export a self-contained single-record offline proof JSON (including Head `.ots` proof and `web-flow` receipt when present): `npx gitreceipt@0.1.0 export <recordId> --out proof.json`
+   - Verify a downloaded `snapshot-bundle.json` or exported proof completely offline (no Bitcoin explorer lookups): `npx gitreceipt@0.1.0 verify snapshot-bundle.json --offline`
    - Retract a record via pending tombstone: `npx gitreceipt@0.1.0 retract <recordId> --reason=privacy`
 
 ---
