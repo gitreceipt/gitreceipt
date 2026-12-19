@@ -271,8 +271,10 @@ export async function verifyLedgerHeadBundle(
           sigStatus = 'historical_valid';
         }
       } else if (algoResult === 'rejected_deprecated_algo') {
-        sigStatus = 'rejected_deprecated_algo';
-        sigFailureReason = 'rejected_deprecated_algo';
+        if (sigStatus !== 'fail') {
+          sigStatus = 'rejected_deprecated_algo';
+        }
+        sigFailureReason ??= 'rejected_deprecated_algo';
         warnings.push(`SIGNATURE_ALGORITHM_REJECTED:${algo}`);
       } else if (algoResult === 'fail') {
         sigStatus = 'fail';

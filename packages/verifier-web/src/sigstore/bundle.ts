@@ -28,6 +28,7 @@ export const IN_TOTO_DSSE_PAYLOAD_TYPE = 'application/vnd.in-toto+json' as const
 
 const MAX_TLOG_ENTRIES = 32;
 const MAX_TSA_TIMESTAMPS = 32;
+const MAX_INCLUSION_PROOF_HASHES = 64;
 
 export interface BundleCryptoVerificationSuccess {
   readonly ok: true;
@@ -121,6 +122,9 @@ function parseTLogEntry(raw: unknown): ParsedTLogEntry {
     const hashesRaw = ip['hashes'];
     if (!Array.isArray(hashesRaw)) {
       throw new Error('Invalid tlog entry: missing inclusionProof.hashes');
+    }
+    if (hashesRaw.length > MAX_INCLUSION_PROOF_HASHES) {
+      throw new Error(`too many inclusion proof hashes (max ${MAX_INCLUSION_PROOF_HASHES})`);
     }
     const hashes = hashesRaw.map((h) => {
       if (typeof h !== 'string') {
@@ -225,22 +229,30 @@ export async function defaultVerifySigstoreBundleWeb(params: {
       };
     }
 
-    // Must be single Fulcio leaf certificate (bundle v0.3)
-    if (!isRecord(vm['certificate']) || typeof vm['certificate']['rawBytes'] !== 'string') {
-      const detected =
-        vm['publicKey'] !== undefined
-          ? 'publicKey'
-          : vm['x509CertificateChain'] !== undefined
-            ? 'x509CertificateChain'
-            : 'missing';
+    // Must be single Fulcio leaf certificate ONLY (reject ambiguous oneof fields per assertBundleLatest)
+    if (vm['publicKey'] !== undefined || vm['x509CertificateChain'] !== undefined) {
       return {
         ok: false,
-        reason: `Expected Fulcio leaf certificate verification material, got "${detected}"`,
+        reason: 'Ambiguous Sigstore verificationMaterial: multiple content fields present',
+        trustedRootMeta: trustedRoot.meta,
+      };
+    }
+    if (!isRecord(vm['certificate']) || typeof vm['certificate']['rawBytes'] !== 'string') {
+      return {
+        ok: false,
+        reason: 'Expected Fulcio leaf certificate verification material, got "missing"',
         trustedRootMeta: trustedRoot.meta,
       };
     }
 
-    // Must be DSSE envelope
+    // Must be DSSE envelope ONLY (reject ambiguous messageSignature + dsseEnvelope)
+    if (rawBundle['messageSignature'] !== undefined) {
+      return {
+        ok: false,
+        reason: 'Ambiguous Sigstore bundle content: both dsseEnvelope and messageSignature present',
+        trustedRootMeta: trustedRoot.meta,
+      };
+    }
     const dsseEnv = rawBundle['dsseEnvelope'];
     if (!isRecord(dsseEnv)) {
       return {
@@ -267,13 +279,13 @@ export async function defaultVerifySigstoreBundleWeb(params: {
     const signatures = dsseEnv['signatures'];
     if (
       !Array.isArray(signatures) ||
-      signatures.length === 0 ||
+      signatures.length !== 1 ||
       !isRecord(signatures[0]) ||
       typeof signatures[0]['sig'] !== 'string'
     ) {
       return {
         ok: false,
-        reason: 'Sigstore bundle DSSE envelope is missing signature',
+        reason: 'Sigstore bundle DSSE envelope must contain exactly one signature',
         trustedRootMeta: trustedRoot.meta,
       };
     }
@@ -327,10 +339,18 @@ export async function defaultVerifySigstoreBundleWeb(params: {
         if (!/^\d+$/.test(entry.integratedTime)) {
           throw new Error('invalid tlog integratedTime');
         }
+        const sec = Number(entry.integratedTime);
+        if (!Number.isSafeInteger(sec) || sec <= 0) {
+          throw new Error('out-of-range tlog integratedTime');
+        }
+        const tsDate = new Date(sec * 1000);
+        if (Number.isNaN(tsDate.getTime())) {
+          throw new Error('invalid tlog integratedTime date');
+        }
         verifiedTimestamps.push({
           type: 'transparency-log',
           logId: entry.logId,
-          timestamp: new Date(Number(entry.integratedTime) * 1000),
+          timestamp: tsDate,
         });
       }
     }

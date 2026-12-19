@@ -40,6 +40,8 @@ export interface DsseSignatureTarget {
 const CHECKPOINT_SEPARATOR = '\n\n';
 const SIGNATURE_REGEX = /\u2014 (\S+) (\S+)\n/g;
 const MAX_CHECKPOINT_SIGNATURES = 100;
+const MAX_TREE_SIZE = (1n << 63n) - 1n;
+const MAX_INCLUSION_PROOF_HASHES = 64;
 const RFC6962_LEAF_HASH_PREFIX = new Uint8Array([0x00]);
 const RFC6962_NODE_HASH_PREFIX = new Uint8Array([0x01]);
 
@@ -102,10 +104,14 @@ function parseLogCheckpoint(note: string): ParsedLogCheckpoint {
     throw new Error('too few lines in checkpoint header');
   }
   const origin = lines[0]!;
-  if (!/^\d+$/.test(lines[1]!)) {
+  const logSizeText = lines[1]!;
+  if (logSizeText.length === 0 || logSizeText.length > 20 || !/^\d+$/.test(logSizeText)) {
     throw new Error('invalid checkpoint log size');
   }
-  const logSize = BigInt(lines[1]!);
+  const logSize = BigInt(logSizeText);
+  if (logSize < 0n || logSize > MAX_TREE_SIZE) {
+    throw new Error('checkpoint log size out of bounds');
+  }
   const logHash = base64ToBytes(lines[2]!);
   if (logHash.length !== 32) {
     throw new Error('invalid checkpoint root hash length');
@@ -185,12 +191,15 @@ function verifyMerkleInclusion(entry: ParsedTLogEntry, checkpoint: ParsedLogChec
   if (proof === null) {
     throw new Error('missing inclusion proof');
   }
-  if (!/^\d+$/.test(proof.logIndex)) {
+  if (proof.hashes.length > MAX_INCLUSION_PROOF_HASHES) {
+    throw new Error(`too many inclusion proof hashes (max ${MAX_INCLUSION_PROOF_HASHES})`);
+  }
+  if (proof.logIndex.length === 0 || proof.logIndex.length > 20 || !/^\d+$/.test(proof.logIndex)) {
     throw new Error('invalid inclusion proof log index');
   }
   const logIndex = BigInt(proof.logIndex);
   const treeSize = checkpoint.logSize;
-  if (logIndex < 0n || logIndex >= treeSize) {
+  if (logIndex < 0n || logIndex >= treeSize || treeSize > MAX_TREE_SIZE) {
     throw new Error(`invalid index: ${logIndex.toString()}`);
   }
   if (proof.treeSize !== '' && (!/^\d+$/.test(proof.treeSize) || BigInt(proof.treeSize) !== treeSize)) {

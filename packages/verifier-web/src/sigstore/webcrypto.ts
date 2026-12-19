@@ -7,9 +7,9 @@ const OID_EC_PUBLIC_KEY = '1.2.840.10045.2.1';
 const OID_PRIME256V1 = '1.2.840.10045.3.1.7';
 const OID_SECP384R1 = '1.3.132.0.34';
 const OID_SECP521R1 = '1.3.132.0.35';
-const OID_ED25519 = '1.3.101.112';
-const OID_RSA_ENCRYPTION = '1.2.840.113549.1.1.1';
-const OID_RSASSA_PSS = '1.2.840.113549.1.1.10';
+export const OID_ED25519 = '1.3.101.112';
+export const OID_RSA_ENCRYPTION = '1.2.840.113549.1.1.1';
+export const OID_RSASSA_PSS = '1.2.840.113549.1.1.10';
 
 export const ECDSA_SIGNATURE_ALGOS: Readonly<Record<string, HashAlgorithmName>> = {
   '1.2.840.10045.4.3.2': 'sha256',
@@ -50,8 +50,9 @@ export type ParsedPublicKeyInfo =
       readonly policyAlgorithm: 'rsa-sha256' | 'rsa-pss-sha256';
     };
 
-// Ed25519 field prime p = 2^255 - 19 and curve constant d = -121665/121666 mod p (RFC 8032 §5.1)
+// Ed25519 field prime p = 2^255 - 19, subgroup order L (RFC 8032 §5.1)
 const ED25519_P = (1n << 255n) - 19n;
+const ED25519_L = (1n << 252n) + 27742317777372353535851937790883648493n;
 
 function mod(a: bigint, m: bigint): bigint {
   const r = a % m;
@@ -112,7 +113,18 @@ export function isValidEd25519Point(encoded: Uint8Array): boolean {
 }
 
 export function isValidEd25519Signature(signature: Uint8Array): boolean {
-  return signature.length === 64 && isValidEd25519Point(signature.subarray(0, 32));
+  if (signature.length !== 64) {
+    return false;
+  }
+  if (!isValidEd25519Point(signature.subarray(0, 32))) {
+    return false;
+  }
+  // RFC 8032 §5.1.7: enforce canonical scalar S < L (little-endian bytes 32..63)
+  let s = 0n;
+  for (let i = 63; i >= 32; i -= 1) {
+    s = (s << 8n) | BigInt(signature[i]!);
+  }
+  return s < ED25519_L;
 }
 
 /**

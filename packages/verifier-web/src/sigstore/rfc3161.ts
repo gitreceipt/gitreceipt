@@ -2,6 +2,9 @@ import { constantTimeEqual, digestByName } from '../bytes.js';
 import { ASN1Node } from './asn1.js';
 import {
   ECDSA_SIGNATURE_ALGOS,
+  OID_ED25519,
+  OID_RSA_ENCRYPTION,
+  OID_RSASSA_PSS,
   RSA_SIGNATURE_ALGOS,
   SHA2_HASH_ALGOS,
   verifySignatureWebCrypto,
@@ -82,7 +85,10 @@ export class WebRFC3161Timestamp {
 
   private get tstInfoNode(): ASN1Node {
     const eContentWrapper = this.encapContentInfo.subs[1];
-    const octet = eContentWrapper?.subs[0];
+    if (eContentWrapper === undefined || !eContentWrapper.tag.isContextSpecific(0)) {
+      throw new Error('Invalid CMS TSTInfo eContent wrapper (expected [0])');
+    }
+    const octet = eContentWrapper.subs[0];
     if (octet === undefined || !octet.tag.isOctetString()) {
       throw new Error('Invalid CMS TSTInfo eContent');
     }
@@ -172,9 +178,13 @@ export class WebRFC3161Timestamp {
     return this.signerInfo.subs[this.signedAttrsIndex]!;
   }
 
-  get signatureHashAlgorithm(): HashAlgorithmName | undefined {
+  get signatureAlgorithmOid(): string | undefined {
     const sigAlgObj = this.signerInfo.subs[this.signedAttrsIndex + 1];
-    const oid = sigAlgObj?.subs[0]?.toOID();
+    return sigAlgObj?.subs[0]?.toOID();
+  }
+
+  get signatureHashAlgorithm(): HashAlgorithmName | undefined {
+    const oid = this.signatureAlgorithmOid;
     if (oid === undefined) {
       return undefined;
     }
@@ -209,35 +219,76 @@ export class WebRFC3161Timestamp {
       throw new Error('message imprint does not match artifact');
     }
 
-    // 2. Verify CMS contentType and messageDigest signed attributes match TSTInfo
-    const contentTypeAttr = this.signedAttrsNode.subs.find(
+    // 2. Verify CMS contentType and messageDigest signed attributes (unique, single-valued SET)
+    const contentTypeAttrs = this.signedAttrsNode.subs.filter(
       (attr) => attr.subs[0]?.tag.isOID() && attr.subs[0].toOID() === OID_PKCS9_CONTENT_TYPE_ATTR,
     );
-    const signedContentTypeOid = contentTypeAttr?.subs[1]?.subs[0]?.toOID();
-    if (signedContentTypeOid !== OID_PKCS9_CONTENT_TYPE_TSTINFO) {
+    if (contentTypeAttrs.length !== 1) {
+      throw new Error('CMS SignerInfo must contain exactly one contentType attribute');
+    }
+    const ctSet = contentTypeAttrs[0]!.subs[1];
+    if (ctSet === undefined || !ctSet.tag.isSet() || ctSet.subs.length !== 1) {
+      throw new Error('Invalid CMS contentType attribute value set');
+    }
+    if (ctSet.subs[0]!.toOID() !== OID_PKCS9_CONTENT_TYPE_TSTINFO) {
       throw new Error('CMS SignerInfo contentType attribute does not match TSTInfo');
     }
 
-    const msgDigestAttr = this.signedAttrsNode.subs.find(
+    const msgDigestAttrs = this.signedAttrsNode.subs.filter(
       (attr) => attr.subs[0]?.tag.isOID() && attr.subs[0].toOID() === OID_PKCS9_MESSAGE_DIGEST_KEY,
     );
-    const expectedDigest = msgDigestAttr?.subs[1]?.subs[0]?.value;
-    if (expectedDigest === undefined) {
-      throw new Error('CMS SignerInfo missing messageDigest attribute');
+    if (msgDigestAttrs.length !== 1) {
+      throw new Error('CMS SignerInfo must contain exactly one messageDigest attribute');
     }
+    const mdSet = msgDigestAttrs[0]!.subs[1];
+    if (
+      mdSet === undefined ||
+      !mdSet.tag.isSet() ||
+      mdSet.subs.length !== 1 ||
+      !mdSet.subs[0]!.tag.isOctetString()
+    ) {
+      throw new Error('Invalid CMS messageDigest attribute value');
+    }
+    const expectedDigest = mdSet.subs[0]!.value;
     const tstInfoDigest = digestByName(this.signerDigestAlgorithm, this.tstInfoNode.toDER());
     if (!constantTimeEqual(tstInfoDigest, expectedDigest)) {
       throw new Error('signed data does not match tstInfo');
     }
 
-    // 3. Re-tag signedAttrs from IMPLICIT [0] (0xA0) to EXPLICIT SET OF (0x31) and verify signature
+    // 3. Validate CMS signatureAlgorithm family matches publicKey.kind and verify signature over SET-tagged signedAttrs
+    const sigAlgOid = this.signatureAlgorithmOid;
+    if (sigAlgOid === undefined) {
+      throw new Error('CMS SignerInfo missing signatureAlgorithm OID');
+    }
+
+    let hashAlgorithm: HashAlgorithmName | undefined;
+    if (publicKey.kind === 'ec') {
+      hashAlgorithm = ECDSA_SIGNATURE_ALGOS[sigAlgOid];
+      if (hashAlgorithm === undefined) {
+        throw new Error(`Unsupported ECDSA signatureAlgorithm OID in CMS: ${sigAlgOid}`);
+      }
+    } else if (publicKey.kind === 'ed25519') {
+      if (sigAlgOid !== OID_ED25519) {
+        throw new Error(`Mismatched Ed25519 signatureAlgorithm OID in CMS: ${sigAlgOid}`);
+      }
+    } else {
+      // RSA: allow explicit RSA_SIGNATURE_ALGOS, bare rsaEncryption (RFC 5652 -> signerDigestAlgorithm), or RSA-PSS
+      if (sigAlgOid === OID_RSA_ENCRYPTION || sigAlgOid === OID_RSASSA_PSS) {
+        hashAlgorithm = this.signerDigestAlgorithm;
+      } else {
+        hashAlgorithm = RSA_SIGNATURE_ALGOS[sigAlgOid];
+        if (hashAlgorithm === undefined) {
+          throw new Error(`Unsupported RSA signatureAlgorithm OID in CMS: ${sigAlgOid}`);
+        }
+      }
+    }
+
     const signedAttrsDer = this.signedAttrsNode.toDERWithTag(0x31);
-    const hashAlgorithm = this.signatureHashAlgorithm ?? this.signerDigestAlgorithm;
     const ok = await verifySignatureWebCrypto({
       data: signedAttrsDer,
       publicKey,
       signature: this.signatureValue,
-      hashAlgorithm,
+      ...(hashAlgorithm !== undefined ? { hashAlgorithm } : {}),
     });
     if (!ok) {
       throw new Error('RFC 3161 signature verification failed');

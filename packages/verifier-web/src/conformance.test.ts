@@ -287,11 +287,20 @@ describe('differential conformance: @gitreceipt/verifier-web vs @gitreceipt/veri
       bitcoinBlockHeight: CONFIRMED_TEST_HEIGHT,
       anchorConfirmed: true,
       now: FIXED_CLOCK,
-    });
+    } as any);
     expect(bypassAttempt.overallGrade).toBe('invalid');
     expect(bypassAttempt.ledger.headStatus).toBe('invalid_signature');
+    expect(bypassAttempt).toEqual(
+      await verifierNode.verifySnapshotBundle(snapshot, {
+        policy: revokedPolicy,
+        offline: true,
+        bitcoinBlockHeight: CONFIRMED_TEST_HEIGHT,
+        anchorConfirmed: true,
+        now: FIXED_CLOCK,
+      } as any),
+    );
 
-    // Orphan forged receipt in snapshot.receipts MUST fail closed
+    // Orphan forged receipt in snapshot.receipts MUST fail closed identically to verifier-node
     const orphanReceiptSnapshot = {
       ...v02Confirmed,
       receipts: [
@@ -312,6 +321,13 @@ describe('differential conformance: @gitreceipt/verifier-web vs @gitreceipt/veri
     });
     expect(orphanReport.overallGrade).toBe('invalid');
     expect(orphanReport.warnings).toContain('ORIGIN_RECEIPT_INVALID');
+    expect(orphanReport).toEqual(
+      await verifierNode.verifySnapshotBundle(orphanReceiptSnapshot, {
+        policy: sandboxPolicy,
+        fetch: confirmedFetch,
+        now: FIXED_CLOCK,
+      }),
+    );
 
     // Algorithm sunset before height -> historical_valid online, invalid offline
     const sunsetPolicy: AlgorithmPolicy = {
@@ -540,6 +556,33 @@ describe('differential conformance: @gitreceipt/verifier-web vs @gitreceipt/veri
       await verifyLedgerHeadWeb(headEnv, { policy: sandboxPolicy, now: FIXED_CLOCK }),
     ).toEqual(
       verifierNode.verifyLedgerHeadBundle(headEnv, { policy: sandboxPolicy, now: FIXED_CLOCK }),
+    );
+
+    // 10. Ambiguous Sigstore v0.3 bundles rejected identically by both verifiers
+    const twoSigHead = structuredClone(headEnv);
+    twoSigHead.bundle.dsseEnvelope.signatures.push(
+      structuredClone(twoSigHead.bundle.dsseEnvelope.signatures[0]),
+    );
+    expect((await verifyLedgerHeadWeb(twoSigHead, { policy: sandboxPolicy })).ok).toBe(false);
+    expect(verifierNode.verifyLedgerHeadBundle(twoSigHead, { policy: sandboxPolicy }).ok).toBe(
+      false,
+    );
+
+    const dualContentHead = structuredClone(headEnv);
+    dualContentHead.bundle.messageSignature = {
+      messageDigest: { algorithm: 'SHA2_256', digest: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' },
+      signature: 'AAAA',
+    };
+    expect((await verifyLedgerHeadWeb(dualContentHead, { policy: sandboxPolicy })).ok).toBe(false);
+    expect(
+      verifierNode.verifyLedgerHeadBundle(dualContentHead, { policy: sandboxPolicy }).ok,
+    ).toBe(false);
+
+    const dualVmHead = structuredClone(headEnv);
+    dualVmHead.bundle.verificationMaterial.publicKey = { hint: 'ambiguous' };
+    expect((await verifyLedgerHeadWeb(dualVmHead, { policy: sandboxPolicy })).ok).toBe(false);
+    expect(verifierNode.verifyLedgerHeadBundle(dualVmHead, { policy: sandboxPolicy }).ok).toBe(
+      false,
     );
   });
 

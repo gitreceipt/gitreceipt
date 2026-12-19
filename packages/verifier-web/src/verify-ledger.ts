@@ -64,7 +64,12 @@ export interface DiffVerificationResult {
   readonly note: string;
 }
 
-export interface VerifyLedgerOptions extends VerifyHeadOptions, VerifyTemporalAnchorOptions {
+export interface VerifyLedgerOptions
+  extends Omit<
+      VerifyHeadOptions,
+      'bitcoinBlockHeight' | 'anchorBitcoinBlockHeight' | 'anchorConfirmed'
+    >,
+    VerifyTemporalAnchorOptions {
   /** Optional locally pinned earlier Ledger Head envelope for rollback/shrinkage detection. */
   readonly pinnedHead?: LedgerHeadEnvelope;
 }

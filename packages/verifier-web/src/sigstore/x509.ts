@@ -2,6 +2,8 @@ import { concatBytes, constantTimeEqual, sha256 } from '../bytes.js';
 import { ASN1Node } from './asn1.js';
 import {
   ECDSA_SIGNATURE_ALGOS,
+  OID_ED25519,
+  OID_RSASSA_PSS,
   parseSpkiPublicKey,
   RSA_SIGNATURE_ALGOS,
   verifySignatureWebCrypto,
@@ -139,8 +141,12 @@ export class WebX509Certificate {
     return this.tbsField(6).toDER();
   }
 
+  get signatureAlgorithmOid(): string | undefined {
+    return this.root.subs[1]!.subs[0]?.toOID();
+  }
+
   get signatureHashAlgorithm(): HashAlgorithmName | undefined {
-    const oid = this.root.subs[1]!.subs[0]?.toOID();
+    const oid = this.signatureAlgorithmOid;
     if (oid === undefined) {
       return undefined;
     }
@@ -274,11 +280,41 @@ export class WebX509Certificate {
   }
 
   async verify(issuer?: WebX509Certificate): Promise<boolean> {
-    const verifierKey = issuer ? issuer.parsedPublicKey : this.parsedPublicKey;
-    const hashAlgorithm = this.signatureHashAlgorithm;
-    if (verifierKey.kind !== 'ed25519' && hashAlgorithm === undefined) {
+    // RFC 5280 §4.1.1.2 / §4.1.2.3: outer signatureAlgorithm MUST match inner TBSCertificate.signature
+    const outerAlgDer = this.root.subs[1]!.toDER();
+    const innerAlgDer = this.tbsField(2).toDER();
+    if (!constantTimeEqual(outerAlgDer, innerAlgDer)) {
       return false;
     }
+
+    const verifierKey = issuer ? issuer.parsedPublicKey : this.parsedPublicKey;
+    const sigAlgOid = this.signatureAlgorithmOid;
+    if (sigAlgOid === undefined) {
+      return false;
+    }
+
+    let hashAlgorithm: HashAlgorithmName | undefined;
+    if (verifierKey.kind === 'ec') {
+      hashAlgorithm = ECDSA_SIGNATURE_ALGOS[sigAlgOid];
+      if (hashAlgorithm === undefined) {
+        return false;
+      }
+    } else if (verifierKey.kind === 'ed25519') {
+      if (sigAlgOid !== OID_ED25519) {
+        return false;
+      }
+    } else {
+      // RSA
+      if (sigAlgOid === OID_RSASSA_PSS) {
+        hashAlgorithm = 'sha256';
+      } else {
+        hashAlgorithm = RSA_SIGNATURE_ALGOS[sigAlgOid];
+        if (hashAlgorithm === undefined) {
+          return false;
+        }
+      }
+    }
+
     return verifySignatureWebCrypto({
       data: this.tbsCertificateNode.toDER(),
       publicKey: verifierKey,

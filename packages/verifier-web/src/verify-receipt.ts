@@ -45,6 +45,21 @@ interface ParsedWebFlowKey {
   readonly fingerprint: string;
 }
 
+const ALLOWED_PGP_HASH_ALGORITHMS = new Set<number>([
+  openpgp.enums.hash.sha224,
+  openpgp.enums.hash.sha256,
+  openpgp.enums.hash.sha384,
+  openpgp.enums.hash.sha512,
+  openpgp.enums.hash.sha3_256,
+  openpgp.enums.hash.sha3_512,
+]);
+
+const REJECTED_PGP_HASH_ALGORITHMS = new Set<openpgp.enums.hash>([
+  openpgp.enums.hash.md5,
+  openpgp.enums.hash.sha1,
+  openpgp.enums.hash.ripemd,
+]);
+
 let cachedWebFlowKeysPromise: Promise<readonly ParsedWebFlowKey[]> | null = null;
 
 async function loadWebFlowKeys(): Promise<readonly ParsedWebFlowKey[]> {
@@ -188,14 +203,9 @@ export async function verifyOriginReceipt(
     });
   }
 
-  // Reject weak/broken OpenPGP digest algorithms (MD5=1, SHA-1=2, RIPEMD160=3)
+  // Enforce strong OpenPGP digest allowlist (reject MD5, SHA-1, RIPEMD-160, and unknown hashes)
   const hashAlgo = sigPacket.hashAlgorithm;
-  if (
-    hashAlgo === undefined ||
-    hashAlgo === openpgp.enums.hash.md5 ||
-    hashAlgo === openpgp.enums.hash.sha1 ||
-    hashAlgo === openpgp.enums.hash.ripemd
-  ) {
+  if (hashAlgo === undefined || hashAlgo === null || !ALLOWED_PGP_HASH_ALGORITHMS.has(hashAlgo)) {
     return makeInvalidReceiptResult({
       reason: 'weak_signature_hash_algorithm',
       commitSha: receipt.commitSha,
@@ -280,6 +290,7 @@ export async function verifyOriginReceipt(
       signature: signatureObj,
       verificationKeys: matchedKey.key,
       date: sigCreated,
+      config: { rejectHashAlgorithms: REJECTED_PGP_HASH_ALGORITHMS },
     });
 
     if (verifyResult.signatures.length !== 1 || verifyResult.signatures[0] === undefined) {

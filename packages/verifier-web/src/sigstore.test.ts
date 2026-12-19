@@ -6,7 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { base64ToBytes, bytesToBase64, sha256Hex } from './bytes.js';
 import { decodeDerUtf8String, encodeDerUtf8String, FULCIO_OID } from './oidc.js';
 import { defaultVerifySigstoreBundleWeb } from './sigstore/bundle.js';
-import { ecdsaDerToP1363, isValidEd25519Point } from './sigstore/webcrypto.js';
+import {
+  ecdsaDerToP1363,
+  isValidEd25519Point,
+  isValidEd25519Signature,
+} from './sigstore/webcrypto.js';
 import { loadBundledTrustedRoot, parseTrustedRootJson } from './trust-root.js';
 import { verifyLedgerHeadBundle } from './verify-sigstore.js';
 
@@ -236,6 +240,60 @@ describe('Sigstore v0.3 WebCrypto verification (Rekor v1 + v2 + TSA + Fulcio)', 
     expect(
       (await defaultVerifySigstoreBundleWeb({ rawBundle: badV2Ckpt, trustedRoot: v2Root })).ok,
     ).toBe(false);
+
+    // 12. Ambiguous Sigstore v0.3 bundles (audit finding #135-1)
+    const twoSigs = structuredClone(baseV1) as any;
+    twoSigs.dsseEnvelope.signatures.push(structuredClone(twoSigs.dsseEnvelope.signatures[0]));
+    expect((await defaultVerifySigstoreBundleWeb({ rawBundle: twoSigs, trustedRoot })).ok).toBe(
+      false,
+    );
+
+    const bothContent = structuredClone(baseV1) as any;
+    bothContent.messageSignature = {
+      messageDigest: { algorithm: 'SHA2_256', digest: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' },
+      signature: 'AAAA',
+    };
+    expect((await defaultVerifySigstoreBundleWeb({ rawBundle: bothContent, trustedRoot })).ok).toBe(
+      false,
+    );
+
+    const bothVmPubKey = structuredClone(baseV1) as any;
+    bothVmPubKey.verificationMaterial.publicKey = { hint: 'extra' };
+    expect(
+      (await defaultVerifySigstoreBundleWeb({ rawBundle: bothVmPubKey, trustedRoot })).ok,
+    ).toBe(false);
+
+    const bothVmChain = structuredClone(baseV1) as any;
+    bothVmChain.verificationMaterial.x509CertificateChain = { certificates: [] };
+    expect((await defaultVerifySigstoreBundleWeb({ rawBundle: bothVmChain, trustedRoot })).ok).toBe(
+      false,
+    );
+
+    // 13. Rekor DoS bounds: >64 inclusion hashes, huge checkpoint logSize, overflowing integratedTime
+    const hugeHashes = structuredClone(baseV1) as any;
+    hugeHashes.verificationMaterial.tlogEntries[0].inclusionProof.hashes = Array.from(
+      { length: 65 },
+      () => 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+    );
+    expect((await defaultVerifySigstoreBundleWeb({ rawBundle: hugeHashes, trustedRoot })).ok).toBe(
+      false,
+    );
+
+    const hugeLogSize = structuredClone(baseV1) as any;
+    hugeLogSize.verificationMaterial.tlogEntries[0].inclusionProof.checkpoint.envelope =
+      hugeLogSize.verificationMaterial.tlogEntries[0].inclusionProof.checkpoint.envelope.replace(
+        /\n\d+\n/,
+        `\n${'9'.repeat(100)}\n`,
+      );
+    expect((await defaultVerifySigstoreBundleWeb({ rawBundle: hugeLogSize, trustedRoot })).ok).toBe(
+      false,
+    );
+
+    const overflowTime = structuredClone(baseV1) as any;
+    overflowTime.verificationMaterial.tlogEntries[0].integratedTime = '99999999999999999999';
+    expect(
+      (await defaultVerifySigstoreBundleWeb({ rawBundle: overflowTime, trustedRoot })).ok,
+    ).toBe(false);
   });
 
   it('enforces Fulcio V2 OIDC claims, policy allowlist, and Day-2 self-trust', async () => {
@@ -291,5 +349,24 @@ describe('Sigstore v0.3 WebCrypto verification (Rekor v1 + v2 + TSA + Fulcio)', 
     identityPoint[0] = 1;
     expect(isValidEd25519Point(identityPoint)).toBe(false);
     expect(isValidEd25519Point(new Uint8Array(32).fill(0xff))).toBe(false);
+
+    // Ed25519 non-canonical signature scalar S >= L rejected (RFC 8032 §5.1.7)
+    // Use real Rekor v2 Ed25519 public key bytes (valid R point) + S = L (little-endian)
+    const validR = base64ToBytes('MCowBQYDK2VwAyEAt8rlp1knGwjfbcXAYPYAkn0XiLz1x8O4t0YkEhie244=').subarray(12);
+    const ed25519L = (1n << 252n) + 27742317777372353535851937790883648493n;
+    const sigWithSEqualL = new Uint8Array(64);
+    sigWithSEqualL.set(validR, 0);
+    let rem = ed25519L;
+    for (let i = 0; i < 32; i += 1) {
+      sigWithSEqualL[32 + i] = Number(rem & 0xffn);
+      rem >>= 8n;
+    }
+    expect(isValidEd25519Point(validR)).toBe(true);
+    expect(isValidEd25519Signature(sigWithSEqualL)).toBe(false);
+
+    // S = L - 1 passes scalar bound check
+    const sigWithSBelowL = new Uint8Array(sigWithSEqualL);
+    sigWithSBelowL[32] = (sigWithSBelowL[32]! - 1) & 0xff;
+    expect(isValidEd25519Signature(sigWithSBelowL)).toBe(true);
   });
 });
