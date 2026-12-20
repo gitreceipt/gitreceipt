@@ -8,7 +8,7 @@
 
 Static light & dark GitHub Profile README cards for your merged external pull requests — no token, no `main` branch clutter, and independently verifiable offline.
 
-[Quickstart](#quickstart) · [Themes](#themes) · [Why You Can Trust It](#why-you-can-trust-it) · [Browser Verifier](https://gitreceipt.org/) · [Protocol Docs](docs/protocol-v0.2.md)
+[2026 Wrapped](https://gitreceipt.org/?wrapped=2026) · [Quickstart](#quickstart) · [Themes](#themes) · [Why You Can Trust It](#why-you-can-trust-it) · [Browser Verifier](https://gitreceipt.org/) · [Protocol Docs](docs/protocol-v0.2.md)
 
 <br />
 

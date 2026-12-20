@@ -8,7 +8,7 @@
 
 为你的 GitHub 个人主页自动生成深浅双色静态外部 PR 卡片——无需 Token、不污染 `main` 分支、支持浏览器与命令行离线验证。
 
-[快速开始](#快速开始) · [四套主题](#四套主题) · [为什么可信](#为什么可信) · [在线验证页](https://gitreceipt.org/?lang=zh) · [协议文档](docs/protocol-v0.2.md)
+[2026 年度小票](https://gitreceipt.org/?wrapped=2026&lang=zh) · [快速开始](#快速开始) · [四套主题](#四套主题) · [为什么可信](#为什么可信) · [在线验证页](https://gitreceipt.org/?lang=zh) · [协议文档](docs/protocol-v0.2.md)
 
 <br />
 
