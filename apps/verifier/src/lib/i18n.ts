@@ -107,6 +107,7 @@ export interface UiCopy {
     readonly previewOpenVerifiedBtn: string;
     readonly previewEmptyNote: (login: string) => string;
     readonly previewTruncatedNote: (sampled: number, total: number) => string;
+    readonly previewPartialMetaNote: string;
     readonly previewHintNote: string;
     readonly previewFromErrorBtn: (login: string) => string;
   };
@@ -346,6 +347,8 @@ const EN_COPY: UiCopy = {
       `No public external merged PRs found for @${login} yet.`,
     previewTruncatedNote: (sampled, total) =>
       `Showing latest ${sampled} of ${total} external merged PRs · Install workflow on the left for full signed history.`,
+    previewPartialMetaNote:
+      'Stars for some repos were skipped due to GitHub public API limits · Install the workflow on the left for complete signed stats.',
     previewHintNote:
       'Unsigned live preview · Install on the left for daily sync & cryptographic proof.',
     previewFromErrorBtn: (login) => `Preview @${login}'s card →`,
@@ -673,6 +676,8 @@ const ZH_COPY: UiCopy = {
       `暂未查到 @${login} 的公开外部已合并 PR（向他人开源仓库合并 PR 后即可展示）。`,
     previewTruncatedNote: (sampled, total) =>
       `预览展示最近 ${sampled} 条（共 ${total} 条外部已合并 PR）· 按左侧安装正式版可采集全量历史并签名。`,
+    previewPartialMetaNote:
+      '当前网络受 GitHub 匿名接口限流，部分仓库星标暂未加载 · 按左侧安装正式版可完整采集并签名。',
     previewHintNote: '当前为实时未签名预览 · 按左侧 30 秒接入正式自动更新与防伪签名。',
     previewFromErrorBtn: (login) => `先 3 秒预览 @${login} 的小票 →`,
   },

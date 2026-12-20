@@ -532,9 +532,11 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
   const previewNote = preview
     ? preview.sampledCount === 0
       ? copy.hero.previewEmptyNote(preview.login)
-      : preview.truncated
-        ? copy.hero.previewTruncatedNote(preview.sampledCount, preview.totalCount)
-        : copy.hero.previewHintNote
+      : preview.repoMetaPartial
+        ? copy.hero.previewPartialMetaNote
+        : preview.truncated
+          ? copy.hero.previewTruncatedNote(preview.sampledCount, preview.totalCount)
+          : copy.hero.previewHintNote
     : null;
 
   return `

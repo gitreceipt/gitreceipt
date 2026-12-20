@@ -59,24 +59,29 @@ describe('live-preview (client-side instant GitHub PR card preview)', () => {
       if (url === 'https://raw.githubusercontent.com/alice/alice/gitreceipt-data/ledger/snapshot-bundle.json' && init?.method === 'HEAD') {
         return new Response(null, { status: 200 });
       }
-      if (url === 'https://api.github.com/repos/vitejs/vite') {
+      if (url.startsWith('https://api.github.com/search/repositories')) {
         return jsonResponse({
-          id: 257485422,
-          stargazers_count: 72000,
-          language: 'TypeScript',
-          archived: false,
-          created_at: '2020-04-21T00:00:00Z',
-          fork: false,
-        });
-      }
-      if (url === 'https://api.github.com/repos/org/archived-lib') {
-        return jsonResponse({
-          id: 999111,
-          stargazers_count: 350,
-          language: 'Rust',
-          archived: true,
-          created_at: '2021-01-01T00:00:00Z',
-          fork: false,
+          total_count: 2,
+          items: [
+            {
+              full_name: 'vitejs/vite',
+              id: 257485422,
+              stargazers_count: 72000,
+              language: 'TypeScript',
+              archived: false,
+              created_at: '2020-04-21T00:00:00Z',
+              fork: false,
+            },
+            {
+              full_name: 'org/archived-lib',
+              id: 999111,
+              stargazers_count: 350,
+              language: 'Rust',
+              archived: true,
+              created_at: '2021-01-01T00:00:00Z',
+              fork: false,
+            },
+          ],
         });
       }
       return new Response(null, { status: 404 });

@@ -16,11 +16,12 @@ import {
 
 import { buildRawSnapshotUrls, isValidGitHubLogin } from './format.js';
 
-const PREVIEW_CACHE_PREFIX = 'gitreceipt-live-preview-v1:';
+const PREVIEW_CACHE_PREFIX = 'gitreceipt-live-preview-v2:';
 const REPO_CACHE_PREFIX = 'gitreceipt-preview-repo-v1:';
 const PREVIEW_CACHE_TTL_MS = 15 * 60 * 1000;
 const REPO_CACHE_TTL_MS = 30 * 60 * 1000;
-const MAX_REPO_META_FETCH = 8;
+const MAX_REPO_META_FETCH = 6;
+const MAX_REPO_SEARCH_QUERY_LEN = 230;
 
 const ALLOWED_AUTHOR_ASSOCIATIONS = new Set<AuthorAssociation>([
   'COLLABORATOR',
@@ -198,17 +199,37 @@ async function checkHasVerifiedSnapshot(
   }
 }
 
-async function fetchRepoMeta(
+function parseRepoMetaBody(
+  repoFullName: string,
+  body: {
+    readonly id?: unknown;
+    readonly stargazers_count?: unknown;
+    readonly language?: unknown;
+    readonly archived?: unknown;
+    readonly created_at?: unknown;
+    readonly fork?: unknown;
+  },
+): CachedRepoMeta {
+  return {
+    id: typeof body.id === 'number' && body.id > 0 ? Math.trunc(body.id) : stablePositiveId(repoFullName),
+    stars:
+      typeof body.stargazers_count === 'number' && body.stargazers_count >= 0
+        ? Math.trunc(body.stargazers_count)
+        : 0,
+    primaryLanguage: typeof body.language === 'string' && body.language.trim() ? body.language : null,
+    archived: body.archived === true,
+    createdAt: normalizeIsoTimestamp(body.created_at, '2020-01-01T00:00:00.000Z'),
+    isFork: body.fork === true,
+    cachedAt: Date.now(),
+  };
+}
+
+async function fetchRepoMetaSingle(
   repoFullName: string,
   fetchFn: typeof fetch,
   useCache: boolean,
   signal?: AbortSignal,
 ): Promise<CachedRepoMeta | null> {
-  if (useCache) {
-    const cached = readRepoMetaCache(repoFullName);
-    if (cached) return cached;
-  }
-
   try {
     const timeout = AbortSignal.timeout(10_000);
     const res = await fetchFn(`https://api.github.com/repos/${repoFullName}`, {
@@ -225,23 +246,103 @@ async function fetchRepoMeta(
       readonly created_at?: unknown;
       readonly fork?: unknown;
     };
-    const meta: CachedRepoMeta = {
-      id: typeof body.id === 'number' && body.id > 0 ? Math.trunc(body.id) : stablePositiveId(repoFullName),
-      stars:
-        typeof body.stargazers_count === 'number' && body.stargazers_count >= 0
-          ? Math.trunc(body.stargazers_count)
-          : 0,
-      primaryLanguage: typeof body.language === 'string' && body.language.trim() ? body.language : null,
-      archived: body.archived === true,
-      createdAt: normalizeIsoTimestamp(body.created_at, '2020-01-01T00:00:00.000Z'),
-      isFork: body.fork === true,
-      cachedAt: Date.now(),
-    };
+    const meta = parseRepoMetaBody(repoFullName, body);
     if (useCache) writeRepoMetaCache(repoFullName, meta);
     return meta;
   } catch {
     return null;
   }
+}
+
+/**
+ * Batch-fetches repository metadata via GitHub's `/search/repositories` endpoint
+ * (1 single HTTP request using the per-minute Search quota instead of N calls against
+ * the heavily contested 60/hr Core REST quota), falling back to `/repos/{owner}/{repo}`
+ * only for any repos not returned by the batch query.
+ */
+async function fetchRepoMetaBatch(
+  repoFullNames: readonly string[],
+  fetchFn: typeof fetch,
+  useCache: boolean,
+  signal?: AbortSignal,
+): Promise<{ readonly map: Map<string, CachedRepoMeta>; readonly missedCount: number }> {
+  const result = new Map<string, CachedRepoMeta>();
+  const uncached: string[] = [];
+
+  for (const name of repoFullNames) {
+    if (useCache) {
+      const cached = readRepoMetaCache(name);
+      if (cached) {
+        result.set(name, cached);
+        continue;
+      }
+    }
+    uncached.push(name);
+  }
+
+  if (uncached.length === 0) {
+    return { map: result, missedCount: 0 };
+  }
+
+  // Pack as many `repo:owner/name` qualifiers as fit under GitHub's 256-char search query limit.
+  const batchNames: string[] = [];
+  let qLen = 0;
+  for (const name of uncached) {
+    const part = `repo:${name}`;
+    const nextLen = qLen === 0 ? part.length : qLen + 1 + part.length;
+    if (nextLen > MAX_REPO_SEARCH_QUERY_LEN && batchNames.length > 0) break;
+    batchNames.push(name);
+    qLen = nextLen;
+  }
+
+  const query = batchNames.map((n) => `repo:${n}`).join(' ');
+  const batchUrl = `https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&per_page=${batchNames.length}`;
+
+  try {
+    const timeout = AbortSignal.timeout(10_000);
+    const res = await fetchFn(batchUrl, {
+      method: 'GET',
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as {
+        readonly items?: ReadonlyArray<{
+          readonly full_name?: unknown;
+          readonly id?: unknown;
+          readonly stargazers_count?: unknown;
+          readonly language?: unknown;
+          readonly archived?: unknown;
+          readonly created_at?: unknown;
+          readonly fork?: unknown;
+        }>;
+      };
+      const requestedByLower = new Map(uncached.map((n) => [n.toLowerCase(), n]));
+      for (const item of payload.items ?? []) {
+        if (typeof item.full_name !== 'string') continue;
+        const canonical = requestedByLower.get(item.full_name.toLowerCase());
+        if (!canonical) continue;
+        const meta = parseRepoMetaBody(canonical, item);
+        result.set(canonical, meta);
+        if (useCache) writeRepoMetaCache(canonical, meta);
+      }
+    }
+  } catch {
+    // Fall through to single-repo fallback for remaining items
+  }
+
+  const missing = uncached.filter((name) => !result.has(name));
+  if (missing.length > 0) {
+    const fallbackEntries = await Promise.all(
+      missing.map(async (name) => [name, await fetchRepoMetaSingle(name, fetchFn, useCache, signal)] as const),
+    );
+    for (const [name, meta] of fallbackEntries) {
+      if (meta) result.set(name, meta);
+    }
+  }
+
+  const missedCount = repoFullNames.filter((name) => !result.has(name)).length;
+  return { map: result, missedCount };
 }
 
 /**
@@ -360,27 +461,20 @@ export async function fetchLivePreview(
     }
   }
 
-  // Enrich up to top 8 repos by PR count (then recency) to stay well within unauthenticated REST limits.
+  // Enrich top 6 displayed repos in 1 single Search API batch call (plus fallback).
   const rankedRepos = [...repoGroups.entries()]
     .sort((a, b) => b[1].count - a[1].count || b[1].latestMergedAt.localeCompare(a[1].latestMergedAt))
     .map(([repoFullName]) => repoFullName);
 
   const reposToFetch = rankedRepos.slice(0, MAX_REPO_META_FETCH);
-  const fetchedEntries = await Promise.all(
-    reposToFetch.map(async (repoFullName) => [
-      repoFullName,
-      await fetchRepoMeta(repoFullName, fetchFn, useCache, signal),
-    ] as const),
+  const { map: repoMetaMap, missedCount } = await fetchRepoMetaBatch(
+    reposToFetch,
+    fetchFn,
+    useCache,
+    signal,
   );
 
-  const repoMetaMap = new Map<string, CachedRepoMeta>();
-  let failedMetaCount = 0;
-  for (const [repoFullName, meta] of fetchedEntries) {
-    if (meta) repoMetaMap.set(repoFullName, meta);
-    else failedMetaCount += 1;
-  }
-
-  const repoMetaPartial = rankedRepos.length > MAX_REPO_META_FETCH || failedMetaCount > 0;
+  const repoMetaPartial = missedCount > 0;
 
   let archivedRepos = 0;
   let aliveRepos = 0;
