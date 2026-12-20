@@ -190,7 +190,7 @@ Every card is backed by a public signed snapshot. Click any card to inspect and 
 - **No local spoofing** — Only accepts snapshots signed by the official workflow on GitHub for the matching account
 - **Tamper-evident** — Every sync is signed and logged publicly; changing even one character fails verification
 - **Share a single PR** — Export proof for one contribution alone without exposing the rest of your history
-- **Proof of time** — Snapshot digests are anchored in Bitcoin blocks, proving the record existed before that block
+- **Proof of time** — Snapshot digests are stamped via free, open-source OpenTimestamps proofs, showing the record existed before that time
 - **Merge origin check** — GitHub-merged PRs carry an extra check against GitHub's official GPG key (optional)
 
 > Full cryptographic specification, single-PR proof format, and threat model live in the technical docs: [Protocol v0.2](docs/protocol-v0.2.md) · [Core Security Spec v0.1](docs/protocol-v0.1.md).

@@ -302,9 +302,9 @@ const EN_COPY: UiCopy = {
     backOverview: 'Overview',
     quickLookupPlaceholder: '@github-login',
     verifyBtn: 'Verify',
-    offlineOn: 'Local BTC check',
+    offlineOn: 'Offline mode',
     offlineOff: 'Online checks',
-    offlineTitle: 'Skip Bitcoin explorer requests. Username lookup still connects to GitHub.',
+    offlineTitle: 'Verify timestamp proofs locally without explorer requests. Username lookup still connects to GitHub.',
     themeLight: 'Light',
     themeDark: 'Dark',
     switchThemeAria: (next) => `Switch to ${next} theme`,
@@ -396,7 +396,7 @@ const EN_COPY: UiCopy = {
     sampleBtn: 'Load sample snapshot',
     offlineHeading: 'Verify a local file',
     offlineDesc:
-      'Drop or choose a <span class="mono">snapshot-bundle.json</span> or a single PR proof. Files stay on your device. Select Local BTC check to skip explorer requests.',
+      'Drop or choose a <span class="mono">snapshot-bundle.json</span> or a single PR proof. Files stay on your device. Switch to Offline mode to skip public timestamp explorer requests.',
     dropTitle: 'Drop JSON bundle anywhere on this page',
     dropSub: 'Supports snapshot-bundle.json and single-PR proof exports',
     chooseFileBtn: 'Choose file…',
@@ -434,9 +434,9 @@ const EN_COPY: UiCopy = {
       {
         num: '04',
         name: 'Proof of time',
-        mechanism: 'Bitcoin timestamp',
+        mechanism: 'OpenTimestamps public proof',
         detail:
-          'Snapshot digests are anchored in Bitcoin blocks, proving the record existed before that block.',
+          'Snapshot digests are stamped via free, open-source OpenTimestamps proofs, showing the record existed before that time.',
       },
       {
         num: '05',
@@ -454,7 +454,7 @@ const EN_COPY: UiCopy = {
     provesTitle: 'What a verified receipt proves',
     provesItems: [
       'Listed PRs were collected and signed by the official workflow on GitHub, not edited locally.',
-      'Records have not been altered since signing, and Bitcoin anchoring proves they existed before that block.',
+      'Records have not been altered since signing, and OpenTimestamps anchoring proves they existed before that timestamp.',
       'When present, GitHub’s official GPG key signed the exact merge commit.',
     ],
     nonGoalsTitle: 'What it does NOT claim',
@@ -646,9 +646,9 @@ const ZH_COPY: UiCopy = {
     backOverview: '概览',
     quickLookupPlaceholder: '@github-用户名',
     verifyBtn: '验证',
-    offlineOn: '本地核对 BTC',
+    offlineOn: '离线校验',
     offlineOff: '在线校验',
-    offlineTitle: '开启后仅在本地核对比特币区块头。按用户名查询仍需访问 GitHub。',
+    offlineTitle: '开启后仅在本地核对时间戳证明，不请求外部浏览器。按用户名查询仍需访问 GitHub。',
     themeLight: '浅色',
     themeDark: '深色',
     switchThemeAria: (next) => (next === 'dark' ? '切换为深色主题' : '切换为浅色主题'),
@@ -739,7 +739,7 @@ const ZH_COPY: UiCopy = {
     sampleBtn: '加载示例快照',
     offlineHeading: '验证本地文件',
     offlineDesc:
-      '拖入或选择 <span class="mono">snapshot-bundle.json</span> 或单条 PR 证明文件。文件保留在你的设备上。切换至“本地核对 BTC”可跳过区块浏览器请求。',
+      '拖入或选择 <span class="mono">snapshot-bundle.json</span> 或单条 PR 证明文件。文件保留在你的设备上。切换至“离线校验”可跳过联网核对时间戳。',
     dropTitle: '将 JSON 快照拖放至页面任意位置',
     dropSub: '支持 snapshot-bundle.json 与单条 PR 证明文件',
     chooseFileBtn: '选择本地文件…',
@@ -777,9 +777,9 @@ const ZH_COPY: UiCopy = {
       {
         num: '04',
         name: '不能倒填日期',
-        mechanism: '比特币区块时间戳',
+        mechanism: 'OpenTimestamps 公共时间戳',
         detail:
-          '快照摘要锚定进比特币区块，客观证明这份记录在对应出块时间前就已经存在。',
+          '通过免费的 OpenTimestamps 公共时间戳为快照摘要盖章，客观证明这份记录早于对应时间生成。',
       },
       {
         num: '05',
@@ -797,7 +797,7 @@ const ZH_COPY: UiCopy = {
     provesTitle: '这份小票证明',
     provesItems: [
       '展示的 PR 确实由官方工作流在 GitHub 云端采集并签名，不是本地手改的。',
-      '快照内容未经事后篡改，比特币出块确认后可证明生成时间早于该区块。',
+      '快照内容未经事后篡改，公共时间戳确认后可证明生成时间早于对应时刻。',
       '附带官方回执的记录，确实由 GitHub 官方 GPG 密钥签署了该合并提交。',
     ],
     nonGoalsTitle: '这份小票不保证',
