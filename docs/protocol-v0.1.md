@@ -545,7 +545,7 @@ Because a Git commit cannot embed its own commit SHA, official releases follow a
 
 ## 10. P2 (`v0.2`) Forward-Compatibility & Upgrade Path
 
-> **v0.2 Update:** P2 items 1–3 below are now normatively specified in **[docs/protocol-v0.2.md](./protocol-v0.2.md)** (and API-locked in [docs/design/v0.2-full-proof.md](./design/v0.2-full-proof.md)). Item 4 (per-record Sigstore bundles) was intentionally declined in `v0.2` (Decision D3) in favor of single-head Merkle anchoring + triple heterogeneous diff hashes + reserved `extraSignatures[]` + Bitcoin SHA-256 PoW time shielding.
+> **v0.2 Update:** P2 items 1–3 below are now normatively specified in **[docs/protocol-v0.2.md](./protocol-v0.2.md)**. Item 4 (per-record Sigstore bundles) was intentionally declined in `v0.2` (Decision D3) in favor of single-head Merkle anchoring + triple heterogeneous diff hashes + reserved `extraSignatures[]` + Bitcoin SHA-256 PoW time shielding.
 
 All P2 slots were reserved during `v0.1-lite` delivery so existing `v0.1-lite` ledgers upgrade to `v0.2-full-proof` without invalidating historical `leafDigest` values or signed Ledger Heads:
 

@@ -122,7 +122,7 @@ Conforming parsers MUST enforce strict anti-DoS bounds and reject trailing garba
 
 ```json
 {
-  "schema": "https://gitreceipt.dev/bitcoin-header/v0.2",
+  "schema": "https://gitreceipt.org/bitcoin-header/v0.2",
   "height": 875432,
   "headerHex": "<160-char lowercase hex (80-byte raw Bitcoin block header)>",
   "blockHash": "<64-char lowercase hex (big-endian display block hash)>"
@@ -156,7 +156,7 @@ If `verification.signature` and `verification.payload` are present, the collecto
 
 ```json
 {
-  "schema": "https://gitreceipt.dev/origin-receipt/v0.2",
+  "schema": "https://gitreceipt.org/origin-receipt/v0.2",
   "recordId": "PR_kwDOExample123",
   "commitSha": "<40-char lowercase hex matching statement.predicate.pullRequest.mergeCommitSha>",
   "payload": "<exact GitHub REST verification.payload string>",
@@ -190,7 +190,7 @@ Verifiers MUST perform BOTH checks:
 
 ### 6.1 `ledger/snapshot-bundle.json` (v0.2)
 
-`SnapshotBundleSchema` accepts `https://gitreceipt.dev/snapshot-bundle/v0.1` or `https://gitreceipt.dev/snapshot-bundle/v0.2` (strict object; MUST NEVER embed trust roots or policy) and adds two optional top-level fields:
+`SnapshotBundleSchema` accepts `https://gitreceipt.org/snapshot-bundle/v0.1` or `https://gitreceipt.org/snapshot-bundle/v0.2` (plus legacy `v0.1.0`–`v0.2.1` `https://gitreceipt.dev/...` equivalents; strict object; MUST NEVER embed trust roots or policy) and adds two optional top-level fields:
 - `proofs?: { heads: Array<{ headSeq, headDigest, otsBase64, status?, bitcoinBlockHeight? }>, headers: BitcoinBlockHeaderRecord[] }`
 - `receipts?: OriginReceiptFile[]`
 
@@ -198,7 +198,7 @@ Existing `v0.1` snapshot bundles (omitting `proofs` and `receipts`) remain 100% 
 
 ### 6.2 Single-Record Export (v0.2)
 
-`SingleRecordExportSchema` accepts `https://gitreceipt.dev/single-record-export/v0.1` or `https://gitreceipt.dev/single-record-export/v0.2` and adds optional self-contained offline attachments:
+`SingleRecordExportSchema` accepts `https://gitreceipt.org/single-record-export/v0.1` or `https://gitreceipt.org/single-record-export/v0.2` (plus legacy `v0.1.0`–`v0.2.1` `https://gitreceipt.dev/...` equivalents) and adds optional self-contained offline attachments:
 - `headProof?: HeadProofEntry`
 - `blockHeader?: BitcoinBlockHeaderRecord`
 - `receipt?: OriginReceiptFile`

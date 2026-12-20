@@ -212,11 +212,8 @@ Every card is backed by a public signed snapshot. Click any card to inspect and 
 
 - Open Protocol Specification (`v0.2 Full-Proof`): [docs/protocol-v0.2.md](docs/protocol-v0.2.md)
 - Open Protocol Specification (`v0.1-lite` Core): [docs/protocol-v0.1.md](docs/protocol-v0.1.md)
-- v0.2 API & Design Reference: [docs/design/v0.2-full-proof.md](docs/design/v0.2-full-proof.md)
 - Design System Specification: [DESIGN.md](DESIGN.md)
-- Evaluated Implementation Plan & Locked Decisions: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
 - AI Agent Setup Protocol: [docs/llms-install.md](docs/llms-install.md)
-- Original RFC Archive: [docs/RFC-v0.1.md](docs/RFC-v0.1.md)
 
 ### Workspace Layout
 

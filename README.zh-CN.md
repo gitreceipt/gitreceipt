@@ -213,11 +213,8 @@ git push
 
 - 开放协议规范（`v0.2 Full-Proof`）：[docs/protocol-v0.2.md](docs/protocol-v0.2.md)
 - 开放协议规范（`v0.1-lite` 核心）：[docs/protocol-v0.1.md](docs/protocol-v0.1.md)
-- v0.2 API 与架构设计：[docs/design/v0.2-full-proof.md](docs/design/v0.2-full-proof.md)
 - 视觉设计系统规范：[DESIGN.md](DESIGN.md)
-- 实施计划与锁定决策：[docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
 - AI Agent 自动安装协议：[docs/llms-install.md](docs/llms-install.md)
-- 原始 RFC 归档：[docs/RFC-v0.1.md](docs/RFC-v0.1.md)
 
 ### 工作区结构
 
