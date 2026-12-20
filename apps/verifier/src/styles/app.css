@@ -149,6 +149,8 @@ button:disabled {
   background: none;
   border: 0;
   padding: 4px 0;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .brand-link:hover {
@@ -220,6 +222,8 @@ button:disabled {
   color: var(--ink-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .overview-back-btn:hover {
@@ -246,6 +250,8 @@ button:disabled {
   color: var(--ink-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
@@ -2227,7 +2233,13 @@ button:disabled {
 @media (max-width: 720px) {
   .masthead-inner {
     padding: 8px 14px;
+    gap: 8px 10px;
+    flex-wrap: wrap;
+  }
+
+  .masthead-left {
     gap: 8px;
+    flex-wrap: wrap;
   }
 
   .masthead-nav {
@@ -2311,13 +2323,20 @@ button:disabled {
   }
 
   .masthead-controls {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
   }
 
+  .overview-back-btn {
+    padding: 0 8px;
+    font-size: 0.75rem;
+    gap: 4px;
+    height: 28px;
+  }
+
   .toolbar-btn {
-    padding: 0 7px;
-    font-size: 0.72rem;
+    padding: 0 8px;
+    font-size: 0.75rem;
     gap: 4px;
     height: 28px;
   }
@@ -2332,7 +2351,7 @@ button:disabled {
   }
 
   .page-shell {
-    padding: 20px 14px 44px;
+    padding: 20px 14px calc(56px + env(safe-area-inset-bottom, 0px));
   }
 
   .intake-grid {
@@ -2403,6 +2422,28 @@ button:disabled {
   .records-select {
     flex: 1 1 130px;
     min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .masthead-inner:has(.overview-back-btn) .masthead-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .masthead-inner:has(.overview-back-btn) .masthead-controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .masthead-inner:not(:has(.overview-back-btn)) .toolbar-btn[data-action='toggle-theme'] {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .masthead-inner:not(:has(.overview-back-btn)) .toolbar-btn[data-action='toggle-theme'] > span {
+    display: none;
   }
 }
 
