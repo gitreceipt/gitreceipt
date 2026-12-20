@@ -67,7 +67,7 @@ jobs:
       # In the P1 release pipeline (C_release), this ref is SHA-pinned
       # to `gitreceipt/gitreceipt/.github/actions/runner@<C_bundle_sha>`.
       - name: Run GitReceipt Collector
-        uses: gitreceipt/gitreceipt/.github/actions/runner@360a0af22979ed237784ae0b9ba68f856f5b2143 # v0.2.1
+        uses: gitreceipt/gitreceipt/.github/actions/runner@5a50163d4f3dec4d75cb0a5f1b02b8d244ded031 # v0.2.2
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
