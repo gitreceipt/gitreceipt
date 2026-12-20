@@ -707,6 +707,9 @@ appRoot.addEventListener('click', (event) => {
       if (!nextMode || nextMode === (state.previewMode ?? 'external')) return;
       updateUrlParam('wrapped', nextMode === 'annual' ? String(ANNUAL_RECEIPT_YEAR) : null);
       setState({ previewMode: nextMode, specimenZoomMode: null });
+      if (nextMode === 'annual' && window.innerWidth <= 960) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       if (
         nextMode === 'annual' &&
         state.previewData?.login &&
@@ -727,6 +730,9 @@ appRoot.addEventListener('click', (event) => {
       const login = target.dataset['login'] ?? state.previewData?.login;
       updateUrlParam('wrapped', String(ANNUAL_RECEIPT_YEAR));
       setState({ previewMode: 'annual', specimenZoomMode: null });
+      if (window.innerWidth <= 960) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       if (login) void loadAnnualReceipt(login);
       break;
     }

@@ -970,7 +970,7 @@ function renderOverview(state: AppState, copy: UiCopy): string {
   return `
     <div class="home-stack">
       ${state.error ? renderErrorBanner(state.error, copy, state.errorPreviewLogin) : ''}
-      <section id="overview-hero" class="hero-grid" aria-labelledby="hero-heading">
+      <section id="overview-hero" class="hero-grid${state.previewMode === 'annual' ? ' is-annual' : ''}" aria-labelledby="hero-heading">
         <div class="hero-left">
           <p class="hero-eyebrow">${escapeHtml(copy.hero.eyebrow)}</p>
           <h1 id="hero-heading" class="hero-headline">${escapeHtml(copy.hero.headline)}</h1>

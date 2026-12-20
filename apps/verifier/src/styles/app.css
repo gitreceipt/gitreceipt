@@ -2696,6 +2696,10 @@ button:disabled {
     gap: 24px;
   }
 
+  .hero-grid.is-annual .specimen-box {
+    order: -1;
+  }
+
   .proof-chain-ledger {
     grid-template-columns: 1fr;
   }

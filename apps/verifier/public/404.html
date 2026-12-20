@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <title>GitReceipt — Page Not Found</title>
+    <script>
+      (function () {
+        var path = window.location.pathname.replace(/\/+$/, '');
+        var isZh = /^zh/i.test(navigator.language || '');
+        var params = new URLSearchParams(window.location.search);
+        var loginRe = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/i;
+
+        // Support clean shortlinks: /2026, /2026/<login>, /wrapped, /wrapped/<login>
+        var m = /^\/(?:2026|wrapped)(?:\/([^/]+))?$/i.exec(path);
+        if (m) {
+          params.set('wrapped', '2026');
+          if (m[1] && loginRe.test(m[1])) {
+            params.set('preview', m[1]);
+          }
+          if (!params.has('lang') && isZh) {
+            params.set('lang', 'zh');
+          }
+          window.location.replace('/?' + params.toString());
+          return;
+        }
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --paper: #faf7f0;
+        --rule: #ddd6c7;
+        --ink: #1b1917;
+        --muted: #59636e;
+        --stamp: #b42318;
+        --btn-bg: #1f2328;
+        --btn-ink: #ffffff;
+        --border: #d0d7de;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1117;
+          --paper: #151619;
+          --rule: #2a2d34;
+          --ink: #eae6dd;
+          --muted: #9198a1;
+          --stamp: #f07167;
+          --btn-bg: #e6edf3;
+          --btn-ink: #0d1117;
+          --border: #30363d;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      }
+      .slip {
+        width: 100%;
+        max-width: 380px;
+        padding: 28px 24px;
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        text-align: center;
+      }
+      .brand {
+        margin: 0 0 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+      }
+      .code {
+        margin: 0 0 14px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: var(--stamp);
+      }
+      .rule {
+        border: 0;
+        border-top: 1px dashed var(--rule);
+        margin: 16px 0;
+      }
+      .msg {
+        margin: 0 0 20px;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 6px;
+        font-size: 13.5px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .btn-primary {
+        background: var(--btn-bg);
+        color: var(--btn-ink);
+      }
+      .btn-secondary {
+        border: 1px solid var(--border);
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="slip">
+      <p class="brand">GITRECEIPT</p>
+      <p class="code">404 · PAGE NOT FOUND</p>
+      <hr class="rule" />
+      <p class="msg" id="msg">This page does not exist. Open the homepage or print your 2026 GitHub receipt.</p>
+      <div class="actions">
+        <a class="btn btn-primary" id="btn-wrapped" href="/?wrapped=2026">2026 GitHub Receipt</a>
+        <a class="btn btn-secondary" id="btn-home" href="/">Back to GitReceipt</a>
+      </div>
+    </main>
+    <script>
+      if (/^zh/i.test(navigator.language || '')) {
+        document.documentElement.lang = 'zh-CN';
+        document.title = 'GitReceipt — 页面不存在';
+        document.getElementById('msg').textContent = '访问的页面不存在，可以回到首页或直接生成 2026 年度 GitHub 小票。';
+        var w = document.getElementById('btn-wrapped');
+        w.textContent = '生成 2026 年度小票';
+        w.href = '/?wrapped=2026&lang=zh';
+        var h = document.getElementById('btn-home');
+        h.textContent = '返回 GitReceipt 首页';
+        h.href = '/?lang=zh';
+      }
+    </script>
+  </body>
+</html>
