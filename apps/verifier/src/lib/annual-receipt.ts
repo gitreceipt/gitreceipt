@@ -537,7 +537,7 @@ export function renderAnnualReceiptSvg(
   const reposValue =
     data.createdReposCount > 0
       ? isZh
-        ? `${formatPaddedCount(data.activeReposCount)}（新建 ${formatInt(data.createdReposCount)}）`
+        ? `${formatPaddedCount(data.activeReposCount)} (新建 ${formatInt(data.createdReposCount)})`
         : `${formatPaddedCount(data.activeReposCount)} (${formatInt(data.createdReposCount)} new)`
       : formatPaddedCount(data.activeReposCount);
   parts.push(
@@ -554,7 +554,7 @@ export function renderAnnualReceiptSvg(
     const prValue =
       extCount > 0
         ? isZh
-          ? `${formatPaddedCount(data.mergedPrsCount)}（外部开源 ${formatInt(extCount)}）`
+          ? `${formatPaddedCount(data.mergedPrsCount)} (外部开源 ${formatInt(extCount)})`
           : `${formatPaddedCount(data.mergedPrsCount)} (${formatInt(extCount)} ext)`
         : formatPaddedCount(data.mergedPrsCount);
     parts.push(

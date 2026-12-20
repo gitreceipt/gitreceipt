@@ -635,7 +635,7 @@ button:disabled {
   line-height: 1.35;
 }
 
-.specimen-bar-annual {
+.specimen-bar.specimen-bar-annual {
   padding: 9px 12px;
 }
 
