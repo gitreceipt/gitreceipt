@@ -68,7 +68,8 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('raw.githubusercontent.com');
     expect(html).toContain('Drop JSON bundle anywhere on this page');
     expect(html).toContain('Why you can trust every receipt');
-    expect(html).toContain('One PR or the full snapshot · No file upload');
+    expect(html).toContain('Scope · snapshot membership');
+    expect(html).not.toContain('workflow-compare-heading');
     expect(html).toContain('href="https://github.com/gitreceipt/gitreceipt"');
     expect(html).not.toContain('fonts.googleapis.com');
     expect(html).not.toContain('★');
@@ -220,6 +221,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('receipt-stamp grade-pending');
     expect(html).toContain('step-icon state-pending');
     expect(html).toContain('已通过 4 / 6 项 · 1 项等待中');
+    expect(html).toContain('状态说明');
     expect(html).not.toContain('step-icon state-warn');
     expect(html).not.toContain('sev-warn');
   });

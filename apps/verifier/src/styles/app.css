@@ -343,10 +343,15 @@ button:disabled {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--status-fail);
+  color: var(--ink-secondary);
+}
+
+:lang(zh-CN) .hero-eyebrow {
+  text-transform: none;
+  letter-spacing: 0.04em;
 }
 
 .hero-headline {
@@ -354,7 +359,8 @@ button:disabled {
   font-size: 2.125rem;
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1.14;
+  line-height: 1.18;
+  text-wrap: balance;
   color: var(--ink);
 }
 
@@ -1012,7 +1018,9 @@ button:disabled {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--ink-muted);
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sample-row {

@@ -84,7 +84,7 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).toContain('include_stats_only: false');
     expect(cliHtml).toContain('不会擦除孤儿分支的既有 Git 历史提交');
     expect(cliHtml).toContain('为什么这张小票可信');
-    expect(cliHtml).toContain('单条 PR 或完整快照 · 无需上传文件');
+    expect(cliHtml).toContain('声明范围 · 仅证快照成员');
     expect(cliHtml).toContain('data-action="toggle-lang"');
     expect(cliHtml).not.toContain('★');
 
@@ -130,7 +130,7 @@ describe('i18n (EN / 简体中文)', () => {
     );
 
     expect(html).toContain('已验证');
-    expect(html).toContain('分步密码学校验');
+    expect(html).toContain('分步校验');
     expect(html).toContain('本记录属于指定已签快照，不代表贡献完整无遗漏。');
     expect(html).toContain('RFC 6962 Merkle 包含证明与已签账本头完全匹配');
     expect(html).not.toContain('★');

@@ -121,6 +121,7 @@ export interface UiCopy {
   };
   readonly scope: {
     readonly title: string;
+    readonly meta: string;
     readonly provesTitle: string;
     readonly provesItems: readonly string[];
     readonly nonGoalsTitle: string;
@@ -180,6 +181,7 @@ export interface UiCopy {
     readonly stepsPendingFmt: (pass: number, pending: number, total: number) => string;
     readonly stepTitles: Readonly<Record<'collector' | 'sigstore' | 'ledger' | 'anchor' | 'receipts' | 'upstream', string>>;
     readonly warningsTitle: string;
+    readonly notesTitle: string;
     readonly warningsMeta: string;
     readonly recordsTitle: string;
     readonly recordsMeta: string;
@@ -306,15 +308,15 @@ const EN_COPY: UiCopy = {
     },
   },
   workbench: {
-    title: 'Live zero-backend verifier',
-    meta: 'Web Worker · WebCrypto · Offline capable · Bundled trust roots',
+    title: 'Verify a receipt',
+    meta: 'Runs locally in your browser · No file uploads',
     loadGithubHeading: 'Load from GitHub',
     loadGithubDesc:
-      'Enter a GitHub username to fetch and verify the public snapshot from their <span class="mono">gitreceipt-data</span> orphan branch.',
+      'Enter a GitHub username to fetch and verify the public snapshot from their <span class="mono">gitreceipt-data</span> branch.',
     usernamePlaceholder: 'username',
     verifyBtn: 'Verify',
     loadingBtn: 'Loading…',
-    sampleCaption: 'Inspect a complete v0.2 ledger with Merkle path drill-down:',
+    sampleCaption: 'No profile set up yet? Try an example:',
     sampleBtn: 'Load sample snapshot',
     offlineHeading: 'Verify a local file',
     offlineDesc:
@@ -370,6 +372,7 @@ const EN_COPY: UiCopy = {
   },
   scope: {
     title: 'What it proves — and what it doesn’t',
+    meta: 'Scope · snapshot membership',
     provesTitle: 'What a verified receipt proves',
     provesItems: [
       'Listed PRs were captured and signed by the official workflow on a GitHub-hosted runner.',
@@ -477,8 +480,9 @@ const EN_COPY: UiCopy = {
       receipts: 'GitHub web-flow origin receipts',
       upstream: 'Upstream repository status',
     },
-    warningsTitle: 'Notices & warnings',
-    warningsMeta: 'Plain-language explanation of verifier diagnostics',
+    warningsTitle: 'Warnings & notes',
+    notesTitle: 'Status notes',
+    warningsMeta: '',
     recordsTitle: 'External Merged PRs',
     recordsMeta: 'Select any record to inspect its Merkle path & commit receipt',
     searchPlaceholder: 'Filter by repo, title, or PR #…',
@@ -606,15 +610,15 @@ const ZH_COPY: UiCopy = {
     },
   },
   workbench: {
-    title: '实时零后端浏览器验证器',
-    meta: 'Web Worker · WebCrypto · 支持完全离线 · 内置信任根',
+    title: '在线验真',
+    meta: '浏览器纯本地校验 · 文件不上传',
     loadGithubHeading: '从 GitHub 加载',
     loadGithubDesc:
-      '输入 GitHub 用户名，直接从其公开的 <span class="mono">gitreceipt-data</span> 孤儿分支拉取并校验快照。',
+      '输入 GitHub 用户名，从公开的 <span class="mono">gitreceipt-data</span> 分支读取并校验快照。',
     usernamePlaceholder: 'github 用户名',
     verifyBtn: '开始验证',
     loadingBtn: '加载中…',
-    sampleCaption: '还没有仓库？立即体验完整的 v0.2 验证报告与 Merkle 路径追踪：',
+    sampleCaption: '还没有自己的小票？先看一份示例：',
     sampleBtn: '加载示例快照',
     offlineHeading: '验证本地文件',
     offlineDesc:
@@ -670,6 +674,7 @@ const ZH_COPY: UiCopy = {
   },
   scope: {
     title: '它证明什么，不证明什么',
+    meta: '声明范围 · 仅证快照成员',
     provesTitle: '这份小票证明',
     provesItems: [
       '展示的 PR 确由官方工作流在 GitHub 托管环境中采集并签名。',
@@ -682,7 +687,7 @@ const ZH_COPY: UiCopy = {
       '<strong>不代表完整无遗漏：</strong>仅证明已收录记录属实，不宣称没有其他未收录或已撤回的 PR。',
       '<strong>默认只收公开已合并 PR：</strong>默认仅采集公开外部 <span class="mono">MERGED</span> PR（<span class="mono">include_stats_only: false</span>），未合并统计默认关闭。',
       '<strong>撤回边界：</strong><span class="mono">retract</span> 会移出活跃账本并阻止再次采集，但不会擦除孤儿分支的既有 Git 历史提交。',
-      '<strong>不打分不评级：</strong>只展示<em>外部已合并 PR</em>；安装前的历史回填记录会明确标注 <span class="mono">BACKFILLED_RECORD</span>。',
+      '<strong>不打分不评级：</strong>只展示外部已合并 PR；安装前的历史回填记录会明确标注 <span class="mono">BACKFILLED_RECORD</span>。',
     ],
   },
   compare: {
@@ -764,7 +769,7 @@ const ZH_COPY: UiCopy = {
     verifyAnotherBtn: '验证另一份',
     downloadReportBtn: '导出 JSON 报告',
     shareLinkBtn: '复制分享链接',
-    stepsTitle: '分步密码学校验',
+    stepsTitle: '分步校验',
     stepsRunning: '正在 Web Worker 中运行…',
     stepsFailedFmt: (n) => `${n} 项校验未通过`,
     stepsPassedFmt: (p, t) => `已通过 ${p} / ${t} 项`,
@@ -777,8 +782,9 @@ const ZH_COPY: UiCopy = {
       receipts: 'GitHub web-flow GPG 提交回执',
       upstream: '上游仓库可达状态',
     },
-    warningsTitle: '提示与告警说明',
-    warningsMeta: '将底层诊断码转译为通俗可读的信任说明',
+    warningsTitle: '告警与说明',
+    notesTitle: '状态说明',
+    warningsMeta: '',
     recordsTitle: '外部已合并 PR 记录',
     recordsMeta: '点击任意记录展开 RFC 6962 Merkle 证明路径与 GPG 回执详情',
     searchPlaceholder: '按仓库名、标题或 PR 编号筛选…',

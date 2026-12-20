@@ -620,7 +620,7 @@ function renderScopeAndComparison(copy: UiCopy): string {
     <section aria-labelledby="scope-heading">
       <div class="section-head">
         <h2 id="scope-heading" class="section-title">${escapeHtml(copy.scope.title)}</h2>
-        <span class="section-meta">claimScope: snapshot_membership</span>
+        <span class="section-meta">${escapeHtml(copy.scope.meta)}</span>
       </div>
       <div class="scope-grid">
         <div class="scope-pane">
@@ -634,43 +634,6 @@ function renderScopeAndComparison(copy: UiCopy): string {
           <ul class="scope-list">
             ${copy.scope.nonGoalsItems.map((item) => `<li>${item}</li>`).join('')}
           </ul>
-        </div>
-      </div>
-    </section>
-
-    <section aria-labelledby="workflow-compare-heading">
-      <div class="section-head">
-        <h2 id="workflow-compare-heading" class="section-title">${escapeHtml(copy.compare.title)}</h2>
-        <span class="section-meta">${escapeHtml(copy.compare.meta)}</span>
-      </div>
-      <div class="gh-box">
-        <div class="compare-table-wrap">
-          <table class="compare-table">
-            <thead>
-              <tr>
-                <th scope="col">${escapeHtml(copy.compare.colStage)}</th>
-                <th scope="col">${escapeHtml(copy.compare.colAgent)}</th>
-                <th scope="col">${escapeHtml(copy.compare.colCli)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${copy.compare.rows
-                .map(
-                  (row) => `
-                <tr>
-                  <th scope="row">${escapeHtml(row.aspect)}</th>
-                  <td data-label="${escapeHtml(copy.compare.colAgent)}">${escapeHtml(row.agent)}</td>
-                  <td data-label="${escapeHtml(copy.compare.colCli)}">${escapeHtml(row.cli)}</td>
-                </tr>
-              `,
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </div>
-        <div class="local-check-bar">
-          <span>${escapeHtml(copy.compare.localLabel)}</span>
-          <span class="local-check-value">${escapeHtml(copy.compare.localValue)}</span>
         </div>
       </div>
     </section>
@@ -1042,15 +1005,17 @@ function renderWarningsBox(state: AppState, copy: UiCopy): string {
         ? 'help-circle'
         : 'info';
 
+  const boxTitle = hasRealWarning ? copy.report.warningsTitle : copy.report.notesTitle;
+
   return `
     <section class="gh-box" aria-labelledby="warnings-heading">
       <div class="gh-box-header">
         <div class="gh-box-title-group">
           ${icon(headerIcon, '', 15)}
-          <h2 id="warnings-heading" class="gh-box-title">${escapeHtml(copy.report.warningsTitle)}</h2>
+          <h2 id="warnings-heading" class="gh-box-title">${escapeHtml(boxTitle)}</h2>
           <span class="counter-pill">${translated.length}</span>
         </div>
-        <span class="gh-box-meta">${escapeHtml(copy.report.warningsMeta)}</span>
+        ${copy.report.warningsMeta ? `<span class="gh-box-meta">${escapeHtml(copy.report.warningsMeta)}</span>` : ''}
       </div>
       <ul class="warning-list">
         ${translated
