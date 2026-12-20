@@ -20,4 +20,9 @@ export * from './schemas/ledger.js';
 export * from './schemas/policy.js';
 export * from './schemas/json-schema.js';
 
-export { checkProfileOwner } from './profile.js';
+export {
+  checkProfileOwner,
+  checkProfileOwnerStatus,
+  type ProfileOwnerCheckOptions,
+  type ProfileOwnerCheckResult,
+} from './profile.js';

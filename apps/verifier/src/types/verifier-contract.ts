@@ -57,6 +57,7 @@ export type LoadedArtifact =
       readonly sourceUrl?: string;
       readonly login?: string;
       readonly isSample?: boolean;
+      readonly loadWarnings?: readonly string[];
       readonly raw: SnapshotBundle;
     }
   | {

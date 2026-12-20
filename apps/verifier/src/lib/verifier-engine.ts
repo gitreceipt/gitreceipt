@@ -420,6 +420,15 @@ export async function runWebVerification(params: {
   let report: SnapshotVerificationReport;
   if (artifact.kind === 'snapshot') {
     report = await verifySnapshotBundle(artifact.raw, verifyOptions);
+    if (artifact.loadWarnings && artifact.loadWarnings.length > 0) {
+      const mergedWarnings = [...report.warnings];
+      for (const warning of artifact.loadWarnings) {
+        if (!mergedWarnings.includes(warning)) {
+          mergedWarnings.push(warning);
+        }
+      }
+      report = { ...report, warnings: mergedWarnings };
+    }
   } else {
     const detailed = await verifySingleRecordExportDetailed(artifact.raw, verifyOptions);
     report = {

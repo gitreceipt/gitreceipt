@@ -83,6 +83,29 @@ describe('artifact loader', () => {
     await expect(fetchGitHubSnapshot('other', fetchFn)).rejects.toThrow('identity mismatch');
   });
 
+  it('degrades gracefully with ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT on HTTP 403 when login matches, but rejects mismatched logins', async () => {
+    const snap = readFileSync(resolve(CONFORMANCE_DIR, 'sandbox-ledger/ledger/snapshot-bundle.json'), 'utf8');
+    const fetchRateLimited: typeof fetch = async (url) => {
+      if (String(url).includes('api.github.com/users/')) {
+        return new Response('API rate limit exceeded', { status: 403 });
+      }
+      if (String(url).endsWith('snapshot-bundle.json')) {
+        return new Response(snap, { status: 200 });
+      }
+      return new Response('Not Found', { status: 404 });
+    };
+
+    const loaded = await fetchGitHubSnapshot('MiohalationM', fetchRateLimited);
+    expect(loaded.kind).toBe('snapshot');
+    if (loaded.kind === 'snapshot') {
+      expect(loaded.loadWarnings).toEqual(['ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT']);
+    }
+
+    await expect(fetchGitHubSnapshot('renamed-account', fetchRateLimited)).rejects.toThrow(
+      'Cannot confirm GitHub account',
+    );
+  });
+
   it('rejects non-GitReceipt JSON objects cleanly', () => {
     expect(() => parseArtifactJson('{"hello":"world"}', { sourceLabel: 'bad.json' })).toThrow(
       ArtifactLoadError,

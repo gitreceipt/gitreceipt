@@ -1,6 +1,6 @@
 import {
   BitcoinBlockHeaderRecordSchema,
-  checkProfileOwner,
+  checkProfileOwnerStatus,
   computeHeadBundleDigest,
   extractOtsCommitments,
   OriginReceiptFileSchema,
@@ -189,7 +189,10 @@ export async function fetchGitHubSnapshot(
   }
 
   const snap = artifact.raw;
-  await checkProfileOwner(login, snap.manifest.contributor, fetchImpl);
+  const ownerCheck = await checkProfileOwnerStatus(login, snap.manifest.contributor, fetchImpl, {
+    allowRateLimitedLoginMatch: true,
+  });
+  const loadWarnings = ownerCheck.status === 'rate_limited_login_match' ? [ownerCheck.warning] : [];
   const heads: HeadProofEntry[] = [...(snap.proofs?.heads ?? [])];
   const headers: BitcoinBlockHeaderRecord[] = [...(snap.proofs?.headers ?? [])];
   const receipts: OriginReceiptFile[] = [...(snap.receipts ?? [])];
@@ -292,6 +295,7 @@ export async function fetchGitHubSnapshot(
 
   return {
     ...artifact,
+    ...(loadWarnings.length > 0 ? { loadWarnings } : {}),
     raw: enriched,
   };
 }

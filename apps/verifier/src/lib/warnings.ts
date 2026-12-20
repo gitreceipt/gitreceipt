@@ -23,6 +23,18 @@ function extractDetail(raw: string): string {
 
 const WARNING_RULES: readonly WarningRule[] = [
   {
+    match: 'ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT',
+    severity: 'warn',
+    title: {
+      en: 'GitHub API rate limit reached on this IP',
+      'zh-CN': '当前 IP 触发 GitHub API 限流，未能在线核对账号 ID',
+    },
+    explain: (_raw, locale) =>
+      locale === 'zh-CN'
+        ? '本快照的 Sigstore 签名、Merkle 账本与提交回执均已按快照内声明的账号完成密码学验证，但当前出口 IP 触发了 GitHub 未登录 API（60 次/小时）限流，暂时无法在线二次核对当前账号的数字 ID（防改名抢注）。可稍后重试，或下载快照后离线核验。'
+        : 'Cryptographic signature, Merkle ledger, and commit receipts were verified for the contributor recorded in this snapshot, but this IP hit GitHub’s unauthenticated API rate limit (60 req/hr) before re-confirming the current numeric account ID. Retry later or verify the downloaded snapshot locally.',
+  },
+  {
     match: 'NO_TEMPORAL_ANCHOR',
     severity: 'warn',
     title: {

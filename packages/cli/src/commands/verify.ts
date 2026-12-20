@@ -686,9 +686,15 @@ export async function runVerifyCommand(
 
   const contributor = parsedBundle.success ? parsedBundle.data.manifest.contributor : null;
   if (contributor && !options.target.includes('/') && report.overallGrade !== 'invalid') {
+    const githubToken = process.env['GITHUB_TOKEN']?.trim() || process.env['GH_TOKEN']?.trim();
+    const accountHeaders: Record<string, string> = {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'gitreceipt-cli/0.2.0',
+      ...(githubToken ? { authorization: `Bearer ${githubToken}` } : {}),
+    };
     try {
       await checkProfileOwner(remoteTarget.owner, contributor, url =>
-        fetchFn(url, { signal: AbortSignal.timeout(10_000) }));
+        fetchFn(url, { signal: AbortSignal.timeout(10_000), headers: accountHeaders }));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return {
