@@ -313,11 +313,14 @@ function buildStepsFromReport(params: {
   const { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount } =
     repositoryCounts(allRecords);
 
+  const allUpstreamAlive =
+    aliveCount > 0 && archivedCount === 0 && goneCount === 0 && unknownCount === 0;
+
   const step6: VerificationStepUpdate = {
     id: 'upstream',
     repositoryCounts: { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount },
     title: 'Upstream repository status',
-    state: 'info',
+    state: allUpstreamAlive ? 'pass' : 'info',
     summary: `${aliveCount} alive · ${archivedCount} archived · ${goneCount} unavailable${unknownCount > 0 ? ` · ${unknownCount} unknown` : ''}`,
     durationMs: 1,
     details: [

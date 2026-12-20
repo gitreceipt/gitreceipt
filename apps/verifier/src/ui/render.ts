@@ -861,6 +861,65 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
   `;
 }
 
+const STEP_DETAIL_LABEL_ZH: Readonly<Record<string, string>> = {
+  'Collector policy status': '采集器策略状态',
+  'Workflow signer URI': '工作流签名 URI',
+  'Workflow commit SHA': '工作流提交 SHA',
+  'Runner environment': '运行器环境',
+  'OIDC issuer': 'OIDC 签发者',
+  'Owner ↔ contributor': '仓库归属 ↔ 贡献者',
+  'Signature status': '签名状态',
+  Algorithms: '签名算法',
+  'Trusted time source': '可信时间来源',
+  'Trusted time': '可信签名时间',
+  'Rekor log index': 'Rekor 日志索引',
+  'Bundled trusted root': '内置信任根',
+  'Head status': '账本头状态',
+  'Head sequence': '账本头序号',
+  'Head digest': '账本头摘要',
+  'Records Merkle root': '记录 Merkle 根',
+  'Verified records': '已验证记录数',
+  'Anchor status': '锚定状态',
+  'Bitcoin block height': '比特币区块高度',
+  'Block timestamp': '区块时间戳',
+  'Block hash (mempool.space)': '区块哈希 (mempool.space)',
+  'Cross-check (blockstream.info)': '交叉核验 (blockstream.info)',
+  'Confirmed explorers': '已确认区块浏览器',
+  'Pending OTS calendars': '待确认 OTS 日历',
+  'Header source': '区块头来源',
+  'Verification mode': '核验模式',
+  'Verified receipts': '已验证提交回执',
+  'Invalid receipts': '无效提交回执',
+  'Bundled keyring': '内置公钥环',
+  Policy: '策略说明',
+  'Alive repositories': '正常可达仓库',
+  'Archived (read-only)': '已归档（只读）',
+  'Unavailable (private/removed)': '不可访问（转私有/删除）',
+  Interpretation: '状态说明',
+};
+
+const STEP_DETAIL_VALUE_ZH: Readonly<Record<string, string>> = {
+  'Match verified': '归属匹配已核验',
+  'Mismatch or unverified': '不匹配或未核验',
+  'not anchored': '尚未出块确认',
+  'not extracted': '未提取',
+  'Optional; absent receipts never downgrade overall grade': '可选回执；缺失时绝不降低综合验证等级',
+  'Unavailable does not assert deletion; private or renamed repos also appear unavailable.':
+    '「不可访问」不代表仓库一定被删除；转为私有、改名或 DMCA 屏蔽均会显示为不可访问。',
+};
+
+function localizeStepDetailRow(
+  row: { readonly label: string; readonly value: string; readonly mono?: boolean; readonly href?: string },
+  locale: AppState['locale'],
+): { readonly label: string; readonly value: string; readonly mono?: boolean; readonly href?: string } {
+  if (locale !== 'zh-CN') return row;
+  return {
+    ...row,
+    label: STEP_DETAIL_LABEL_ZH[row.label] ?? row.label,
+    value: STEP_DETAIL_VALUE_ZH[row.value] ?? row.value,
+  };
+}
+
 function renderStepsBox(state: AppState, copy: UiCopy): string {
   const steps = state.session?.steps ?? state.liveSteps;
   const passCount = steps.filter((s) => s.state === 'pass').length;
@@ -903,8 +962,9 @@ function renderStepsBox(state: AppState, copy: UiCopy): string {
               ? `<div id="${detailsId}" class="step-details">
                   <dl class="detail-dl">
                     ${step.details!
-                      .map(
-                        (row) => `
+                      .map((rawRow) => {
+                        const row = localizeStepDetailRow(rawRow, state.locale);
+                        return `
                         <dt>${escapeHtml(row.label)}</dt>
                         <dd class="${row.mono ? 'mono' : ''}">
                           ${
@@ -913,8 +973,8 @@ function renderStepsBox(state: AppState, copy: UiCopy): string {
                               : escapeHtml(row.value)
                           }
                         </dd>
-                      `,
-                      )
+                      `;
+                      })
                       .join('')}
                   </dl>
                 </div>`

@@ -687,11 +687,14 @@ export async function runLocalVerification(params: {
   const { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount } =
     repositoryCounts(allRecords);
 
+  const allUpstreamAlive =
+    aliveCount > 0 && archivedCount === 0 && goneCount === 0 && unknownCount === 0;
+
   emit({
     id: 'upstream',
     repositoryCounts: { alive: aliveCount, archived: archivedCount, gone: goneCount, unknown: unknownCount },
     title: 'Upstream repository status',
-    state: 'info',
+    state: allUpstreamAlive ? 'pass' : 'info',
     summary: `${aliveCount} alive · ${archivedCount} archived · ${goneCount} unavailable${unknownCount > 0 ? ` · ${unknownCount} unknown` : ''}`,
     durationMs: Math.max(1, Math.round(performance.now() - t6)),
     details: [
