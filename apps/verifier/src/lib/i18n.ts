@@ -44,10 +44,13 @@ export function resolveInitialLocale(params: {
   return 'en';
 }
 
-const agentPromptZh = (theme: ThemeName) => `请按官方安装文档为我的 GitHub 主页仓库（<login>/<login>）配置 GitReceipt：
+const agentPromptZh = (theme: ThemeName, login?: string | null) => {
+  const repoSlug = login ? `${login}/${login}` : '<login>/<login>';
+  return `请按官方安装文档为我的 GitHub 主页仓库（${repoSlug}）配置 GitReceipt：
 ${LLMS_INSTALL_RAW_URL}
 
 使用 \`--theme=${theme} --locale=zh-CN\`，并遵循文档中的步骤与安全规则。`;
+};
 
 export const AI_AGENT_PROMPT_ZH = agentPromptZh('receipt');
 
@@ -87,7 +90,7 @@ export interface UiCopy {
     readonly cliUpgradeCommandLabel: string;
     readonly cliUpgradeReleaseLinkLabel: string;
     readonly agentBarLabel: string;
-    readonly agentPrompt: (theme: ThemeName) => string;
+    readonly agentPrompt: (theme: ThemeName, login?: string | null) => string;
     readonly agentMicroTrust: string;
     readonly agentSpecLinkLabel: string;
     readonly agentDetailsSummary: string;

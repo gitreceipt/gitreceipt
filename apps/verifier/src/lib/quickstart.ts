@@ -16,9 +16,14 @@ export const MANUAL_YAML_EN_URL =
 export const MANUAL_YAML_ZH_URL =
   'https://github.com/gitreceipt/gitreceipt/blob/main/README.zh-CN.md#快速开始' as const;
 
-export function cliQuickstartCommands(locale: CardLocale, theme: ThemeName = 'receipt'): string {
+export function cliQuickstartCommands(
+  locale: CardLocale,
+  theme: ThemeName = 'receipt',
+  login?: string | null,
+): string {
   const themeFlag = theme === 'receipt' ? '' : ` --theme=${theme}`;
-  return `cd <login>/<login>
+  const repoSlug = login ? `${login}/${login}` : '<login>/<login>';
+  return `cd ${repoSlug}
 npx @gitreceipt/cli@0.2.1 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''}
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
@@ -34,10 +39,13 @@ export const CLI_QUICKSTART_COMMANDS = cliQuickstartCommands('en');
 
 export const CLI_EXPORT_COMMAND = 'npx @gitreceipt/cli@0.2.1 export <recordId> --out proof.json';
 
-export const agentPromptEn = (theme: ThemeName) => `Set up GitReceipt in my GitHub profile repository (<login>/<login>) using the official guide:
+export const agentPromptEn = (theme: ThemeName, login?: string | null) => {
+  const repoSlug = login ? `${login}/${login}` : '<login>/<login>';
+  return `Set up GitReceipt in my GitHub profile repository (${repoSlug}) using the official guide:
 ${LLMS_INSTALL_RAW_URL}
 
 Use \`--theme=${theme}\` and follow the steps and safety rules in the guide.`;
+};
 
 export const AI_AGENT_PROMPT = agentPromptEn('receipt');
 

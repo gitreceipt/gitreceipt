@@ -393,10 +393,16 @@ function renderErrorBanner(
 }
 
 function renderQuickstartBox(state: AppState, copy: UiCopy): string {
-  const commands = cliQuickstartCommands(state.locale, state.specimenTheme);
+  const activeLogin =
+    state.previewMode === 'annual'
+      ? state.annualData && !state.annualData.isSample
+        ? state.annualData.login
+        : null
+      : state.previewData?.login ?? null;
+  const commands = cliQuickstartCommands(state.locale, state.specimenTheme, activeLogin);
   const upgradeCmd = cliUpgradeCommand(state.locale, state.specimenTheme);
   const isCli = state.activeTrack === 'cli';
-  const agentPrompt = copy.hero.agentPrompt(state.specimenTheme);
+  const agentPrompt = copy.hero.agentPrompt(state.specimenTheme, activeLogin);
   const copyBtn = (key: string, label: string, value: string): string => `
     <button
       type="button"

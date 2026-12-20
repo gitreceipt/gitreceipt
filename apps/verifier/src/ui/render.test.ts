@@ -462,10 +462,38 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(userAnnualHtml).toContain('@MiohalationM');
     expect(userAnnualHtml).toContain('243');
     expect(userAnnualHtml).toContain('BiliArknights-IPA-Patcher');
+    expect(userAnnualHtml).toContain('cd MiohalationM/MiohalationM');
     expect(userAnnualHtml).toContain('data-action="copy-annual-share"');
     expect(userAnnualHtml).toContain('data-action="verify-preview-user"');
     expect(userAnnualHtml).toContain('data-action="reset-annual"');
     expect(userAnnualHtml).not.toContain('SIGSTORE');
+
+    const userAnnualAgentHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        activeTrack: 'agent',
+        previewMode: 'annual',
+        previewLoginInput: 'MiohalationM',
+        annualData: {
+          login: 'MiohalationM',
+          year: 2026,
+          fetchedAt: '2026-12-20T00:00:00.000Z',
+          scopeEndDate: '2026-12-20',
+          publicReposTotal: 9,
+          activeReposCount: 9,
+          createdReposCount: 4,
+          totalStars: 28,
+          totalForks: 3,
+          commitsCount: 243,
+          mergedPrsCount: 7,
+          externalMergedPrsCount: 3,
+          topLanguages: [{ name: 'Swift', count: 3 }],
+          topRepos: [],
+          hasVerifiedSnapshot: true,
+        },
+      }),
+    );
+    expect(userAnnualAgentHtml).toContain('（MiohalationM/MiohalationM）');
 
     const sample = buildSampleSnapshotArtifact();
     if (sample.kind !== 'snapshot') throw new Error('Expected snapshot');

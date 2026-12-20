@@ -49,9 +49,16 @@ import {
 const THEME_STORAGE_KEY = 'gitreceipt-verifier-theme';
 const OFFLINE_STORAGE_KEY = 'gitreceipt-verifier-offline';
 
+function getSystemTheme(): ThemeMode {
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
+}
+
 function readInitialTheme(): ThemeMode {
   const attr = document.documentElement.getAttribute('data-theme');
-  return attr === 'dark' ? 'dark' : 'light';
+  if (attr === 'dark' || attr === 'light') return attr;
+  return getSystemTheme();
 }
 
 function readInitialOffline(): boolean {
@@ -477,10 +484,14 @@ async function loadFromFile(file: File): Promise<void> {
   }
 }
 
-function applyTheme(next: ThemeMode): void {
+function applyTheme(next: ThemeMode, persistOverride = true): void {
   document.documentElement.setAttribute('data-theme', next);
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, next);
+    if (!persistOverride || next === getSystemTheme()) {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    } else {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    }
   } catch {
     // Ignore storage unavailability
   }
@@ -1060,6 +1071,19 @@ window.addEventListener('keydown', (event) => {
     setState({ isDraggingFile: false });
   }
 });
+
+// Follow OS light/dark appearance changes live
+if (typeof window.matchMedia === 'function') {
+  const darkSchemeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+  const onSystemThemeChange = (event: MediaQueryListEvent): void => {
+    applyTheme(event.matches ? 'dark' : 'light', false);
+  };
+  if (typeof darkSchemeMedia.addEventListener === 'function') {
+    darkSchemeMedia.addEventListener('change', onSystemThemeChange);
+  } else if (typeof darkSchemeMedia.addListener === 'function') {
+    darkSchemeMedia.addListener(onSystemThemeChange);
+  }
+}
 
 // Initial render + automatic `?u=<login>`, `?wrapped=2026&preview=<login>`, or `?preview=<login>` deep-link
 appRoot.innerHTML = renderApp(state);
