@@ -1553,6 +1553,12 @@ button:disabled {
   overflow: hidden;
 }
 
+.gh-box-heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
 .gh-box-header {
   min-height: 44px;
   padding: 10px 16px;
@@ -1563,6 +1569,79 @@ button:disabled {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.gh-box-header-btn {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.gh-box-header-btn[aria-expanded='false'] {
+  border-bottom: 0;
+}
+
+.gh-box-header-btn:hover {
+  background: var(--bg-hover);
+}
+
+.gh-box-header-btn:focus-visible {
+  outline: 2px solid var(--accent-link);
+  outline-offset: -2px;
+}
+
+.gh-box-header-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-secondary);
+}
+
+.gh-box-header-icon.is-ok {
+  color: var(--status-ok);
+}
+
+.gh-box-header-icon.is-fail {
+  color: var(--status-fail);
+}
+
+.gh-box-header-icon.is-warn {
+  color: var(--status-warn);
+}
+
+.gh-box-header-icon.is-pending {
+  color: var(--accent-link);
+}
+
+.gh-box-toggle-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gh-box-toggle-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--accent-link);
+}
+
+.gh-box-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-muted);
+  transition: transform 160ms ease;
+}
+
+.gh-box-header-btn[aria-expanded='true'] .gh-box-chevron {
+  transform: rotate(180deg);
 }
 
 .gh-box-title-group {

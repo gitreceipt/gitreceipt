@@ -69,6 +69,7 @@ export interface AppState {
   readonly activeArtifact: LoadedArtifact | null;
   readonly liveSteps: readonly VerificationStepUpdate[];
   readonly session: VerificationSessionResult | null;
+  readonly stepsExpanded?: boolean | undefined;
   readonly expandedSteps: ReadonlySet<StepId>;
   readonly expandedRecords: ReadonlySet<string>;
   readonly recordQuery: string;
@@ -1010,11 +1011,37 @@ function localizeStepDetailRow(
   };
 }
 
+export function isStepsPanelExpanded(state: AppState): boolean {
+  if (state.stepsExpanded !== undefined) return state.stepsExpanded;
+  if (state.status !== 'ready') return true;
+  if (state.expandedSteps.size > 0) return true;
+  const steps = state.session?.steps ?? state.liveSteps;
+  const hasAttentionStep = steps.some(
+    (s) => s.state === 'fail' || s.state === 'warn' || s.state === 'pending',
+  );
+  if (hasAttentionStep) return true;
+  const grade = state.session?.report.overallGrade;
+  return grade !== 'verified' && grade !== 'historical_valid';
+}
+
+function isCleanlyVerifiedReport(state: AppState): boolean {
+  if (state.status !== 'ready' || !state.session) return false;
+  const { overallGrade, warnings } = state.session.report;
+  if (overallGrade !== 'verified' && overallGrade !== 'historical_valid') {
+    return false;
+  }
+  const translated = deduplicateWarnings(warnings, state.locale);
+  return !translated.some((w) => w.severity === 'error' || w.severity === 'warn');
+}
+
 function renderStepsBox(state: AppState, copy: UiCopy): string {
   const steps = state.session?.steps ?? state.liveSteps;
   const passCount = steps.filter((s) => s.state === 'pass').length;
   const pendingCount = steps.filter((s) => s.state === 'pending').length;
   const failCount = steps.filter((s) => s.state === 'fail').length;
+  const warnCount = steps.filter((s) => s.state === 'warn').length;
+  const stepsExpanded = isStepsPanelExpanded(state);
+  const canToggle = state.status === 'ready';
   const summaryLabel =
     state.status === 'verifying'
       ? copy.report.stepsRunning
@@ -1024,14 +1051,36 @@ function renderStepsBox(state: AppState, copy: UiCopy): string {
           ? copy.report.stepsPendingFmt(passCount, pendingCount, steps.length)
           : copy.report.stepsPassedFmt(passCount, steps.length);
 
-  const itemsHtml = steps
-    .map((step) => {
-      const expanded = state.expandedSteps.has(step.id);
-      const hasDetails = Boolean(step.details && step.details.length > 0);
-      const detailsId = `step-details-${step.id}`;
-      const localizedTitle = copy.report.stepTitles[step.id] ?? step.title;
-      const localizedSummary = localizeStepSummary(step, state);
-      return `
+  const headerIconName =
+    state.status !== 'ready'
+      ? 'shield'
+      : failCount > 0
+        ? 'x-circle'
+        : warnCount > 0
+          ? 'warn-triangle'
+          : pendingCount > 0
+            ? 'clock'
+            : 'check-circle';
+  const headerIconTone =
+    state.status !== 'ready'
+      ? ''
+      : failCount > 0
+        ? ' is-fail'
+        : warnCount > 0
+          ? ' is-warn'
+          : pendingCount > 0
+            ? ' is-pending'
+            : ' is-ok';
+
+  const itemsHtml = stepsExpanded
+    ? steps
+        .map((step) => {
+          const expanded = state.expandedSteps.has(step.id);
+          const hasDetails = Boolean(step.details && step.details.length > 0);
+          const detailsId = `step-details-${step.id}`;
+          const localizedTitle = copy.report.stepTitles[step.id] ?? step.title;
+          const localizedSummary = localizeStepSummary(step, state);
+          return `
         <li class="step-item">
           <button
             type="button"
@@ -1075,11 +1124,36 @@ function renderStepsBox(state: AppState, copy: UiCopy): string {
           }
         </li>
       `;
-    })
-    .join('');
+        })
+        .join('')
+    : '';
 
-  return `
-    <section class="gh-box" aria-labelledby="steps-heading">
+  const headerHtml = canToggle
+    ? `
+      <h2 id="steps-heading" class="gh-box-heading">
+        <button
+          type="button"
+          class="gh-box-header gh-box-header-btn"
+          data-action="toggle-steps-panel"
+          aria-expanded="${stepsExpanded ? 'true' : 'false'}"
+          aria-controls="steps-panel-list"
+        >
+          <span class="gh-box-title-group">
+            <span class="gh-box-header-icon${headerIconTone}">${icon(headerIconName, '', 15)}</span>
+            <span class="gh-box-title">${escapeHtml(copy.report.stepsTitle)}</span>
+            <span class="counter-pill">${steps.length}</span>
+          </span>
+          <span class="gh-box-toggle-meta">
+            <span class="gh-box-meta mono">${escapeHtml(summaryLabel)}</span>
+            <span class="gh-box-toggle-hint">
+              <span>${escapeHtml(stepsExpanded ? copy.report.stepsHideDetails : copy.report.stepsShowDetails)}</span>
+              <span class="gh-box-chevron">${icon('chevron-down', '', 15)}</span>
+            </span>
+          </span>
+        </button>
+      </h2>
+    `
+    : `
       <div class="gh-box-header">
         <div class="gh-box-title-group">
           ${icon('shield', '', 15)}
@@ -1088,9 +1162,18 @@ function renderStepsBox(state: AppState, copy: UiCopy): string {
         </div>
         <span class="gh-box-meta mono">${escapeHtml(summaryLabel)}</span>
       </div>
-      <ol class="steps-list" aria-live="polite">
+    `;
+
+  return `
+    <section class="gh-box" aria-labelledby="steps-heading">
+      ${headerHtml}
+      ${
+        stepsExpanded
+          ? `<ol id="steps-panel-list" class="steps-list" aria-live="polite">
         ${itemsHtml}
-      </ol>
+      </ol>`
+          : ''
+      }
     </section>
   `;
 }
@@ -1659,14 +1742,17 @@ export function renderRecordResults(state: AppState): string {
 }
 
 function renderWorkspace(state: AppState, copy: UiCopy): string {
+  const cleanVerified = isCleanlyVerifiedReport(state);
+  const warningsBox = renderWarningsBox(state, copy);
+  const recordsBox = renderRecordsBox(state, copy);
+
   return `
     ${state.error ? renderErrorBanner(state.error, copy) : ''}
     <div class="workspace">
       ${renderReceiptSlip(state, copy)}
       <div class="inspection-column">
         ${renderStepsBox(state, copy)}
-        ${renderWarningsBox(state, copy)}
-        ${renderRecordsBox(state, copy)}
+        ${cleanVerified ? `${recordsBox}${warningsBox}` : `${warningsBox}${recordsBox}`}
       </div>
     </div>
   `;

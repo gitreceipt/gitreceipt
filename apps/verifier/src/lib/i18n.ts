@@ -183,6 +183,8 @@ export interface UiCopy {
     readonly stepsFailedFmt: (n: number) => string;
     readonly stepsPassedFmt: (pass: number, total: number) => string;
     readonly stepsPendingFmt: (pass: number, pending: number, total: number) => string;
+    readonly stepsShowDetails: string;
+    readonly stepsHideDetails: string;
     readonly stepTitles: Readonly<Record<'collector' | 'sigstore' | 'ledger' | 'anchor' | 'receipts' | 'upstream', string>>;
     readonly warningsTitle: string;
     readonly notesTitle: string;
@@ -484,6 +486,8 @@ const EN_COPY: UiCopy = {
     stepsFailedFmt: (n) => `${n} check${n === 1 ? '' : 's'} failed`,
     stepsPassedFmt: (p, t) => `${p} of ${t} passed`,
     stepsPendingFmt: (p, pend, t) => `${p} of ${t} passed · ${pend} pending`,
+    stepsShowDetails: 'Show details',
+    stepsHideDetails: 'Hide',
     stepTitles: {
       collector: 'Collector identity',
       sigstore: 'Sigstore signature & transparency log',
@@ -794,6 +798,8 @@ const ZH_COPY: UiCopy = {
     stepsFailedFmt: (n) => `${n} 项校验未通过`,
     stepsPassedFmt: (p, t) => `已通过 ${p} / ${t} 项`,
     stepsPendingFmt: (p, pend, t) => `已通过 ${p} / ${t} 项 · ${pend} 项等待中`,
+    stepsShowDetails: '展开详情',
+    stepsHideDetails: '收起',
     stepTitles: {
       collector: '采集器身份与策略',
       sigstore: 'Sigstore 签名与透明日志',

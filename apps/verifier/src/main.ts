@@ -19,6 +19,7 @@ import { VerifierWorkerClient } from './lib/worker-client.js';
 import type { LoadedArtifact, StepId } from './types/verifier-contract.js';
 import {
   INITIAL_STEPS,
+  isStepsPanelExpanded,
   RECORD_PAGE_SIZE,
   renderApp,
   renderRecordResults,
@@ -111,6 +112,7 @@ let state: AppState = {
   activeArtifact: null,
   liveSteps: INITIAL_STEPS,
   session: null,
+  stepsExpanded: undefined,
   expandedSteps: new Set<StepId>(),
   expandedRecords: new Set<string>(),
   recordQuery: '',
@@ -165,6 +167,7 @@ async function verifyArtifact(artifact: LoadedArtifact, signal = beginRequest())
     activeArtifact: artifact,
     liveSteps: INITIAL_STEPS.map((s) => ({ ...s })),
     session: null,
+    stepsExpanded: undefined,
     expandedSteps: new Set<StepId>(),
     expandedRecords: initialExpandedRecords,
     recordQuery: '',
@@ -201,6 +204,7 @@ async function verifyArtifact(artifact: LoadedArtifact, signal = beginRequest())
       status: 'ready',
       session: result,
       liveSteps: result.steps,
+      stepsExpanded: undefined,
       expandedSteps,
     });
   } catch (err) {
@@ -407,6 +411,7 @@ appRoot.addEventListener('click', (event) => {
         session: null,
         error: null,
         liveSteps: INITIAL_STEPS,
+        stepsExpanded: undefined,
       });
       window.scrollTo(0, 0);
       break;
@@ -475,6 +480,14 @@ appRoot.addEventListener('click', (event) => {
     case 'load-sample': {
       updateUrlParam('u', null);
       void verifyArtifact(buildSampleSnapshotArtifact());
+      break;
+    }
+    case 'toggle-steps-panel': {
+      const nextExpanded = !isStepsPanelExpanded(state);
+      setState({
+        stepsExpanded: nextExpanded,
+        ...(nextExpanded ? {} : { expandedSteps: new Set<StepId>() }),
+      });
       break;
     }
     case 'toggle-step': {

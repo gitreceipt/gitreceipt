@@ -284,4 +284,78 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).not.toContain('<img src=x onerror=alert(1)>');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
+
+  it('collapses passing verification steps by default and places PR records ahead of info-only notes', async () => {
+    const sample = buildSampleSnapshotArtifact();
+    const session = await runWebVerification({
+      artifact: sample,
+      offline: false,
+      onStep: () => {},
+    });
+    const sessionWithInfoNote = {
+      ...session,
+      report: {
+        ...session.report,
+        warnings: ['ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT'],
+      },
+    };
+
+    const collapsedHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        status: 'ready',
+        activeArtifact: sample,
+        liveSteps: session.steps,
+        session: sessionWithInfoNote,
+      }),
+    );
+
+    expect(collapsedHtml).toContain('data-action="toggle-steps-panel"');
+    expect(collapsedHtml).toContain('aria-expanded="false"');
+    expect(collapsedHtml).toContain('展开详情');
+    expect(collapsedHtml).not.toContain('id="steps-panel-list"');
+    expect(collapsedHtml.indexOf('id="records-heading"')).toBeLessThan(
+      collapsedHtml.indexOf('id="warnings-heading"'),
+    );
+
+    const expandedHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        status: 'ready',
+        activeArtifact: sample,
+        liveSteps: session.steps,
+        session: sessionWithInfoNote,
+        stepsExpanded: true,
+      }),
+    );
+    expect(expandedHtml).toContain('aria-expanded="true"');
+    expect(expandedHtml).toContain('收起');
+    expect(expandedHtml).toContain('id="steps-panel-list"');
+
+    const failedSteps = session.steps.map((s) =>
+      s.id === 'sigstore' ? { ...s, state: 'fail' as const } : s,
+    );
+    const failedHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        status: 'ready',
+        activeArtifact: sample,
+        liveSteps: failedSteps,
+        session: {
+          ...session,
+          steps: failedSteps,
+          report: {
+            ...session.report,
+            overallGrade: 'invalid',
+            warnings: ['SIGSTORE_VERIFY_FAILED'],
+          },
+        },
+      }),
+    );
+    expect(failedHtml).toContain('aria-expanded="true"');
+    expect(failedHtml).toContain('id="steps-panel-list"');
+    expect(failedHtml.indexOf('id="warnings-heading"')).toBeLessThan(
+      failedHtml.indexOf('id="records-heading"'),
+    );
+  });
 });
