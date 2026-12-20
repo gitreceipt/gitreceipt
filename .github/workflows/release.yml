@@ -400,7 +400,7 @@ jobs:
             writeFileSync(path.join(outDir, "SHA256SUMS.txt"), checksums, "utf8");
 
             const manifest = {
-              schema: "https://gitreceipt.dev/release-manifest/v0.1",
+              schema: "https://gitreceipt.org/release-manifest/v0.1",
               version,
               tag,
               releaseCommitSha: releaseSha,

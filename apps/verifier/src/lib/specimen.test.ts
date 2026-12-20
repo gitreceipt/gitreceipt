@@ -44,7 +44,7 @@ describe('live @gitreceipt/renderer 4-theme specimen & llms.txt', () => {
   });
 
   it('keeps CLI quickstart, AI Agent prompt, and public/llms.txt aligned with pinned Document-SHA256', () => {
-    expect(CLI_QUICKSTART_COMMANDS).toContain('npx @gitreceipt/cli@0.2.1 init');
+    expect(CLI_QUICKSTART_COMMANDS).toContain('npx @gitreceipt/cli@0.2.2 init');
     expect(AI_AGENT_PROMPT).toContain(LLMS_INSTALL_RAW_URL);
     expect(AI_AGENT_PROMPT).toContain('--theme=receipt');
 

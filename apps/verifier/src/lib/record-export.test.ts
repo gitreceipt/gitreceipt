@@ -73,7 +73,7 @@ describe('single PR proof downloads', () => {
     for (const record of session.report.records) {
       const expected = SingleRecordExportSchema.parse(readJson(`exports/${record.recordId}.export.json`));
       const proof = buildRecordExport(session, record.recordId, new Date(expected.exportedAt));
-      expect(proof).toEqual(expected);
+      expect(proof).toEqual({ ...expected, schema: SCHEMA_URIS.singleRecordExport });
 
       const loaded = parseArtifactJson(JSON.stringify(proof), { sourceLabel: 'proof.json' });
       const rechecked = await verifyOffline(loaded, fetch);

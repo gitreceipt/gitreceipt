@@ -1,6 +1,6 @@
 {
   "name": "@gitreceipt/cli",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "license": "MIT",
   "type": "module",
   "description": "Verifiable static SVG receipts for your merged external GitHub PRs — zero PAT, offline verifiable",

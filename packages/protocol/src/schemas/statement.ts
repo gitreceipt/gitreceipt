@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   GITHUB_API_ORIGIN,
   IN_TOTO_STATEMENT_TYPE,
+  LEGACY_SCHEMA_URIS,
   SCHEMA_URIS,
 } from '../constants.js';
 
@@ -168,7 +169,10 @@ export const GitHubPrStatementSchema = z
           .strict(),
       )
       .length(1),
-    predicateType: z.literal(SCHEMA_URIS.githubPrPredicate),
+    predicateType: z.enum([
+      SCHEMA_URIS.githubPrPredicate,
+      LEGACY_SCHEMA_URIS.githubPrPredicate,
+    ]),
     predicate: GitHubPrPredicateSchema,
   })
   .strict()
@@ -238,7 +242,10 @@ export const LedgerHeadStatementSchema = z
           .strict(),
       )
       .length(1),
-    predicateType: z.literal(SCHEMA_URIS.ledgerHeadPredicate),
+    predicateType: z.enum([
+      SCHEMA_URIS.ledgerHeadPredicate,
+      LEGACY_SCHEMA_URIS.ledgerHeadPredicate,
+    ]),
     predicate: LedgerHeadPredicateSchema,
   })
   .strict()

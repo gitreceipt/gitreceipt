@@ -49,7 +49,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('Show the world where your pull requests landed.');
     expect(html).toContain('Manual (CLI)');
     expect(html).toContain('AI Install');
-    expect(html).toContain('npx @gitreceipt/cli@0.2.1 init');
+    expect(html).toContain('npx @gitreceipt/cli@0.2.2 init');
     expect(html).toContain('git add .github/workflows/gitreceipt.yml README.md');
     expect(html).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(html).toContain('README.md#quickstart');

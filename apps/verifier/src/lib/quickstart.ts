@@ -1,8 +1,8 @@
 import type { CardLocale, ThemeName } from '@gitreceipt/protocol';
 
-export const LLMS_INSTALL_VERSION = '0.2.1' as const;
+export const LLMS_INSTALL_VERSION = '0.2.2' as const;
 export const LLMS_INSTALL_SHA256 =
-  '20d1551602c471f7cbbd3a708bb52cda5203e56f556d79652ded7275741b97f4' as const;
+  'c3676d2b9cfdb6a6737aa557d398ae489dc296e5f12134842ffa6c21c6f22a48' as const;
 export const LLMS_INSTALL_RAW_URL =
   'https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md' as const;
 export const GITHUB_REPO_URL =
@@ -24,7 +24,7 @@ export function cliQuickstartCommands(
   const themeFlag = theme === 'receipt' ? '' : ` --theme=${theme}`;
   const repoSlug = login ? `${login}/${login}` : '<login>/<login>';
   return `cd ${repoSlug}
-npx @gitreceipt/cli@0.2.1 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''}
+npx @gitreceipt/cli@0.2.2 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''}
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push`;
@@ -32,12 +32,12 @@ git push`;
 
 export function cliUpgradeCommand(locale: CardLocale, theme: ThemeName = 'receipt'): string {
   const themeFlag = theme === 'receipt' ? '' : ` --theme=${theme}`;
-  return `npx @gitreceipt/cli@0.2.1 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''} --overwrite-workflow`;
+  return `npx @gitreceipt/cli@0.2.2 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''} --overwrite-workflow`;
 }
 
 export const CLI_QUICKSTART_COMMANDS = cliQuickstartCommands('en');
 
-export const CLI_EXPORT_COMMAND = 'npx @gitreceipt/cli@0.2.1 export <recordId> --out proof.json';
+export const CLI_EXPORT_COMMAND = 'npx @gitreceipt/cli@0.2.2 export <recordId> --out proof.json';
 
 export const agentPromptEn = (theme: ThemeName, login?: string | null) => {
   const repoSlug = login ? `${login}/${login}` : '<login>/<login>';
@@ -55,8 +55,8 @@ export interface SecondaryCliCommand {
 }
 
 export const SECONDARY_CLI_COMMANDS: readonly SecondaryCliCommand[] = [
-  { cmd: 'npx @gitreceipt/cli@0.2.1 verify <login | file> [--offline]', desc: 'Verify ledger, OTS anchor & GPG receipts' },
-  { cmd: 'npx @gitreceipt/cli@0.2.1 doctor', desc: 'Audit workflow pin, OTS proofs & calendar health' },
+  { cmd: 'npx @gitreceipt/cli@0.2.2 verify <login | file> [--offline]', desc: 'Verify ledger, OTS anchor & GPG receipts' },
+  { cmd: 'npx @gitreceipt/cli@0.2.2 doctor', desc: 'Audit workflow pin, OTS proofs & calendar health' },
   { cmd: CLI_EXPORT_COMMAND, desc: 'Export an offline proof for one PR' },
 ];
 
@@ -114,7 +114,7 @@ export interface WorkflowComparisonRow {
 export const WORKFLOW_COMPARISON_ROWS: readonly WorkflowComparisonRow[] = [
   {
     aspect: 'How you start',
-    cli: 'Run npx @gitreceipt/cli@0.2.1 init in your terminal',
+    cli: 'Run npx @gitreceipt/cli@0.2.2 init in your terminal',
     agent: 'Paste the 3-line prompt into your AI assistant',
   },
   {

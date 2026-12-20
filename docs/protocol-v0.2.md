@@ -5,7 +5,7 @@
 > **Supersedes / Extends:** [GitReceipt Protocol v0.1-lite](./protocol-v0.1.md) (100% backward compatible with `v0.1` snapshots, single-record exports, `leafDigest`s, and signed Ledger Heads)
 > **Canonical Repository:** `https://github.com/gitreceipt/gitreceipt`
 > **Verifier Site Base URL:** `https://gitreceipt.org/` (GitHub Pages custom domain; legacy `https://gitreceipt.github.io/gitreceipt/` redirects automatically)
-> **Schema Namespace:** `https://gitreceipt.dev/*`
+> **Canonical Schema Namespace (`v0.2.2+`):** `https://gitreceipt.org/*` (non-dereferenceable opaque identifiers; verifiers permanently accept legacy `https://gitreceipt.dev/*` URIs emitted by `v0.1.0`–`v0.2.1`)
 
 This document specifies the **GitReceipt `v0.2-full-proof`** open protocol extensions for third-party implementers. Unless explicitly extended below, all core invariants, RFC 8785 JCS canonicalization rules, heterogeneous triple-hash diff digests, RFC 6962 §2.1 Merkle tree rules, Sigstore Bundle v0.3 / Fulcio V2 5-claim OIDC verification rules, P0→P1 admission controls, pending-tombstone partitioning, and reproducible release supply-chain requirements defined in [docs/protocol-v0.1.md](./protocol-v0.1.md) remain normative and unchanged.
 
@@ -44,10 +44,12 @@ All `v0.1` schema URIs remain valid. `v0.2` adds:
 | Default OTS Calendars | `https://a.pool.opentimestamps.org`, `https://b.pool.opentimestamps.org`, `https://a.pool.eternitywall.com`, `https://ots.btc.catallaxy.com` |
 | Default Bitcoin Explorers | `https://mempool.space/api`, `https://blockstream.info/api` |
 | OTS Pending Warning Threshold | `24` hours (`OTS_PENDING_WARNING_HOURS`) |
-| Snapshot Bundle v0.2 Schema URI | `https://gitreceipt.dev/snapshot-bundle/v0.2` |
-| Single-Record Export v0.2 Schema URI | `https://gitreceipt.dev/single-record-export/v0.2` |
-| Bitcoin Block Header Schema URI | `https://gitreceipt.dev/bitcoin-header/v0.2` |
-| Origin Receipt Schema URI | `https://gitreceipt.dev/origin-receipt/v0.2` |
+| Snapshot Bundle v0.2 Schema URI | `https://gitreceipt.org/snapshot-bundle/v0.2` (legacy `https://gitreceipt.dev/snapshot-bundle/v0.2` accepted) |
+| Single-Record Export v0.2 Schema URI | `https://gitreceipt.org/single-record-export/v0.2` (legacy `https://gitreceipt.dev/single-record-export/v0.2` accepted) |
+| Bitcoin Block Header Schema URI | `https://gitreceipt.org/bitcoin-header/v0.2` (legacy `https://gitreceipt.dev/bitcoin-header/v0.2` accepted) |
+| Origin Receipt Schema URI | `https://gitreceipt.org/origin-receipt/v0.2` (legacy `https://gitreceipt.dev/origin-receipt/v0.2` accepted) |
+
+> **Namespace Stability & Non-Dereferenceability:** All `https://gitreceipt.org/*` and legacy `v0.1.0`–`v0.2.1` `https://gitreceipt.dev/*` schema/predicate URIs are opaque string identifiers and MUST NEVER be fetched over the network by verifiers. The sole official website and browser verifier is **`https://gitreceipt.org/`**; `gitreceipt.dev` is NOT an official GitReceipt website. Conforming verifiers MUST accept both `https://gitreceipt.org/*` and legacy `https://gitreceipt.dev/*` forms so historical signed ledgers remain verifiable forever.
 
 ---
 

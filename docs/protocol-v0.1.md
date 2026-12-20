@@ -3,7 +3,8 @@
 > **Protocol Version:** `0.1` (`v0.1-lite` active profile; `v0.2` / P2 slots reserved)
 > **Status:** Normative Implementation Specification (Stage 1 P0 + Stage 2 P1)
 > **Canonical Repository:** `https://github.com/gitreceipt/gitreceipt`
-> **Schema Namespace:** `https://gitreceipt.dev/*`
+> **Official Website & Browser Verifier:** `https://gitreceipt.org/`
+> **Schema Namespace:** `https://gitreceipt.org/*` (canonical from `v0.2.2+`; frozen non-dereferenceable legacy `https://gitreceipt.dev/*` URIs emitted by `v0.1.0`–`v0.2.1` remain permanently accepted by verifiers — `gitreceipt.dev` is NOT an official website)
 
 This document is the standalone, authoritative protocol specification for third-party implementers of **GitReceipt** (`v0.1-lite`), a decentralized, zero-PAT, offline-verifiable GitHub external pull-request attestation and profile-ledger protocol.
 

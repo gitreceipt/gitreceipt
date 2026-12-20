@@ -704,7 +704,7 @@ export async function runVerifyCommand(
     }
     const accountHeaders: Record<string, string> = {
       accept: 'application/vnd.github+json',
-      'user-agent': 'gitreceipt-cli/0.2.1',
+      'user-agent': 'gitreceipt-cli/0.2.2',
       ...(githubToken ? { authorization: `Bearer ${githubToken}` } : {}),
     };
     try {

@@ -37,10 +37,10 @@ Paste this into your AI coding assistant inside your `<login>/<login>` profile r
 Set up GitReceipt in this GitHub profile repository using the official guide:
 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 
-Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.1 doctor` after pushing.
+Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.2 doctor` after pushing.
 ```
 
-All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `20d1551602c471f7cbbd3a708bb52cda5203e56f556d79652ded7275741b97f4`).
+All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `c3676d2b9cfdb6a6737aa557d398ae489dc296e5f12134842ffa6c21c6f22a48`).
 
 </details>
 
@@ -51,7 +51,7 @@ All setup steps, minimal permissions (`contents: write`, `id-token: write`), and
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.1 init
+npx @gitreceipt/cli@0.2.2 init
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -61,12 +61,12 @@ Pushing triggers the first sync automatically and writes generated cards to the 
 
 | Command | Purpose |
 |---|---|
-| `npx @gitreceipt/cli@0.2.1 init` | Write `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (`--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
-| `npx @gitreceipt/cli@0.2.1 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, and OTS status (`--offline`). |
-| `npx @gitreceipt/cli@0.2.1 verify <target>` | Verify a GitHub `<login>`, local directory, `snapshot-bundle.json`, or single-record export (`--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
-| `npx @gitreceipt/cli@0.2.1 export <recordId> --out proof.json` | Export a self-contained single-record offline proof JSON. |
-| `npx @gitreceipt/cli@0.2.1 archive` | Download and verify `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`). |
-| `npx @gitreceipt/cli@0.2.1 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a tombstone (run in a checkout of `gitreceipt-data` or pass `--dir <path>`; historical Git commits remain unless rewritten). |
+| `npx @gitreceipt/cli@0.2.2 init` | Write `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (`--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
+| `npx @gitreceipt/cli@0.2.2 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, and OTS status (`--offline`). |
+| `npx @gitreceipt/cli@0.2.2 verify <target>` | Verify a GitHub `<login>`, local directory, `snapshot-bundle.json`, or single-record export (`--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
+| `npx @gitreceipt/cli@0.2.2 export <recordId> --out proof.json` | Export a self-contained single-record offline proof JSON. |
+| `npx @gitreceipt/cli@0.2.2 archive` | Download and verify `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`). |
+| `npx @gitreceipt/cli@0.2.2 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a tombstone (run in a checkout of `gitreceipt-data` or pass `--dir <path>`; historical Git commits remain unless rewritten). |
 
 </details>
 
@@ -129,14 +129,14 @@ jobs:
 
 Older collector releases remain verifiable while active in the policy, so existing cards keep working until you upgrade. When a new version ships, update your `<login>/<login>` repository in any of three ways:
 
-- **Automatic via Dependabot (recommended):** Pass `--dependabot` during `init` (or add a `github-actions` rule in `.github/dependabot.yml`). Because `.github/workflows/gitreceipt.yml` preserves the `# v0.2.1` version comment beside the pinned commit SHA, Dependabot opens upgrade PRs automatically.
+- **Automatic via Dependabot (recommended):** Pass `--dependabot` during `init` (or add a `github-actions` rule in `.github/dependabot.yml`). Because `.github/workflows/gitreceipt.yml` preserves the `# v0.2.2` version comment beside the pinned commit SHA, Dependabot opens upgrade PRs automatically.
 - **Via CLI (idempotent):** Re-run the newer CLI inside `<login>/<login>` (include `--overwrite-workflow` plus your options if customized; your schedule minute and `gitreceipt-data` ledger stay intact):
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.1 init --overwrite-workflow
+npx @gitreceipt/cli@0.2.2 init --overwrite-workflow
 git add .github/workflows/gitreceipt.yml README.md
-git commit -m "chore: upgrade GitReceipt to v0.2.1"
+git commit -m "chore: upgrade GitReceipt to v0.2.2"
 git push
 ```
 

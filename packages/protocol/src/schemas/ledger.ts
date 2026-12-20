@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SCHEMA_URIS } from '../constants.js';
+import { LEGACY_SCHEMA_URIS, SCHEMA_URIS } from '../constants.js';
 import { ThemeNameSchema } from './inputs.js';
 import {
   AuthorAssociationSchema,
@@ -56,7 +56,7 @@ export type LatestObservation = z.infer<typeof LatestObservationSchema>;
 
 export const RecordEnvelopeSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.envelope),
+    schema: z.enum([SCHEMA_URIS.envelope, LEGACY_SCHEMA_URIS.envelope]),
     recordId: z.string().min(1),
     revision: z.number().int().positive(),
     canonicalization: z.literal('rfc8785'),
@@ -105,7 +105,7 @@ export type AttestationMode = z.infer<typeof AttestationModeSchema>;
 
 export const ManifestSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.manifest),
+    schema: z.enum([SCHEMA_URIS.manifest, LEGACY_SCHEMA_URIS.manifest]),
     generatedAt: IsoTimestampSchema,
     attestationMode: AttestationModeSchema,
     contributor: z
@@ -223,7 +223,7 @@ export type StatsOnlySummary = z.infer<typeof StatsOnlySummarySchema>;
 
 export const StatsOnlyLedgerSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.statsOnly),
+    schema: z.enum([SCHEMA_URIS.statsOnly, LEGACY_SCHEMA_URIS.statsOnly]),
     generatedAt: IsoTimestampSchema,
     entries: z.array(StatsOnlyEntrySchema),
     summary: StatsOnlySummarySchema,
@@ -250,7 +250,10 @@ export const RetainedUnverifiedEntrySchema = z
 
 export const RetainedUnverifiedLedgerSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.retainedUnverified),
+    schema: z.enum([
+      SCHEMA_URIS.retainedUnverified,
+      LEGACY_SCHEMA_URIS.retainedUnverified,
+    ]),
     generatedAt: IsoTimestampSchema,
     entries: z.array(RetainedUnverifiedEntrySchema),
   })
@@ -266,7 +269,7 @@ export const LeafEntrySchema = z
 
 export const LeavesFileSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.leaves),
+    schema: z.enum([SCHEMA_URIS.leaves, LEGACY_SCHEMA_URIS.leaves]),
     hashAlgorithm: z.literal('sha256'),
     leaves: z.array(LeafEntrySchema),
   })
@@ -277,7 +280,7 @@ export const TombstoneReasonSchema = z.enum(['user_request', 'privacy', 'upstrea
 
 export const TombstoneSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.tombstone),
+    schema: z.enum([SCHEMA_URIS.tombstone, LEGACY_SCHEMA_URIS.tombstone]),
     recordId: z.string().min(1),
     retractedAt: IsoTimestampSchema,
     reason: TombstoneReasonSchema,
@@ -288,7 +291,7 @@ export type Tombstone = z.infer<typeof TombstoneSchema>;
 
 export const LedgerHeadEnvelopeSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.envelope),
+    schema: z.enum([SCHEMA_URIS.envelope, LEGACY_SCHEMA_URIS.envelope]),
     canonicalization: z.literal('rfc8785'),
     bundle: z.record(z.string(), z.unknown()),
     extraSignatures: z.array(ExtraSignatureSchema).default([]),
@@ -299,7 +302,7 @@ export type LedgerHeadEnvelope = z.infer<typeof LedgerHeadEnvelopeSchema>;
 
 export const BitcoinBlockHeaderRecordSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.bitcoinHeader).optional(),
+    schema: z.enum([SCHEMA_URIS.bitcoinHeader, LEGACY_SCHEMA_URIS.bitcoinHeader]).optional(),
     height: z.number().int().min(0),
     headerHex: z
       .string()
@@ -330,7 +333,7 @@ export type SnapshotProofs = z.infer<typeof SnapshotProofsSchema>;
 
 export const OriginReceiptFileSchema = z
   .object({
-    schema: z.literal(SCHEMA_URIS.originReceipt),
+    schema: z.enum([SCHEMA_URIS.originReceipt, LEGACY_SCHEMA_URIS.originReceipt]),
     recordId: z.string().min(1),
     commitSha: GitCommitShaSchema,
     payload: z.string().min(1),
@@ -347,9 +350,11 @@ export type OriginReceiptFile = z.infer<typeof OriginReceiptFileSchema>;
  */
 export const SnapshotBundleSchema = z
   .object({
-    schema: z.union([
-      z.literal(SCHEMA_URIS.snapshotBundle),
-      z.literal(SCHEMA_URIS.snapshotBundleV02),
+    schema: z.enum([
+      SCHEMA_URIS.snapshotBundle,
+      SCHEMA_URIS.snapshotBundleV02,
+      LEGACY_SCHEMA_URIS.snapshotBundle,
+      LEGACY_SCHEMA_URIS.snapshotBundleV02,
     ]),
     format: z.literal('snapshot'),
     generatedAt: IsoTimestampSchema,
@@ -367,9 +372,11 @@ export type SnapshotBundle = z.infer<typeof SnapshotBundleSchema>;
 
 export const SingleRecordExportSchema = z
   .object({
-    schema: z.union([
-      z.literal(SCHEMA_URIS.singleRecordExport),
-      z.literal(SCHEMA_URIS.singleRecordExportV02),
+    schema: z.enum([
+      SCHEMA_URIS.singleRecordExport,
+      SCHEMA_URIS.singleRecordExportV02,
+      LEGACY_SCHEMA_URIS.singleRecordExport,
+      LEGACY_SCHEMA_URIS.singleRecordExportV02,
     ]),
     format: z.literal('single-record'),
     exportedAt: IsoTimestampSchema,

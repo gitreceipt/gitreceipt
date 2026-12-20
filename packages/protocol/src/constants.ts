@@ -57,7 +57,35 @@ export const BOT_GIT_AUTHOR = {
 
 export const IN_TOTO_STATEMENT_TYPE = 'https://in-toto.io/Statement/v1' as const;
 
+/**
+ * Canonical opaque schema & predicate namespace URIs emitted by v0.2.2+.
+ * These URIs are stable protocol identifiers (never fetched over the network by verifiers).
+ * Official website & browser verifier: `https://gitreceipt.org/`.
+ */
 export const SCHEMA_URIS = {
+  envelope: 'https://gitreceipt.org/envelope/v0.1',
+  manifest: 'https://gitreceipt.org/manifest/v0.1',
+  leaves: 'https://gitreceipt.org/leaves/v0.1',
+  tombstone: 'https://gitreceipt.org/tombstone/v0.1',
+  statsOnly: 'https://gitreceipt.org/stats-only/v0.1',
+  retainedUnverified: 'https://gitreceipt.org/retained-unverified/v0.1',
+  snapshotBundle: 'https://gitreceipt.org/snapshot-bundle/v0.1',
+  snapshotBundleV02: 'https://gitreceipt.org/snapshot-bundle/v0.2',
+  singleRecordExport: 'https://gitreceipt.org/single-record-export/v0.1',
+  singleRecordExportV02: 'https://gitreceipt.org/single-record-export/v0.2',
+  bitcoinHeader: 'https://gitreceipt.org/bitcoin-header/v0.2',
+  originReceipt: 'https://gitreceipt.org/origin-receipt/v0.2',
+  policy: 'https://gitreceipt.org/policy/v0.1',
+  githubPrPredicate: 'https://gitreceipt.org/schemas/github-pr/v0.1',
+  ledgerHeadPredicate: 'https://gitreceipt.org/schemas/ledger-head/v0.1',
+} as const;
+
+/**
+ * Frozen non-dereferenceable legacy schema URIs emitted by v0.1.0–v0.2.1.
+ * Permanently accepted by verifiers for backward compatibility with historical signed snapshots.
+ * `gitreceipt.dev` is NOT an official GitReceipt website or verifier.
+ */
+export const LEGACY_SCHEMA_URIS = {
   envelope: 'https://gitreceipt.dev/envelope/v0.1',
   manifest: 'https://gitreceipt.dev/manifest/v0.1',
   leaves: 'https://gitreceipt.dev/leaves/v0.1',

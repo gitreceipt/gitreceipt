@@ -5,6 +5,7 @@ import {
   DEFAULT_THEME,
   GITHUB_API_ORIGIN,
   IN_TOTO_STATEMENT_TYPE,
+  LEGACY_SCHEMA_URIS,
   OFFICIAL_WORKFLOW_REF_PREFIX,
   OFFICIAL_WORKFLOW_USES_PREFIX,
   SCHEMA_URIS,
@@ -942,6 +943,40 @@ describe('Collector trust and signature algorithm policy evaluation', () => {
         receipt,
       });
       expect(exportV02.receipt?.recordId).toBe('PR_kwDO_001');
+
+      // Dual-namespace backward compatibility: legacy v0.1.0-v0.2.1 gitreceipt.dev URIs MUST still parse
+      expect(SCHEMA_URIS.snapshotBundleV02).toBe('https://gitreceipt.org/snapshot-bundle/v0.2');
+      expect(LEGACY_SCHEMA_URIS.snapshotBundleV02).toBe('https://gitreceipt.dev/snapshot-bundle/v0.2');
+      const legacyStmt = GitHubPrStatementSchema.parse({
+        ...envelope.statement!,
+        predicateType: LEGACY_SCHEMA_URIS.githubPrPredicate,
+      });
+      const legacyEnv = RecordEnvelopeSchema.parse({
+        ...envelope,
+        schema: LEGACY_SCHEMA_URIS.envelope,
+        statement: legacyStmt,
+      });
+      const legacySnap = SnapshotBundleSchema.parse({
+        ...snapshotV02,
+        schema: LEGACY_SCHEMA_URIS.snapshotBundleV02,
+        head: { ...head, schema: LEGACY_SCHEMA_URIS.envelope },
+        manifest: { ...makeManifest(), schema: LEGACY_SCHEMA_URIS.manifest },
+        leaves: {
+          schema: LEGACY_SCHEMA_URIS.leaves,
+          hashAlgorithm: 'sha256',
+          leaves: [{ recordId: 'PR_kwDO_001', leafDigest }],
+        },
+        records: [legacyEnv],
+        proofs: {
+          heads: snapshotV02.proofs!.heads,
+          headers: [{ ...headerRec, schema: LEGACY_SCHEMA_URIS.bitcoinHeader }],
+        },
+        receipts: [{ ...receipt, schema: LEGACY_SCHEMA_URIS.originReceipt }],
+      });
+      expect(legacySnap.schema).toBe(LEGACY_SCHEMA_URIS.snapshotBundleV02);
+      expect(() =>
+        ManifestSchema.parse({ ...makeManifest(), schema: 'https://evil.example/manifest/v0.1' }),
+      ).toThrow();
     });
 
     it('computes v0.2 overallGrade per D5 across all anchor, receipt, signature, and integrity states', () => {

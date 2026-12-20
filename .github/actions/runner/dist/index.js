@@ -38971,6 +38971,23 @@ var BOT_GIT_AUTHOR = {
 };
 var IN_TOTO_STATEMENT_TYPE = "https://in-toto.io/Statement/v1";
 var SCHEMA_URIS = {
+  envelope: "https://gitreceipt.org/envelope/v0.1",
+  manifest: "https://gitreceipt.org/manifest/v0.1",
+  leaves: "https://gitreceipt.org/leaves/v0.1",
+  tombstone: "https://gitreceipt.org/tombstone/v0.1",
+  statsOnly: "https://gitreceipt.org/stats-only/v0.1",
+  retainedUnverified: "https://gitreceipt.org/retained-unverified/v0.1",
+  snapshotBundle: "https://gitreceipt.org/snapshot-bundle/v0.1",
+  snapshotBundleV02: "https://gitreceipt.org/snapshot-bundle/v0.2",
+  singleRecordExport: "https://gitreceipt.org/single-record-export/v0.1",
+  singleRecordExportV02: "https://gitreceipt.org/single-record-export/v0.2",
+  bitcoinHeader: "https://gitreceipt.org/bitcoin-header/v0.2",
+  originReceipt: "https://gitreceipt.org/origin-receipt/v0.2",
+  policy: "https://gitreceipt.org/policy/v0.1",
+  githubPrPredicate: "https://gitreceipt.org/schemas/github-pr/v0.1",
+  ledgerHeadPredicate: "https://gitreceipt.org/schemas/ledger-head/v0.1"
+};
+var LEGACY_SCHEMA_URIS = {
   envelope: "https://gitreceipt.dev/envelope/v0.1",
   manifest: "https://gitreceipt.dev/manifest/v0.1",
   leaves: "https://gitreceipt.dev/leaves/v0.1",
@@ -60424,7 +60441,10 @@ var GitHubPrStatementSchema = external_exports.object({
       digest: PrSubjectDigestSchema
     }).strict()
   ).length(1),
-  predicateType: external_exports.literal(SCHEMA_URIS.githubPrPredicate),
+  predicateType: external_exports.enum([
+    SCHEMA_URIS.githubPrPredicate,
+    LEGACY_SCHEMA_URIS.githubPrPredicate
+  ]),
   predicate: GitHubPrPredicateSchema
 }).strict().superRefine((statement, ctx) => {
   const subj = statement.subject[0];
@@ -60477,7 +60497,10 @@ var LedgerHeadStatementSchema = external_exports.object({
       }).strict()
     }).strict()
   ).length(1),
-  predicateType: external_exports.literal(SCHEMA_URIS.ledgerHeadPredicate),
+  predicateType: external_exports.enum([
+    SCHEMA_URIS.ledgerHeadPredicate,
+    LEGACY_SCHEMA_URIS.ledgerHeadPredicate
+  ]),
   predicate: LedgerHeadPredicateSchema
 }).strict().superRefine((statement, ctx) => {
   const subj = statement.subject[0];
@@ -63218,7 +63241,7 @@ var LatestObservationSchema = external_exports.object({
   lastKnownRepoFullName: external_exports.string().min(1)
 }).strict();
 var RecordEnvelopeSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.envelope),
+  schema: external_exports.enum([SCHEMA_URIS.envelope, LEGACY_SCHEMA_URIS.envelope]),
   recordId: external_exports.string().min(1),
   revision: external_exports.number().int().positive(),
   canonicalization: external_exports.literal("rfc8785"),
@@ -63256,7 +63279,7 @@ var DisplayFiltersSchema = external_exports.object({
 }).strict();
 var AttestationModeSchema = external_exports.enum(["p0-collected", "p1-attested"]);
 var ManifestSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.manifest),
+  schema: external_exports.enum([SCHEMA_URIS.manifest, LEGACY_SCHEMA_URIS.manifest]),
   generatedAt: IsoTimestampSchema,
   attestationMode: AttestationModeSchema,
   contributor: external_exports.object({
@@ -63340,7 +63363,7 @@ var StatsOnlySummarySchema = external_exports.object({
   medianMergeTimeHours: external_exports.number().min(0).nullable()
 }).strict();
 var StatsOnlyLedgerSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.statsOnly),
+  schema: external_exports.enum([SCHEMA_URIS.statsOnly, LEGACY_SCHEMA_URIS.statsOnly]),
   generatedAt: IsoTimestampSchema,
   entries: external_exports.array(StatsOnlyEntrySchema),
   summary: StatsOnlySummarySchema
@@ -63356,7 +63379,10 @@ var RetainedUnverifiedEntrySchema = external_exports.object({
   reason: external_exports.enum(["upstream_inaccessible", "author_mismatch", "not_public_external_merged"])
 }).strict();
 var RetainedUnverifiedLedgerSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.retainedUnverified),
+  schema: external_exports.enum([
+    SCHEMA_URIS.retainedUnverified,
+    LEGACY_SCHEMA_URIS.retainedUnverified
+  ]),
   generatedAt: IsoTimestampSchema,
   entries: external_exports.array(RetainedUnverifiedEntrySchema)
 }).strict();
@@ -63365,27 +63391,27 @@ var LeafEntrySchema = external_exports.object({
   leafDigest: Sha256HexSchema
 }).strict();
 var LeavesFileSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.leaves),
+  schema: external_exports.enum([SCHEMA_URIS.leaves, LEGACY_SCHEMA_URIS.leaves]),
   hashAlgorithm: external_exports.literal("sha256"),
   leaves: external_exports.array(LeafEntrySchema)
 }).strict();
 var TombstoneReasonSchema = external_exports.enum(["user_request", "privacy", "upstream_takedown"]);
 var TombstoneSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.tombstone),
+  schema: external_exports.enum([SCHEMA_URIS.tombstone, LEGACY_SCHEMA_URIS.tombstone]),
   recordId: external_exports.string().min(1),
   retractedAt: IsoTimestampSchema,
   reason: TombstoneReasonSchema,
   previousLeafDigest: Sha256HexSchema
 }).strict();
 var LedgerHeadEnvelopeSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.envelope),
+  schema: external_exports.enum([SCHEMA_URIS.envelope, LEGACY_SCHEMA_URIS.envelope]),
   canonicalization: external_exports.literal("rfc8785"),
   bundle: external_exports.record(external_exports.string(), external_exports.unknown()),
   extraSignatures: external_exports.array(ExtraSignatureSchema).default([]),
   temporalAnchors: external_exports.array(TemporalAnchorSchema).default([])
 }).strict();
 var BitcoinBlockHeaderRecordSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.bitcoinHeader).optional(),
+  schema: external_exports.enum([SCHEMA_URIS.bitcoinHeader, LEGACY_SCHEMA_URIS.bitcoinHeader]).optional(),
   height: external_exports.number().int().min(0),
   headerHex: external_exports.string().regex(/^[0-9a-f]{160}$/, "Expected 160-char lowercase hex (80-byte Bitcoin block header)"),
   blockHash: Sha256HexSchema
@@ -63402,16 +63428,18 @@ var SnapshotProofsSchema = external_exports.object({
   headers: external_exports.array(BitcoinBlockHeaderRecordSchema).default([])
 }).strict();
 var OriginReceiptFileSchema = external_exports.object({
-  schema: external_exports.literal(SCHEMA_URIS.originReceipt),
+  schema: external_exports.enum([SCHEMA_URIS.originReceipt, LEGACY_SCHEMA_URIS.originReceipt]),
   recordId: external_exports.string().min(1),
   commitSha: GitCommitShaSchema,
   payload: external_exports.string().min(1),
   signature: external_exports.string().min(1)
 }).strict();
 var SnapshotBundleSchema = external_exports.object({
-  schema: external_exports.union([
-    external_exports.literal(SCHEMA_URIS.snapshotBundle),
-    external_exports.literal(SCHEMA_URIS.snapshotBundleV02)
+  schema: external_exports.enum([
+    SCHEMA_URIS.snapshotBundle,
+    SCHEMA_URIS.snapshotBundleV02,
+    LEGACY_SCHEMA_URIS.snapshotBundle,
+    LEGACY_SCHEMA_URIS.snapshotBundleV02
   ]),
   format: external_exports.literal("snapshot"),
   generatedAt: IsoTimestampSchema,
@@ -63425,9 +63453,11 @@ var SnapshotBundleSchema = external_exports.object({
   receipts: external_exports.array(OriginReceiptFileSchema).optional()
 }).strict();
 var SingleRecordExportSchema = external_exports.object({
-  schema: external_exports.union([
-    external_exports.literal(SCHEMA_URIS.singleRecordExport),
-    external_exports.literal(SCHEMA_URIS.singleRecordExportV02)
+  schema: external_exports.enum([
+    SCHEMA_URIS.singleRecordExport,
+    SCHEMA_URIS.singleRecordExportV02,
+    LEGACY_SCHEMA_URIS.singleRecordExport,
+    LEGACY_SCHEMA_URIS.singleRecordExportV02
   ]),
   format: external_exports.literal("single-record"),
   exportedAt: IsoTimestampSchema,
@@ -93806,7 +93836,7 @@ var GitHubGraphQLError = class extends GitHubApiError {
 var DEFAULT_MAX_RETRIES = 3;
 var DEFAULT_BASE_RETRY_DELAY_MS = 1e3;
 var DEFAULT_MAX_RETRY_DELAY_MS = 3e4;
-var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.1";
+var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.2";
 var GITHUB_API_VERSION = "2022-11-28";
 var ALLOWED_PARTIAL_NODE_ERROR_TYPES = /* @__PURE__ */ new Set(["NOT_FOUND", "FORBIDDEN"]);
 function defaultSleep(ms2) {
@@ -95566,7 +95596,7 @@ var OTS_CALENDAR_TIMEOUT_MS = 1e4;
 var OTS_EXPLORER_TIMEOUT_MS = 1e4;
 var OTS_MIN_STAMP_CALENDARS = 2;
 var OTS_MAX_PENDING_UPGRADE_QUERIES = 8;
-var OTS_USER_AGENT = "gitreceipt-collector/0.2.1";
+var OTS_USER_AGENT = "gitreceipt-collector/0.2.2";
 var SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
 var HEADER_HEX_REGEX = /^[0-9a-f]{160}$/;
 var COMMITMENT_HEX_REGEX = /^[0-9a-f]{2,128}$/;
