@@ -8,31 +8,48 @@
 
 Static light & dark GitHub Profile README cards for your merged external pull requests — zero PAT, zero `main` branch clutter, and independently verifiable offline.
 
-[Quickstart](#quickstart) · [Manual YAML](#no-nodejs-manual-yaml-setup) · [AI Install](#option-b--ai-install-claude-code--cursor--codex--antigravity) · [Themes](#four-native-svg-themes) · [Browser Verifier](#zero-backend-browser-verifier--5-layer-proof-chain) · [Protocol v0.2](docs/protocol-v0.2.md) · [Security & Non-Goals](#trust-assumptions--non-goals)
+[Quickstart](#quickstart) · [Themes](#themes) · [Browser Verifier](https://gitreceipt.github.io/gitreceipt/) · [Protocol v0.2](docs/protocol-v0.2.md) · [Trust & Boundaries](#trust-assumptions--non-goals)
 
 <br />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.svg" />
-  <img alt="GitReceipt archival thermal receipt card preview" src="docs/assets/previews/receipt-light.svg" />
+  <img alt="GitReceipt card preview" src="docs/assets/previews/receipt-light.svg" />
 </picture>
 
 </div>
 
-> **Release Status (`v0.2.0`):** Canonical repository [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt), npm CLI [`@gitreceipt/cli@0.2.0`](https://www.npmjs.com/package/@gitreceipt/cli), and the zero-backend browser verifier ([`https://gitreceipt.github.io/gitreceipt/`](https://gitreceipt.github.io/gitreceipt/)) are live.
-
-GitReceipt generates self-contained light/dark SVG cards for your GitHub Profile README from your merged public external pull requests. Everything lives on an isolated orphan branch (`gitreceipt-data`) powered by a scheduled GitHub Action — no dynamic stats server to 502, no Personal Access Tokens, and zero commits touching `main`. Every snapshot is cryptographically signed and verifiable right in your browser or offline via CLI.
+GitReceipt generates self-contained light & dark SVG cards for your GitHub Profile README from your merged public external pull requests. Everything runs via GitHub Actions on an isolated `gitreceipt-data` branch — no external stats server, no Personal Access Token, and zero commits touching `main`. Every snapshot is signed and verifiable in your [browser](https://gitreceipt.github.io/gitreceipt/) or offline via CLI.
 
 ---
 
 ## Quickstart
 
-Pick whichever way you prefer — both generate the exact same workflow and profile card, with no token to configure and no data written to `main`.
+No token required and nothing is written to `main` except the workflow file and your README card block. Pick a setup method:
 
-### Option A — Manual Install (CLI)
+<details>
+<summary><strong>AI Install</strong> — Claude Code / Cursor / Codex / Antigravity</summary>
 
-Requires **Node.js >= 22.22.2**:
+<br />
+
+Paste this into your AI coding assistant inside your `<login>/<login>` profile repository:
+
+```text
+Set up GitReceipt in this GitHub profile repository using the official guide:
+https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
+
+Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.0 doctor` after pushing.
+```
+
+All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`).
+
+</details>
+
+<details>
+<summary><strong>Manual Install (CLI)</strong> — Node.js &gt;= 22.22.2</summary>
+
+<br />
 
 ```bash
 cd <login>/<login>
@@ -42,32 +59,25 @@ git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-Pushing starts the first sync automatically and saves your card on a separate `gitreceipt-data` branch. Only public external merged PRs are collected by default.
-
-<details>
-<summary>More CLI commands &amp; options (verify, doctor, export, archive, retract)</summary>
+Pushing triggers the first sync automatically and writes generated cards to the isolated `gitreceipt-data` branch. Only public external merged PRs are collected by default (`include_stats_only: false`).
 
 | Command | Purpose |
 |---|---|
-| `npx @gitreceipt/cli@0.2.0 init` | Write `.github/workflows/gitreceipt.yml` and inject the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (supports `--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
-| `npx @gitreceipt/cli@0.2.0 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, OTS pending age, calendar reachability, and `include_origin_receipt`. |
-| `npx @gitreceipt/cli@0.2.0 verify <target>` | Verify a local directory, downloaded `snapshot-bundle.json`, single-record export, or GitHub `<login>` against independent trust roots (supports `--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
-| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | Export a self-contained single-record `v0.2` proof JSON with RFC 6962 `merklePath`, Head `.ots` proof, and `web-flow` receipt. |
-| `npx @gitreceipt/cli@0.2.0 archive` | Download `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`) and verify heterogeneous triple hashes without uploading anything. |
-| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a pending tombstone (`ledger/tombstones/<id>.json`) to prevent future re-collection (does not erase historical Git commits unless the orphan branch is rewritten). |
-
-- **Initialize or update:** Use `--include-stats-only --show-stats` together to include unsigned merge-rate statistics. To replace a customized workflow, review it first and pass `--overwrite-workflow` with all desired flags. The CLI snippet switches to a compact receipt on viewports up to 540px, including for wide themes.
-- **Verify:** Username lookup checks the current GitHub account ID against the snapshot; pass `owner/repo` to check a mirror. For offline checks, pass a downloaded file to `verify --offline`, or run `doctor --offline` to inspect local files only.
-- **Archive & retract:** `archive` saves changed or unverified diffs separately to preserve verified copies. Run `retract` in a separate working copy of `gitreceipt-data` (or pass `--dir <path>`), commit, and push; the next sync signs the updated ledger while earlier Git commits remain.
+| `npx @gitreceipt/cli@0.2.0 init` | Write `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (`--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
+| `npx @gitreceipt/cli@0.2.0 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, and OTS status (`--offline`). |
+| `npx @gitreceipt/cli@0.2.0 verify <target>` | Verify a GitHub `<login>`, local directory, `snapshot-bundle.json`, or single-record export (`--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
+| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | Export a self-contained single-record offline proof JSON. |
+| `npx @gitreceipt/cli@0.2.0 archive` | Download and verify `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`). |
+| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a tombstone (run in a checkout of `gitreceipt-data` or pass `--dir <path>`; historical Git commits remain unless rewritten). |
 
 </details>
 
-#### No Node.js? Manual YAML Setup
-
 <details>
-<summary>Copy-paste setup directly in the GitHub web UI (no local CLI required)</summary>
+<summary><strong>Manual Setup (Web UI / YAML)</strong> — No Node.js required</summary>
 
-1. In your `<login>/<login>` repository, create `.github/workflows/gitreceipt.yml` (pinned to the published [`v0.2.0`](https://github.com/gitreceipt/gitreceipt/releases/tag/v0.2.0) release commit SHA):
+<br />
+
+1. In your `<login>/<login>` repository, create `.github/workflows/gitreceipt.yml`:
 
 ```yaml
 name: GitReceipt Sync
@@ -110,52 +120,17 @@ jobs:
 <!-- GITRECEIPT:END -->
 ```
 
-3. Commit both files to your default branch. The first sync runs automatically and creates the isolated `gitreceipt-data` orphan branch.
-
-</details>
-
-### Option B — AI Install (Claude Code / Cursor / Codex / Antigravity)
-
-Paste this prompt into your AI coding assistant inside your `<login>/<login>` profile repository:
-
-```text
-Set up GitReceipt in this GitHub profile repository using the official guide:
-https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
-
-Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.0 doctor` after pushing.
-```
-
-All setup steps, permission limits, and verification checks are defined in [docs/llms-install.md](docs/llms-install.md) for the assistant to follow automatically.
-
-<details>
-<summary>Safety rules &amp; Document-SHA256</summary>
-
-- **Document-SHA256 (`v0.2.0`):** `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`
-- **No tokens or secrets:** Uses only `contents: write` and `id-token: write` (never asks for a PAT, Secrets, `actions: write`, or `write-all`).
-- **Clean `main` branch:** Never writes `cards/`, `ledger/`, `proofs/`, or `*.svg` to your default branch.
-- **Pinned official workflow:** Locks `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0` (never `@main`).
-- **Idempotent & verified:** Runs `npx @gitreceipt/cli@0.2.0 init --yes`, checks `git status`, waits for `gitreceipt-data`, and verifies with `npx @gitreceipt/cli@0.2.0 doctor`.
+3. Commit both files to your default branch. The first sync runs automatically and creates `gitreceipt-data`.
 
 </details>
 
 ---
 
-## Four Native SVG Themes
+## Themes
 
-All four themes and the compact card support English (default) and Simplified Chinese in light and dark modes. Run `npx @gitreceipt/cli@0.2.0 init --theme=rail --locale=zh-CN` for a new installation. To switch an existing card, set `locale: zh-CN` under `jobs.sync.with` and sync. The image URLs and signed ledger stay the same. [Preview all four themes in Chinese](./README.zh-CN.md#四套原生-svg-主题).
+All four themes ship paired light & dark static SVGs in English (`en`) and Simplified Chinese (`zh-CN`). Set `theme` and `locale` in `.github/workflows/gitreceipt.yml` (or pass `--theme=<name> --locale=zh-CN` to `init`). [Preview in Chinese](./README.zh-CN.md#四套主题).
 
-Every theme ships paired light and dark static SVGs tuned for GitHub's `#ffffff` and `#0d1117` README canvases at WCAG 2.1 AA (`>= 4.5:1`) contrast—pure system typography, authored SVG star `<path>` icons, zero external fonts, and zero nested KPI boxes. Select your theme in `.github/workflows/gitreceipt.yml`:
-
-```yaml
-jobs:
-  sync:
-    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@7f456232b9bace415d5e3aba940365a9001f3d30 # v0.2.0
-    with:
-      theme: receipt # receipt (default) | github | emission | rail
-```
-
-### `receipt` *(Default Flagship — `348px` Archival Thermal Slip)*
-Pick **`receipt`** for immediate shareability: sawtooth thermal paper, itemized PR ledger, crimson/coral Sigstore + `BTC #height` attestation stamp, and a visual barcode derived from the signed Head digest.
+### `receipt` *(default)*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
@@ -163,8 +138,7 @@ Pick **`receipt`** for immediate shareability: sawtooth thermal paper, itemized 
   <img alt="GitReceipt receipt theme preview" src="docs/assets/previews/receipt-light.svg" />
 </picture>
 
-### `github` *(Primer Native — `780px` Box)*
-Pick **`github`** to blend seamlessly beside native GitHub profile boxes with a `6px` border radius, `44px` tonal header, merge Octicon, counter pill, and Linguist language dots.
+### `github`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/github-dark.svg" />
@@ -172,8 +146,7 @@ Pick **`github`** to blend seamlessly beside native GitHub profile boxes with a 
   <img alt="GitReceipt github theme preview" src="docs/assets/previews/github-light.svg" />
 </picture>
 
-### `emission` *(Laboratory Spectrogram — `780px` Instrument Panel)*
-Pick **`emission`** for an analytical engineering profile: a `12px`-grid-snapped continuum rail where each repository's spectral line encodes language hue, proportional PR weight, and dashed/attenuated upstream reachability.
+### `emission`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/emission-dark.svg" />
@@ -181,8 +154,7 @@ Pick **`emission`** for an analytical engineering profile: a `12px`-grid-snapped
   <img alt="GitReceipt emission theme preview" src="docs/assets/previews/emission-light.svg" />
 </picture>
 
-### `rail` *(Borderless Split Ledger — `780px` Editorial Grid)*
-Pick **`rail`** for maximum quietness: zero outer card frame, symmetric `1.5px` top and bottom architectural rules, a `44px` hero numeral column, and calibrated weight ticks.
+### `rail`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/rail-dark.svg" />
@@ -198,7 +170,7 @@ To **share one PR**, load a real snapshot, expand the PR, and choose **Download 
 
 The download is available when the signature, collector policy and ledger checks pass and no evidence is invalid. A **Partial** result can still establish snapshot membership while Bitcoin confirmation is pending, absent or checked offline. **JSON report** saves the verification results separately.
 
-Every verification—whether run offline via `npx @gitreceipt/cli@0.2.0 verify` or client-side in `apps/verifier` (target URL: `https://gitreceipt.github.io/gitreceipt/?u=<login>` once public, or global drag-and-drop for offline `snapshot-bundle.json` / single-record exports)—runs with zero backend servers and uses the verifier's own bundled Sigstore Trusted Root, collector policy, and `web-flow` keyring:
+Every verification—whether run offline via `npx @gitreceipt/cli@0.2.0 verify` or client-side at [`https://gitreceipt.github.io/gitreceipt/`](https://gitreceipt.github.io/gitreceipt/) (via `?u=<login>` or local drag-and-drop)—runs with zero backend servers and uses the verifier's own bundled Sigstore Trusted Root, collector policy, and `web-flow` keyring:
 
 1. **Sigstore Bundle v0.3 & 5-Claim Fulcio V2 OIDC:** Verifies the Fulcio certificate chain, ECDSA-P256 DSSE signature over `ledger/head.json`, Rekor v1/v2 transparency log inclusion and/or RFC 3161 TSA timestamp, and all 5 Fulcio V2 OIDC extensions (GitHub Actions issuer `.8`, allowlisted `sync.yml` URI `.9` and commit SHA `.10`, `github-hosted` runner `.11`, `repository_owner_id === contributor.userId` `.17`, and ±30-minute `trustedTime` window).
 2. **RFC 6962 §2.1 Merkle Tree & Hash-Chained Ledger Head:** Recomputes `leafDigest = sha256(JCS(statement))` for every record (or verifies the RFC 6962 `merklePath` for single-record exports), checks `recordsMerkleRoot`, `manifestSha256`, `indexSha256`, and `tombstonesSha256`, and checks `--pin-head` chains for unrecorded shrinkage.
@@ -228,7 +200,7 @@ packages/
 ├── verifier-node/ # Shared Node Sigstore + OTS + web-flow + ledger verifier (collector & CLI)
 ├── verifier-web/  # Browser-safe WebCrypto verifier in differential parity with verifier-node
 ├── collector/     # GitHub PR collector, Sigstore signer, OTS/receipt manager, orphan-branch publisher
-└── cli/           # Standalone single-package developer CLI (`gitreceipt`)
+└── cli/           # Standalone single-package developer CLI (`@gitreceipt/cli`)
 apps/
 └── verifier/      # Zero-backend static Vite homepage + browser verification app (GitHub Pages target)
 ```

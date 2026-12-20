@@ -10,9 +10,9 @@ export const GITHUB_REPO_URL =
 export const PROTOCOL_V02_URL =
   'https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md' as const;
 export const MANUAL_YAML_EN_URL =
-  'https://github.com/gitreceipt/gitreceipt/blob/main/README.md#no-nodejs-manual-yaml-setup' as const;
+  'https://github.com/gitreceipt/gitreceipt/blob/main/README.md#quickstart' as const;
 export const MANUAL_YAML_ZH_URL =
-  'https://github.com/gitreceipt/gitreceipt/blob/main/README.zh-CN.md#无-nodejs-纯网页手动配置' as const;
+  'https://github.com/gitreceipt/gitreceipt/blob/main/README.zh-CN.md#快速开始' as const;
 
 export function cliQuickstartCommands(locale: CardLocale, theme: ThemeName = 'receipt'): string {
   const themeFlag = theme === 'receipt' ? '' : ` --theme=${theme}`;

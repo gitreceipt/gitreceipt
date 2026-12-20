@@ -102,7 +102,7 @@ let state: AppState = {
   locale: initialLocale,
   theme: readInitialTheme(),
   offline: readInitialOffline(),
-  activeTrack: 'cli',
+  activeTrack: 'agent',
   specimenTheme: 'receipt',
   loginInput: readUrlUserParam() ?? '',
   status: 'idle',

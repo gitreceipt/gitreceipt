@@ -379,20 +379,6 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
     <div id="quickstart-tabs" class="quickstart-box">
       <div class="tablist-bar" role="tablist" aria-label="Quickstart track" data-tablist="quickstart">
         <button
-          id="tab-track-cli"
-          type="button"
-          class="tab-btn"
-          role="tab"
-          aria-selected="${isCli ? 'true' : 'false'}"
-          aria-controls="panel-track-cli"
-          tabindex="${isCli ? '0' : '-1'}"
-          data-action="set-track"
-          data-track="cli"
-        >
-          ${icon('terminal', '', 14)}
-          <span>${escapeHtml(copy.hero.trackCli)}</span>
-        </button>
-        <button
           id="tab-track-agent"
           type="button"
           class="tab-btn"
@@ -405,6 +391,20 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
         >
           ${icon('code', '', 14)}
           <span>${escapeHtml(copy.hero.trackAgent)}</span>
+        </button>
+        <button
+          id="tab-track-cli"
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="${isCli ? 'true' : 'false'}"
+          aria-controls="panel-track-cli"
+          tabindex="${isCli ? '0' : '-1'}"
+          data-action="set-track"
+          data-track="cli"
+        >
+          ${icon('terminal', '', 14)}
+          <span>${escapeHtml(copy.hero.trackCli)}</span>
         </button>
       </div>
 
@@ -512,7 +512,7 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
         ? '左右滑动预览宽卡。CLI 安装后，窄屏会自动显示小票。'
         : 'Swipe to preview. CLI installs show a compact receipt on narrow screens.'}</p>` : ''}
       <div class="specimen-footer">
-        <span>${state.locale === 'zh-CN' ? '主题' : 'theme'}: ${escapeHtml(activeMeta.theme)} · BTC #928,412 · 3/4 GPG</span>
+        <span>theme: ${escapeHtml(activeMeta.theme)}</span>
         <span>${escapeHtml(copy.hero.specimenCaptions[activeMeta.theme])}</span>
       </div>
     </div>
@@ -649,8 +649,8 @@ function renderScopeAndComparison(copy: UiCopy): string {
             <thead>
               <tr>
                 <th scope="col">${escapeHtml(copy.compare.colStage)}</th>
-                <th scope="col">${escapeHtml(copy.compare.colCli)}</th>
                 <th scope="col">${escapeHtml(copy.compare.colAgent)}</th>
+                <th scope="col">${escapeHtml(copy.compare.colCli)}</th>
               </tr>
             </thead>
             <tbody>
@@ -659,8 +659,8 @@ function renderScopeAndComparison(copy: UiCopy): string {
                   (row) => `
                 <tr>
                   <th scope="row">${escapeHtml(row.aspect)}</th>
-                  <td data-label="${escapeHtml(copy.compare.colCli)}">${escapeHtml(row.cli)}</td>
                   <td data-label="${escapeHtml(copy.compare.colAgent)}">${escapeHtml(row.agent)}</td>
+                  <td data-label="${escapeHtml(copy.compare.colCli)}">${escapeHtml(row.cli)}</td>
                 </tr>
               `,
                 )

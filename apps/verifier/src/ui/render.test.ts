@@ -52,7 +52,8 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('npx @gitreceipt/cli@0.2.0 init');
     expect(html).toContain('git add .github/workflows/gitreceipt.yml README.md');
     expect(html).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
-    expect(html).toContain('README.md#no-nodejs-manual-yaml-setup');
+    expect(html).toContain('README.md#quickstart');
+    expect(html.indexOf('tab-track-agent')).toBeLessThan(html.indexOf('tab-track-cli'));
     expect(html).not.toContain('secondary-cli-list');
     expect(html).toContain('include_stats_only: false');
     expect(html).toContain('does not erase historical Git commits');
@@ -79,7 +80,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('Safety rules &amp; verification hash');
     expect(html).toContain(LLMS_INSTALL_SHA256);
     expect(html).toContain('data-copy-key="agent-prompt"');
-    expect(html).toContain('theme: github · BTC #928,412 · 3/4 GPG');
+    expect(html).toContain('<span>theme: github</span>');
     expect(AI_AGENT_PROMPT).not.toContain(LLMS_INSTALL_SHA256);
 
     const expanded = renderApp(

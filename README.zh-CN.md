@@ -8,31 +8,48 @@
 
 为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验真。
 
-[快速开始](#快速开始) · [手动 YAML](#无-nodejs-纯网页手动配置) · [AI 安装](#方案-b--ai-安装claude-code--cursor--codex--antigravity) · [四套主题](#四套原生-svg-主题) · [浏览器验真页](#零后端浏览器验真页与五层证据链) · [协议规范 v0.2](docs/protocol-v0.2.md) · [信任假设与非目标](#信任假设与非目标)
+[快速开始](#快速开始) · [四套主题](#四套主题) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md) · [信任假设与非目标](#信任假设与非目标)
 
 <br />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.zh-CN.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.zh-CN.svg" />
-  <img alt="GitReceipt 档案热敏小票卡片预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
+  <img alt="GitReceipt 贡献小票预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
 </picture>
 
 </div>
 
-> **当前状态（`v0.2.0`）：** 官方仓库 [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt)、npm CLI [`@gitreceipt/cli@0.2.0`](https://www.npmjs.com/package/@gitreceipt/cli) 与零后端浏览器验真页（[`https://gitreceipt.github.io/gitreceipt/?lang=zh`](https://gitreceipt.github.io/gitreceipt/?lang=zh)）均已正式上线。
-
-GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓库的 Pull Requests，在完全隔离的孤儿分支 `gitreceipt-data` 上生成纯静态深浅双色 SVG 卡片——无需第三方在线画图服务（不会 502）、无需 Personal Access Token，也不会向 `main` 分支写入任何数据文件或污染绿格子。每次快照都带有密码学签名，可在浏览器或命令行中独立离线复验。
+GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓库的 Pull Requests，在独立的 `gitreceipt-data` 分支上生成纯静态深浅双色 SVG 卡片——无需第三方画图服务、无需 Personal Access Token，也不向 `main` 分支写入数据文件。每次快照都带有密码学签名，可在[浏览器](https://gitreceipt.github.io/gitreceipt/?lang=zh)或命令行离线独立核验。
 
 ---
 
 ## 快速开始
 
-任选一种方式即可——两者生成的配置与卡片完全一致，无需配置 Token，也不会往 `main` 分支写入数据文件。
+无需配置 Token，不向 `main` 写入数据文件。按你的习惯展开一种方式即可：
 
-### 方案 A — 手动安装（CLI）
+<details>
+<summary><strong>AI 安装</strong> — Claude Code / Cursor / Codex / Antigravity</summary>
 
-需要 **Node.js >= 22.22.2**：
+<br />
+
+在 `<login>/<login>` 主页仓库目录中，把下面这段提示词发给 AI 编程助手：
+
+```text
+请按官方安装文档为当前 GitHub 主页仓库配置 GitReceipt（使用 --locale=zh-CN）：
+https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
+
+请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.0 doctor` 确认正常。
+```
+
+完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`）。
+
+</details>
+
+<details>
+<summary><strong>手动安装（CLI）</strong> — 需 Node.js &gt;= 22.22.2</summary>
+
+<br />
 
 ```bash
 cd <login>/<login>
@@ -42,32 +59,25 @@ git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-推送后会自动触发首次同步，并在独立的 `gitreceipt-data` 分支生成卡片。默认只收集公开外部仓库中已合并的 PR。
-
-<details>
-<summary>更多 CLI 命令与进阶选项（verify / doctor / export / archive / retract）</summary>
+推送后会自动触发首次同步，并在独立的 `gitreceipt-data` 分支生成卡片。默认只收集公开外部仓库中已合并的 PR（`include_stats_only: false`）。
 
 | 命令 | 说明 |
 |---|---|
 | `npx @gitreceipt/cli@0.2.0 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
-| `npx @gitreceipt/cli@0.2.0 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度、OTS 状态、公共日历连通性与 `include_origin_receipt`。 |
-| `npx @gitreceipt/cli@0.2.0 verify <target>` | 使用内置信任根核验本地目录、已下载的 `snapshot-bundle.json`、单条导出证明或 GitHub `<login>`（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
-| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | 导出自包含单条 `v0.2` 离线证明 JSON（包含 RFC 6962 `merklePath`、Head `.ots` 证明与 `web-flow` 提交收据）。 |
-| `npx @gitreceipt/cli@0.2.0 archive` | 将 PR `.diff` 下载至本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验异构三重哈希，全程不上传任何内容。 |
-| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`）以防止后续重新采集（不会自动擦除历史 Git 提交，除非重写孤儿分支）。 |
-
-- **安装与更新：** 展示未签名的合并统计时，同时传入 `--include-stats-only --show-stats`。如需替换自定义工作流，先核对原配置，再用 `--overwrite-workflow` 并带齐希望保留的选项。CLI 生成的卡片在视口宽度不超过 540px 时自动切换为紧凑小票，宽版主题也适用。
-- **验真：** 按用户名查询时会向 GitHub 核对当前账号 ID 与快照是否一致，显式指定 `owner/repo` 可读取镜像。离线验真请下载文件后运行 `verify --offline`；`doctor --offline` 只检查本地文件与 Git 引用。
-- **归档与撤回：** 归档时内容变化或无法核对的补丁会另存，保留原有已验证副本。在单独检出的 `gitreceipt-data` 工作目录中运行 `retract`（或用 `--dir <路径>`），检查提交并推送后，下一次同步会签署更新后的账本；历史提交和已下载副本仍然保留。
+| `npx @gitreceipt/cli@0.2.0 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度与 OTS 状态（支持 `--offline`）。 |
+| `npx @gitreceipt/cli@0.2.0 verify <target>` | 核验 GitHub `<login>`、本地目录、`snapshot-bundle.json` 或单条导出证明（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
+| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | 导出自包含的单条 PR 离线证明 JSON。 |
+| `npx @gitreceipt/cli@0.2.0 archive` | 将 PR `.diff` 下载到本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验哈希。 |
+| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入墓碑（需在 `gitreceipt-data` 工作目录或通过 `--dir <路径>` 执行；历史提交不会被自动擦除）。 |
 
 </details>
 
-#### 无 Node.js 纯网页手动配置
-
 <details>
-<summary>无需本地 CLI，直接在 GitHub 网页端复制配置</summary>
+<summary><strong>纯网页手动配置（YAML）</strong> — 无需 Node.js</summary>
 
-1. 在你的 `<login>/<login>` 个人主页仓库中新建 `.github/workflows/gitreceipt.yml`（已锁定到官方 [`v0.2.0`](https://github.com/gitreceipt/gitreceipt/releases/tag/v0.2.0) 发布提交 SHA）：
+<br />
+
+1. 在 `<login>/<login>` 个人主页仓库中新建 `.github/workflows/gitreceipt.yml`：
 
 ```yaml
 name: GitReceipt Sync
@@ -111,53 +121,17 @@ jobs:
 <!-- GITRECEIPT:END -->
 ```
 
-3. 将两个文件提交到默认分支，工作流会自动运行首次同步并创建隔离的 `gitreceipt-data` 孤儿分支。
-
-</details>
-
-### 方案 B — AI 安装（Claude Code / Cursor / Codex / Antigravity）
-
-在你的 `<login>/<login>` 个人主页仓库目录中，将以下提示词发给 AI 编程助手即可：
-
-```text
-请按官方安装文档为当前 GitHub 主页仓库配置 GitReceipt（使用 --locale=zh-CN）：
-https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
-
-请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.0 doctor` 确认正常。
-```
-
-完整的安装步骤、最小权限与安全边界均已写在 [docs/llms-install.md](docs/llms-install.md) 中，AI 读取后会自动遵守。
-
-<details>
-<summary>展开查看安全规则与文档校验哈希（Document-SHA256）</summary>
-
-- **Document-SHA256（`v0.2.0`）：** `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`
-- **零 Token / 零 Secrets：** 仅申请 `contents: write` 与 `id-token: write`（绝不索要 PAT、Secrets、`actions: write` 或 `write-all`）。
-- **主分支零污染：** 绝不在默认分支创建 `cards/`、`ledger/`、`proofs/` 或任何 `*.svg`。
-- **锁定官方工作流：** 严格锁定 `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`（不使用 `@main`）。
-- **幂等执行与自检：** 使用 `npx @gitreceipt/cli@0.2.0 init --yes --locale=zh-CN`，提交前检查 `git status`，推送后等待 `gitreceipt-data` 生成并运行 `npx @gitreceipt/cli@0.2.0 doctor`。
+3. 将两个文件提交到默认分支，工作流会自动运行首次同步并创建 `gitreceipt-data` 分支。
 
 </details>
 
 ---
 
-## 四套原生 SVG 主题
+## 四套主题
 
-四套主题和窄屏小票都支持简体中文、英文及深浅两种配色。新安装时可用 `init --theme=rail --locale=zh-CN` 选择中文卡片。已安装的用户可在工作流的 `jobs.sync.with` 下添加 `locale: zh-CN`，下一次同步就会更新卡片。省略该项或设为 `en` 时使用英文。更换语言会保留原有图片地址、仓库名和签名数据。
+四套主题均成对输出深浅双色静态 SVG，支持简体中文（`zh-CN`）与英文（`en`）。在 `.github/workflows/gitreceipt.yml` 中配置 `theme` 与 `locale`（或安装时传 `--theme=<名称> --locale=zh-CN`）。[查看英文预览](./README.md#themes)。
 
-每套主题均成对输出深浅双色静态 SVG，直接针对 GitHub `#ffffff` 与 `#0d1117` 主页画布调校并满足 WCAG 2.1 AA（`>= 4.5:1`）文本对比度——纯系统字体、手绘矢量星标 `<path>`、零外部字体、零嵌套仪表盘 KPI 方块。在 `.github/workflows/gitreceipt.yml` 中切换主题：
-
-```yaml
-jobs:
-  sync:
-    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@7f456232b9bace415d5e3aba940365a9001f3d30 # v0.2.0
-    with:
-      theme: receipt # receipt（默认）| github | emission | rail
-      locale: zh-CN
-```
-
-### `receipt` *（默认旗舰 — `348px` 档案热敏小票）*
-适合希望主页一眼难忘、易于传播的开发者：锯齿热敏纸轮廓、明细 PR 账单、朱红/珊瑚色 Sigstore + `BTC #height` 存证印章，以及由已签账本头摘要生成的视觉条码。
+### `receipt` *（默认）*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.zh-CN.svg" />
@@ -165,8 +139,7 @@ jobs:
   <img alt="GitReceipt receipt 主题预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
 </picture>
 
-### `github` *（Primer 原生 — `780px` 列表卡片）*
-适合追求与 GitHub 页面浑然一体的开发者：`6px` 圆角、`44px` 浅底顶栏、原生 Merge Octicon、胶囊计数与 Linguist 语言圆点。
+### `github`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/github-dark.zh-CN.svg" />
@@ -174,8 +147,7 @@ jobs:
   <img alt="GitReceipt github 主题预览" src="docs/assets/previews/github-light.zh-CN.svg" />
 </picture>
 
-### `emission` *（实验光谱 — `780px` 标定仪器面板）*
-适合工程与系统开发主页：`12px` 刻度对齐的光谱基线，每条谱线同时编码语言色相、PR 权重比例与上游仓库可达性（归档虚线、不可访问衰减短线）。
+### `emission`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/emission-dark.zh-CN.svg" />
@@ -183,8 +155,7 @@ jobs:
   <img alt="GitReceipt emission 主题预览" src="docs/assets/previews/emission-light.zh-CN.svg" />
 </picture>
 
-### `rail` *（无框分栏账本 — `780px` 瑞士网格）*
-适合极简克制的主页排版：去除左右外框，仅以对称的 `1.5px` 上下基准线、左侧 `44px` 粗体数字栏与校准权重刻度线组织信息。
+### `rail`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/rail-dark.zh-CN.svg" />
@@ -200,7 +171,7 @@ jobs:
 
 签名、采集器策略和账本校验通过，且没有无效证据时，页面才会提供下载按钮。因比特币锚定待确认、缺失或仅完成离线校验而显示 **部分验证** 时，仍可导出快照成员证明。页面上的 **导出 JSON 报告** 仅保存校验结果。
 
-无论使用 `npx @gitreceipt/cli@0.2.0 verify` 离线命令行，还是访问零后端静态验真页 `apps/verifier`（公开后部署于 `https://gitreceipt.github.io/gitreceipt/?lang=zh`，支持 `?u=<login>` 一键拉取与本地拖放离线 `snapshot-bundle.json` / 单条导出文件），验证全程均在本地完成，严格采用验证器自带的独立 Sigstore Trusted Root、采集器策略表与 `web-flow` 公钥环：
+无论使用 `npx @gitreceipt/cli@0.2.0 verify` 离线命令行，还是访问零后端静态验真页（[`https://gitreceipt.github.io/gitreceipt/?lang=zh`](https://gitreceipt.github.io/gitreceipt/?lang=zh)，支持 `?u=<login>` 一键拉取与本地拖放离线 `snapshot-bundle.json` / 单条导出文件），验证全程均在本地完成，严格采用验证器自带的独立 Sigstore Trusted Root、采集器策略表与 `web-flow` 公钥环：
 
 1. **Sigstore Bundle v0.3 与 Fulcio V2 五项 OIDC 声明：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 透明日志包含证明与/或 RFC 3161 TSA 时间戳，以及 5 项 Fulcio V2 OIDC 扩展（GitHub Actions 签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` 运行环境 `.11`、`repository_owner_id === contributor.userId` `.17`，以及 ±30 分钟可信时间窗）。
 2. **RFC 6962 §2.1 Merkle 树与链式 Ledger Head：** 从每条 PR Statement 实时重算 `leafDigest = sha256(JCS(statement))`（单条导出校验 RFC 6962 `merklePath`），比对已签 Head 中的 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
@@ -230,7 +201,7 @@ packages/
 ├── verifier-node/ # Node 共享验真引擎（Sigstore + OTS + web-flow + 账本，供 collector 与 CLI 复用）
 ├── verifier-web/  # 浏览器端纯 WebCrypto 验真引擎（与 verifier-node 保持差分一致）
 ├── collector/     # GitHub PR 采集器、Sigstore 签发、OTS/收据管理、孤儿分支原子发布
-└── cli/           # 单包独立发布的开发者 CLI（`gitreceipt`）
+└── cli/           # 单包独立发布的开发者 CLI（`@gitreceipt/cli`）
 apps/
 └── verifier/      # 零后端静态 Vite 首页与浏览器验真应用（GitHub Pages 部署目标）
 ```

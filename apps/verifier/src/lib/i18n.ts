@@ -299,10 +299,10 @@ const EN_COPY: UiCopy = {
     specimenNames: { receipt: 'receipt', github: 'github', emission: 'emission', rail: 'rail' },
     specimenLiveTag: (theme) => `Live SVG · ${theme}`,
     specimenCaptions: {
-      receipt: '348px archival thermal slip · sawtooth contour · digest-derived visual barcode',
-      github: '780px native GitHub Primer Box · counter capsule · Linguist language dots',
-      emission: '780px laboratory spectrogram · 12px-grid-snapped PR-weighted spectral lines',
-      rail: '780px borderless Swiss-grid split ledger · matched 1.5px architectural rules',
+      receipt: '348px · light & dark',
+      github: '780px · light & dark',
+      emission: '780px · light & dark',
+      rail: '780px · light & dark',
     },
   },
   workbench: {
@@ -601,10 +601,10 @@ const ZH_COPY: UiCopy = {
     specimenNames: { receipt: '小票', github: 'GitHub', emission: '光谱', rail: '分栏' },
     specimenLiveTag: (theme) => `实时 SVG · ${theme === 'dark' ? '深色' : '浅色'}`,
     specimenCaptions: {
-      receipt: '348px 档案热敏凭条 · 锯齿撕纸轮廓 · 摘要生成的视觉条码',
-      github: '780px GitHub 原生 Primer 面板 · 计数胶囊 · Linguist 语言圆点',
-      emission: '780px 实验室光谱仪 · 12px 刻度对齐 · 按 PR 数缩放语言谱线',
-      rail: '780px 无边框瑞士网格分栏账本 · 1.5px 对称建筑标线',
+      receipt: '348px · 深浅双色',
+      github: '780px · 深浅双色',
+      emission: '780px · 深浅双色',
+      rail: '780px · 深浅双色',
     },
   },
   workbench: {

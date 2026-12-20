@@ -79,7 +79,7 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).toContain('npx @gitreceipt/cli@0.2.0 init --locale=zh-CN');
     expect(cliHtml).toContain('开源贡献凭条');
     expect(cliHtml).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
-    expect(cliHtml).toContain('README.zh-CN.md#无-nodejs-纯网页手动配置');
+    expect(cliHtml).toContain('README.zh-CN.md#快速开始');
     expect(cliHtml).not.toContain('secondary-cli-list');
     expect(cliHtml).toContain('include_stats_only: false');
     expect(cliHtml).toContain('不会擦除孤儿分支的既有 Git 历史提交');
