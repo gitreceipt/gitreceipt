@@ -6,9 +6,9 @@
 
 **让每一次被合并的开源贡献，都有一张小票。**
 
-为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验真。
+为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验证。
 
-[快速开始](#快速开始) · [四套主题](#四套主题) · [如何验真](#如何验真) · [在线验真页](https://gitreceipt.org/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
+[快速开始](#快速开始) · [四套主题](#四套主题) · [如何验证](#如何验证) · [在线验证页](https://gitreceipt.org/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -130,7 +130,7 @@ jobs:
 
 <br />
 
-只要旧版本仍在官方信任策略中保持 `active`，不升级也不会影响现有卡片和验真。发布新版本后，在 `<login>/<login>` 主页仓库里任选一种方式升级即可：
+只要旧版本仍在官方信任策略中保持 `active`，不升级也不会影响现有卡片和验证。发布新版本后，在 `<login>/<login>` 主页仓库里任选一种方式升级即可：
 
 - **Dependabot 自动升级（推荐）：** 安装时带上 `--dependabot`（或在 `.github/dependabot.yml` 中开启 `github-actions` 更新）。工作流中锁定 SHA 末尾保留了 `# v0.2.1` 版本注释，新版本发布后 Dependabot 会自动提升级 PR，点合并即可。
 - **通过 CLI 幂等升级：** 在 `<login>/<login>` 仓库里重新执行新版 CLI（自定义过参数时加上 `--overwrite-workflow` 及原有选项；会保留原先的随机定时分钟数，不影响 `gitreceipt-data` 历史账本）：
@@ -187,9 +187,9 @@ git push
 
 ---
 
-## 如何验真
+## 如何验证
 
-每张小票背后都有一份公开签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.org/?lang=zh)纯本地核验，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 脱离 GitHub 离线复验。
+每张小票背后都有一份公开签名快照。点击小票即可在[在线验证页](https://gitreceipt.org/?lang=zh)纯本地验证，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 脱离 GitHub 离线验证。
 
 - **防本地造假** — 仅接受官方工作流在 GitHub 托管环境中签发的快照（`Actions OIDC` · `Fulcio`）
 - **防事后篡改** — 每次同步签名并写入公开透明日志，改动任意字符即验签失败（`Sigstore` · `Rekor`）
@@ -200,7 +200,7 @@ git push
 <details>
 <summary>展开技术细节与单条 PR 离线分享说明</summary>
 
-- **单条 PR 离线分享：** 在浏览器验真页加载任意真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出文件仅含该条 PR、已签账本头、RFC 6962 Merkle 路径及对应 `.ots` / 区块头 / `web-flow` 回执，不含其他 PR 或本地补丁。收件人切换至「本地核对 BTC」拖入验真页，或运行 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 即可复验。
+- **单条 PR 离线分享：** 在在线验证页加载任意真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出文件仅含该条 PR、已签账本头、RFC 6962 Merkle 路径及对应 `.ots` / 区块头 / `web-flow` 回执，不含其他 PR 或本地补丁。收件人切换至「本地核对 BTC」拖入验证页，或运行 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 即可验证。
 - **Sigstore 与 Fulcio V2 OIDC：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 包含证明或 RFC 3161 TSA 时间戳（±30 分钟可信窗），以及 5 项 OIDC 扩展（签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` `.11`、`repository_owner_id === contributor.userId` `.17`）。
 - **Merkle 账本与防缩水：** 重算 `leafDigest = sha256(JCS(statement))`，核对 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
 - **OpenTimestamps 与比特币 PoW：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头，校验难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对达成 `verified`（离线模式记 `partial`），升级证明绝不重签 `head.json`。
@@ -225,12 +225,12 @@ git push
 packages/
 ├── protocol/      # 同构协议核（零 Node 依赖：JCS、Merkle、OTS、比特币 PoW、Git commit、Zod Schema）
 ├── renderer/      # 纯函数深浅双色静态 SVG 渲染器（receipt、github、emission、rail）
-├── verifier-node/ # Node 共享验真引擎（Sigstore + OTS + web-flow + 账本，供 collector 与 CLI 复用）
-├── verifier-web/  # 浏览器端纯 WebCrypto 验真引擎（与 verifier-node 保持差分一致）
+├── verifier-node/ # Node 共享验证引擎（Sigstore + OTS + web-flow + 账本，供 collector 与 CLI 复用）
+├── verifier-web/  # 浏览器端纯 WebCrypto 验证引擎（与 verifier-node 保持差分一致）
 ├── collector/     # GitHub PR 采集器、Sigstore 签发、OTS/收据管理、孤儿分支原子发布
 └── cli/           # 单包独立发布的开发者 CLI（`@gitreceipt/cli`）
 apps/
-└── verifier/      # 零后端静态 Vite 首页与浏览器验真应用（GitHub Pages 部署目标）
+└── verifier/      # 零后端静态 Vite 首页与浏览器验证应用（GitHub Pages 部署目标）
 ```
 
 ## 文档索引
@@ -260,7 +260,7 @@ corepack pnpm clean
 
 ## 安全与贡献
 
-- **安全漏洞上报**：如发现验真绕过、工作流注入或 XSS 等安全问题，请按 [SECURITY.md](./SECURITY.md) 通过私密通道上报，勿直接提交公开 Issue。
+- **安全漏洞上报**：如发现验证绕过、工作流注入或 XSS 等安全问题，请按 [SECURITY.md](./SECURITY.md) 通过私密通道上报，勿直接提交公开 Issue。
 - **参与贡献**：本地开发与项目边界说明见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 - **社区交流**：早期开源分享与交流来自 [LINUX DO](https://linux.do) 社区。
 

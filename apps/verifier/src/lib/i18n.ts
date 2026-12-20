@@ -602,7 +602,7 @@ const ZH_COPY: UiCopy = {
     noNodeLinkLabel: '不想装 Node.js？复制 YAML →',
     cliUpgradeSummary: '升级已有配置',
     cliUpgradeRules: [
-      '旧版只要仍处于 active 策略就不会失效，不升级也不影响现有卡片与验真。',
+      '旧版只要仍处于 active 策略就不会失效，不升级也不影响现有卡片与验证。',
       '安装时带上 --dependabot，发新版后 GitHub 会自动提升级 PR，合并即可。',
       '也可在 <login>/<login> 仓库重跑下方命令原地升级（保留原有定时分钟与历史账本）。',
     ],
@@ -630,7 +630,7 @@ const ZH_COPY: UiCopy = {
     },
   },
   workbench: {
-    title: '在线验真',
+    title: '在线验证',
     meta: '浏览器纯本地校验 · 文件不上传',
     loadGithubHeading: '从 GitHub 加载',
     loadGithubDesc:
@@ -733,7 +733,7 @@ const ZH_COPY: UiCopy = {
         agent: '同样的每日自动更新 + 自动检查配置状态',
       },
     ],
-    localLabel: '本地验真',
+    localLabel: '本地验证',
     localValue: '单条 PR 或完整快照 · 无需上传文件',
   },
   report: {
