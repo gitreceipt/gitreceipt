@@ -348,7 +348,8 @@ describe('renderCards across all 4 themes (light & dark)', () => {
 
         // Sync date and mode rendered, never "Stale"
         expect(svg).toContain('2026-12-18');
-        expect(svg).toMatch(/P0 Collected/i);
+        expect(svg).toMatch(/\bCollected\b/i);
+        expect(svg).not.toMatch(/P0 Collected/i);
         expect(svg).not.toMatch(/\bStale\b/i);
 
         // Zero nested KPI cards, zero progress bars, zero yellow SaaS pills, zero Unicode star glyphs
@@ -626,7 +627,8 @@ describe('renderCards across all 4 themes (light & dark)', () => {
     expect(barsA1).not.toEqual(barsB);
     expect(barsFallback1.length).toBe(30);
     expect(barsFallback1).toEqual(barsFallback2);
-    expect(runFallback1).toContain('P0-SNAPSHOT');
+    expect(runFallback1).toContain('· SNAPSHOT');
+    expect(runFallback1).not.toContain('P0-SNAPSHOT');
 
     // Verify all barcode bars stay crisp (1..3 units across 260px -> ~2.4px to ~7.5px, never chunky blocks)
     for (const bar of [...barsA1, ...barsB, ...barsFallback1]) {
@@ -1142,19 +1144,21 @@ describe('v0.2 Bitcoin temporal anchor & web-flow receipt rendering across all 4
         expect(validateSvgSafety(svg)).toEqual({ ok: true });
         assertWellFormedXml(svg);
         expect(svg).not.toContain('\u2605');
-        expect(svg).toContain('BTC #875432');
+        expect(svg).toContain('OTS #875432');
+        expect(svg).not.toContain('BTC #');
         expect(svg).not.toContain('anchoring');
         expect(svg).toContain('3/4 GPG');
 
         const descMatch = /<desc>([^<]*)<\/desc>/.exec(svg);
         expect(descMatch).not.toBeNull();
         const desc = descMatch?.[1] ?? '';
-        expect(desc).toContain('Anchor: BTC #875432');
+        expect(desc).toContain('Anchor: OTS #875432');
         expect(desc).toContain('Origin Receipts: 3/4');
 
         if (theme === 'receipt') {
-          expect(svg).toContain('BITCOIN ANCHOR');
-          expect(svg).toContain('WEB-FLOW RECEIPTS');
+          expect(svg).toContain('TIME ANCHOR');
+          expect(svg).toContain('COMMIT RECEIPTS');
+          expect(svg).not.toContain('BITCOIN ANCHOR');
           // Verify inset sawtooth stays cleanly inside viewport when height expands
           const h = Number.parseInt(/height="(\d+)"/.exec(svg)?.[1] ?? '0', 10);
           const pMatch = /<path d="([^"]+)"/.exec(svg);
@@ -1187,6 +1191,7 @@ describe('v0.2 Bitcoin temporal anchor & web-flow receipt rendering across all 4
         expect(validateSvgSafety(svg)).toEqual({ ok: true });
         assertWellFormedXml(svg);
         expect(svg).toContain('anchoring');
+        expect(svg).not.toContain('OTS #');
         expect(svg).not.toContain('BTC #');
         expect(svg).toContain('Anchor: pending');
         expect(svg).not.toContain('GPG');
@@ -1203,7 +1208,7 @@ describe('v0.2 Bitcoin temporal anchor & web-flow receipt rendering across all 4
         theme,
         headMeta: { headSeq: 12, headDigestPrefix: '89adabfc' },
       });
-      expect(fromStatsConfirmed.lightSvg).toContain('BTC #880100');
+      expect(fromStatsConfirmed.lightSvg).toContain('OTS #880100');
       expect(validateSvgSafety(fromStatsConfirmed.lightSvg)).toEqual({ ok: true });
 
       const fromStatsPending = renderCards({
@@ -1248,7 +1253,7 @@ describe('v0.2 Bitcoin temporal anchor & web-flow receipt rendering across all 4
       for (const svg of [combined.lightSvg, combined.darkSvg]) {
         expect(validateSvgSafety(svg)).toEqual({ ok: true });
         assertWellFormedXml(svg);
-        expect(svg).toContain('BTC #875432');
+        expect(svg).toContain('OTS #875432');
         expect(svg).toContain('4 GPG');
         expect(svg).not.toContain('4/3');
         expect(svg).toMatch(/Unsigned stats/i);

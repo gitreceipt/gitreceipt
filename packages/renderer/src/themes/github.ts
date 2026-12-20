@@ -217,7 +217,7 @@ function renderGithub(ctx: PreparedRenderContext): string {
   const modeLabel = ctx.isPreview ? labels.preview : ctx.isAttested ? labels.attested : labels.collected;
   const anchorSegment =
     ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
-      ? ` · BTC #${ctx.bitcoinBlockHeight}`
+      ? ` · OTS #${ctx.bitcoinBlockHeight}`
       : ctx.anchorStatus === 'pending'
         ? ` · ${labels.anchoring}`
         : '';

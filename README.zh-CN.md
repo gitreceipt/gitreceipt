@@ -37,10 +37,10 @@
 请按官方安装文档为当前 GitHub 主页仓库配置 GitReceipt（使用 --locale=zh-CN）：
 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 
-请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.2 doctor` 确认正常。
+请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.3 doctor` 确认正常。
 ```
 
-完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`c3676d2b9cfdb6a6737aa557d398ae489dc296e5f12134842ffa6c21c6f22a48`）。
+完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`602c077b9d43e89ccc69cff17544c811259618428dc05a87528c8a9652bdc2b9`）。
 
 </details>
 
@@ -51,7 +51,7 @@ https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.m
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.2 init --locale=zh-CN
+npx @gitreceipt/cli@0.2.3 init --locale=zh-CN
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -61,12 +61,12 @@ git push
 
 | 命令 | 说明 |
 |---|---|
-| `npx @gitreceipt/cli@0.2.2 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
-| `npx @gitreceipt/cli@0.2.2 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度与 OTS 状态（支持 `--offline`）。 |
-| `npx @gitreceipt/cli@0.2.2 verify <target>` | 核验 GitHub `<login>`、本地目录、`snapshot-bundle.json` 或单条导出证明（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
-| `npx @gitreceipt/cli@0.2.2 export <recordId> --out proof.json` | 导出自包含的单条 PR 离线证明 JSON。 |
-| `npx @gitreceipt/cli@0.2.2 archive` | 将 PR `.diff` 下载到本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验哈希。 |
-| `npx @gitreceipt/cli@0.2.2 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入墓碑（需在 `gitreceipt-data` 工作目录或通过 `--dir <路径>` 执行；历史提交不会被自动擦除）。 |
+| `npx @gitreceipt/cli@0.2.3 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
+| `npx @gitreceipt/cli@0.2.3 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度与 OTS 状态（支持 `--offline`）。 |
+| `npx @gitreceipt/cli@0.2.3 verify <target>` | 核验 GitHub `<login>`、本地目录、`snapshot-bundle.json` 或单条导出证明（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
+| `npx @gitreceipt/cli@0.2.3 export <recordId> --out proof.json` | 导出自包含的单条 PR 离线证明 JSON。 |
+| `npx @gitreceipt/cli@0.2.3 archive` | 将 PR `.diff` 下载到本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验哈希。 |
+| `npx @gitreceipt/cli@0.2.3 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入墓碑（需在 `gitreceipt-data` 工作目录或通过 `--dir <路径>` 执行；历史提交不会被自动擦除）。 |
 
 </details>
 
@@ -130,14 +130,14 @@ jobs:
 
 只要旧版本仍在官方信任策略中保持 `active`，不升级也不会影响现有卡片和验证。发布新版本后，在 `<login>/<login>` 主页仓库里任选一种方式升级即可：
 
-- **Dependabot 自动升级（推荐）：** 安装时带上 `--dependabot`（或在 `.github/dependabot.yml` 中开启 `github-actions` 更新）。工作流中锁定 SHA 末尾保留了 `# v0.2.2` 版本注释，新版本发布后 Dependabot 会自动提升级 PR，点合并即可。
+- **Dependabot 自动升级（推荐）：** 安装时带上 `--dependabot`（或在 `.github/dependabot.yml` 中开启 `github-actions` 更新）。工作流中锁定 SHA 末尾保留了 `# v0.2.3` 版本注释，新版本发布后 Dependabot 会自动提升级 PR，点合并即可。
 - **通过 CLI 幂等升级：** 在 `<login>/<login>` 仓库里重新执行新版 CLI（自定义过参数时加上 `--overwrite-workflow` 及原有选项；会保留原先的随机定时分钟数，不影响 `gitreceipt-data` 历史账本）：
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.2 init --locale=zh-CN --overwrite-workflow
+npx @gitreceipt/cli@0.2.3 init --locale=zh-CN --overwrite-workflow
 git add .github/workflows/gitreceipt.yml README.md
-git commit -m "chore: upgrade GitReceipt to v0.2.2"
+git commit -m "chore: upgrade GitReceipt to v0.2.3"
 git push
 ```
 

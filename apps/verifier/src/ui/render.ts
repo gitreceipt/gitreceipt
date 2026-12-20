@@ -123,9 +123,9 @@ export const INITIAL_STEPS: readonly VerificationStepUpdate[] = [
   },
   {
     id: 'anchor',
-    title: 'Bitcoin OpenTimestamps anchor',
+    title: 'OpenTimestamps public anchor',
     state: 'queued',
-    summary: 'Waiting to replay .ots operations and check Bitcoin block header PoW…',
+    summary: 'Waiting to replay .ots operations and check block header PoW…',
   },
   {
     id: 'receipts',
@@ -244,7 +244,7 @@ function localizeStepSummary(
     case 'anchor': {
       const a = firstRec.dimensions.temporalAnchor;
       if (a.status === 'confirmed' && a.bitcoinBlockHeight !== null) {
-        return `已确认锚定于比特币区块 #${formatInt(a.bitcoinBlockHeight)}（PoW + ${a.confirmedExplorers?.length || 2} 个浏览器交叉核验）`;
+        return `已确认锚定于区块 #${formatInt(a.bitcoinBlockHeight)}（PoW + ${a.confirmedExplorers?.length || 2} 个浏览器交叉核验）`;
       }
       if (a.status === 'confirmed_offline' && a.bitcoinBlockHeight !== null) {
         return `区块 #${formatInt(a.bitcoinBlockHeight)} 已通过本地 80B 区块头 PoW（切换至在线校验可交叉核验）`;
@@ -253,9 +253,9 @@ function localizeStepSummary(
         return `OpenTimestamps 日历等待打包出块（${a.pendingCalendars?.length || 1} 个日历）`;
       }
       if (a.status === 'missing') {
-        return '未附带 OpenTimestamps 比特币证明（综合等级封顶为部分验证）';
+        return '未附带 OpenTimestamps 公共时间戳证明（综合等级封顶为部分验证）';
       }
-      return 'OpenTimestamps 证明或比特币区块头校验失败';
+      return 'OpenTimestamps 证明或区块头校验失败';
     }
     case 'receipts': {
       const verified = report.records.filter((r) => r.dimensions.originReceipt.status === 'verified').length;
@@ -1021,9 +1021,9 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
   const anchorLabel = !anchor
     ? report ? "—" : copy.report.anchorChecking
     : anchor.status === 'confirmed' && anchor.bitcoinBlockHeight
-      ? `BTC #${formatInt(anchor.bitcoinBlockHeight)}`
+      ? `OTS #${formatInt(anchor.bitcoinBlockHeight)}`
       : anchor.status === 'confirmed_offline' && anchor.bitcoinBlockHeight
-        ? `BTC #${formatInt(anchor.bitcoinBlockHeight)} (POW)`
+        ? `OTS #${formatInt(anchor.bitcoinBlockHeight)} (POW)`
         : anchor.status === 'pending'
           ? copy.report.anchorPending
           : anchor.status === 'invalid' || anchor.status === 'fail'

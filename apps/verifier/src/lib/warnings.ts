@@ -38,55 +38,55 @@ const WARNING_RULES: readonly WarningRule[] = [
     match: 'NO_TEMPORAL_ANCHOR',
     severity: 'warn',
     title: {
-      en: 'No Bitcoin timestamp anchor yet',
-      'zh-CN': '尚未附带比特币时间戳锚定',
+      en: 'No OpenTimestamps anchor yet',
+      'zh-CN': '尚未附带 OpenTimestamps 公共时间戳',
     },
     explain: (_raw, locale) =>
       locale === 'zh-CN'
-        ? '本快照已通过 Sigstore 签名，但尚未附带已确认的 OpenTimestamps 比特币证明。在完成比特币锚定前，综合等级保持为「部分验证」。'
-        : 'This snapshot is signed via Sigstore, but no OpenTimestamps Bitcoin proof is attached yet. Without a confirmed Bitcoin anchor, the overall grade remains Partial.',
+        ? '本快照已通过 Sigstore 签名，但尚未附带已确认的 OpenTimestamps 公共时间戳证明。在完成锚定前，综合等级保持为「部分验证」。'
+        : 'This snapshot is signed via Sigstore, but no confirmed OpenTimestamps proof is attached yet. Without a confirmed public timestamp anchor, the overall grade remains Partial.',
   },
   {
     match: /^(ANCHOR_PENDING|OTS_PENDING)/,
     severity: 'info',
     title: {
-      en: 'Bitcoin anchor pending confirmation',
-      'zh-CN': '比特币锚定正在等待出块确认',
+      en: 'OpenTimestamps anchor pending confirmation',
+      'zh-CN': '公共时间戳正在等待锚定确认',
     },
     explain: (_raw, locale) =>
       locale === 'zh-CN'
-        ? '账本头摘要已提交至 OpenTimestamps 日历节点，正在等待打包进比特币主网区块。待证明升级确认前，综合等级保持为「部分验证」。'
-        : 'The Ledger Head digest was submitted to OpenTimestamps calendars and is waiting for inclusion in a mined Bitcoin block. The grade stays Partial until upgraded and confirmed.',
+        ? '账本头摘要已提交至 OpenTimestamps 公共日历节点，正在等待出块打包确认。待证明升级确认前，综合等级保持为「部分验证」。'
+        : 'The Ledger Head digest was submitted to OpenTimestamps calendars and is waiting for block inclusion. The grade stays Partial until upgraded and confirmed.',
   },
   {
     match: /^(ANCHOR_OFFLINE_POW_ONLY|OTS_CONFIRMED_OFFLINE)/,
     severity: 'warn',
     title: {
-      en: 'Bitcoin anchor verified offline (PoW only)',
-      'zh-CN': '比特币锚定仅完成离线 PoW 校验',
+      en: 'Time anchor verified offline (PoW only)',
+      'zh-CN': '公共时间戳仅完成离线 PoW 校验',
     },
     explain: (_raw, locale) =>
       locale === 'zh-CN'
-        ? 'OpenTimestamps 证明与 80 字节比特币区块头工作量证明（PoW）已在本地通过校验，但未联网与公网区块链浏览器交叉核对区块哈希。切换至在线校验即可联网确认。'
-        : 'The OpenTimestamps proof and 80-byte Bitcoin block header Proof-of-Work passed locally, but the block hash was not cross-checked against public Bitcoin explorers. Switch to Online checks to corroborate across explorers.',
+        ? 'OpenTimestamps 证明与 80 字节区块头工作量证明（PoW）已在本地通过校验，但未联网与公开浏览器交叉核对区块哈希。切换至在线校验即可联网确认。'
+        : 'The OpenTimestamps proof and 80-byte block header Proof-of-Work passed locally, but the block hash was not cross-checked against public explorers. Switch to Online checks to corroborate across explorers.',
   },
   {
     match: /^(TEMPORAL_ANCHOR_INVALID|OTS_INVALID)/,
     severity: 'error',
     title: {
-      en: 'Bitcoin anchor proof invalid',
-      'zh-CN': '比特币锚定证明校验失败',
+      en: 'OpenTimestamps anchor proof invalid',
+      'zh-CN': '公共时间戳锚定证明校验失败',
     },
     explain: (raw, locale) => {
       const detail = extractDetail(raw);
       if (locale === 'zh-CN') {
         return detail
-          ? `附带的 OpenTimestamps 证明或比特币区块头未能通过密码学校验（${detail}）。`
-          : '附带的 OpenTimestamps 证明或比特币区块头未能通过密码学校验。';
+          ? `附带的 OpenTimestamps 证明或区块头未能通过密码学校验（${detail}）。`
+          : '附带的 OpenTimestamps 证明或区块头未能通过密码学校验。';
       }
       return detail
-        ? `The attached OpenTimestamps proof or Bitcoin block header failed verification (${detail}).`
-        : 'The attached OpenTimestamps proof or Bitcoin block header failed cryptographic verification.';
+        ? `The attached OpenTimestamps proof or block header failed verification (${detail}).`
+        : 'The attached OpenTimestamps proof or block header failed cryptographic verification.';
     },
   },
   {
@@ -106,7 +106,7 @@ const WARNING_RULES: readonly WarningRule[] = [
     severity: 'warn',
     title: {
       en: 'Collector later revoked, but snapshot anchored before revocation',
-      'zh-CN': '采集器后续被吊销，但快照已在此前完成比特币锚定',
+      'zh-CN': '采集器后续被吊销，但快照已在此前完成时间戳锚定',
     },
     explain: (_raw, locale) =>
       locale === 'zh-CN'

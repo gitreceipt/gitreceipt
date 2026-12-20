@@ -76,9 +76,9 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).toContain('让每一次被合并的开源贡献，都有一张小票。');
     expect(cliHtml).toContain('手动安装 (CLI)');
     expect(cliHtml).toContain('AI 安装');
-    expect(cliHtml).toContain('npx @gitreceipt/cli@0.2.2 init --locale=zh-CN');
+    expect(cliHtml).toContain('npx @gitreceipt/cli@0.2.3 init --locale=zh-CN');
     expect(cliHtml).toContain('升级已有配置');
-    expect(cliHtml).toContain('npx @gitreceipt/cli@0.2.2 init --locale=zh-CN --overwrite-workflow');
+    expect(cliHtml).toContain('npx @gitreceipt/cli@0.2.3 init --locale=zh-CN --overwrite-workflow');
     expect(cliHtml).toContain('开源贡献凭条');
     expect(cliHtml).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(cliHtml).toContain('README.zh-CN.md#快速开始');
@@ -139,7 +139,7 @@ describe('i18n (EN / 简体中文)', () => {
     expect(html).not.toContain('★');
 
     const zhWarn = translateWarning('NO_TEMPORAL_ANCHOR', 'zh-CN');
-    expect(zhWarn.title).toBe('尚未附带比特币时间戳锚定');
+    expect(zhWarn.title).toBe('尚未附带 OpenTimestamps 公共时间戳');
     const dedup = deduplicateWarnings(['BACKFILLED_RECORD', 'MERKLE_ROOT_MISMATCH:x'], 'zh-CN');
     expect(dedup[0]?.title).toBe('Merkle 根哈希与已签账本头不匹配');
     expect(dedup[1]?.title).toBe('历史回填记录');

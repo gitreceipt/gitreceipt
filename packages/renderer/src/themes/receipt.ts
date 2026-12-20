@@ -385,7 +385,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
       `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`,
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`BTC #${ctx.bitcoinBlockHeight}`)}</text>`,
+      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`OTS #${ctx.bitcoinBlockHeight}`)}</text>`,
     );
     cursorY += 16;
   } else if (ctx.anchorStatus === 'pending') {
@@ -469,7 +469,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
       ? `HEAD-${String(ctx.headSeq).padStart(3, '0')}`
       : ctx.isAttested
         ? labels.attested.toUpperCase()
-        : locale === 'zh-CN' ? 'P0 快照' : 'P0-SNAPSHOT';
+        : locale === 'zh-CN' ? '普通快照' : 'SNAPSHOT';
   const barcodeCaption = `${formattedCode} · ${snapshotSuffix}`;
   const snapshotHeading = ctx.isPreview ? labels.receipt.previewSnapshot : labels.receipt.snapshot;
 

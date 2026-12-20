@@ -338,7 +338,7 @@ const EN_COPY: UiCopy = {
     agentDetailsRules: [
       'Never asks for a personal token or repository secrets.',
       'Only adds the workflow file and README card block on main.',
-      'Workflow is pinned to the official v0.2.2 release commit.',
+      'Workflow is pinned to the official v0.2.3 release commit.',
     ],
     verifySnapshotBtn: 'Verify a snapshot',
     inspectSampleBtn: 'Inspect live sample',
@@ -473,7 +473,7 @@ const EN_COPY: UiCopy = {
     rows: [
       {
         aspect: 'How you start',
-        cli: 'Run npx @gitreceipt/cli@0.2.2 init in your terminal',
+        cli: 'Run npx @gitreceipt/cli@0.2.3 init in your terminal',
         agent: 'Paste the 3-line prompt into your AI assistant',
       },
       {
@@ -495,11 +495,11 @@ const EN_COPY: UiCopy = {
     grades: {
       verified: {
         label: 'VERIFIED',
-        caption: 'Signature, collector policy, Merkle ledger, and Bitcoin anchor confirmed.',
+        caption: 'Signature, collector policy, Merkle ledger, and OpenTimestamps anchor confirmed.',
       },
       historical_valid: {
         label: 'HISTORICAL VALID',
-        caption: 'Anchored in Bitcoin before algorithm sunset or collector deprecation.',
+        caption: 'Anchored via OpenTimestamps before algorithm sunset or collector deprecation.',
       },
       partial: {
         label: 'PARTIAL',
@@ -520,7 +520,7 @@ const EN_COPY: UiCopy = {
     artifactSingle: 'Single-record export',
     metaHeadSeq: 'Head Seq',
     metaTrustedTime: 'Trusted Time',
-    metaBtcAnchor: 'BTC Anchor',
+    metaBtcAnchor: 'Time Anchor',
     metaWebFlow: 'Web-Flow GPG',
     metaCheckMode: 'Check Mode',
     modeOffline: 'Offline (local only)',
@@ -554,7 +554,7 @@ const EN_COPY: UiCopy = {
       collector: 'Collector identity',
       sigstore: 'Sigstore signature & transparency log',
       ledger: 'Ledger & Merkle tree integrity',
-      anchor: 'Bitcoin OpenTimestamps anchor',
+      anchor: 'OpenTimestamps public anchor',
       receipts: 'GitHub web-flow origin receipts',
       upstream: 'Upstream repository status',
     },
@@ -591,7 +591,7 @@ const EN_COPY: UiCopy = {
       prMergedAt: 'PR merged at',
       capturedAt: 'Captured at',
       anchoredAt: 'Anchored at',
-      notAnchored: 'Not yet anchored in Bitcoin',
+      notAnchored: 'Not yet anchored',
       daysAfterMerge: (d) => `${d}d after merge`,
       bitcoinBlock: 'Bitcoin block',
       mergeCommitSha: 'Merge commit SHA',
@@ -682,7 +682,7 @@ const ZH_COPY: UiCopy = {
     agentDetailsRules: [
       '无需配置个人 Token 或任何 Secrets，仅使用仓库内置权限。',
       '主分支只添加工作流与 README 卡片，数据保存在独立分支。',
-      '工作流锁定官方 v0.2.2 发布版本，推送后自动检查配置状态。',
+      '工作流锁定官方 v0.2.3 发布版本，推送后自动检查配置状态。',
     ],
     verifySnapshotBtn: '验证一份快照',
     inspectSampleBtn: '查看在线示例报告',
@@ -816,7 +816,7 @@ const ZH_COPY: UiCopy = {
     rows: [
       {
         aspect: '启动方式',
-        cli: '在终端运行 npx @gitreceipt/cli@0.2.2 init',
+        cli: '在终端运行 npx @gitreceipt/cli@0.2.3 init',
         agent: '把 3 行提示词发给 AI 编程助手',
       },
       {
@@ -838,11 +838,11 @@ const ZH_COPY: UiCopy = {
     grades: {
       verified: {
         label: '已验证',
-        caption: '签名、采集器策略、Merkle 账本与比特币锚定全部通过校验。',
+        caption: '签名、采集器策略、Merkle 账本与 OpenTimestamps 公共时间戳全部通过校验。',
       },
       historical_valid: {
         label: '历史有效',
-        caption: '在算法日落或采集器吊销高度之前已完成比特币区块锚定。',
+        caption: '在算法日落或采集器吊销高度之前已完成 OpenTimestamps 锚定。',
       },
       partial: {
         label: '部分验证',
@@ -863,10 +863,10 @@ const ZH_COPY: UiCopy = {
     artifactSingle: '单条记录导出',
     metaHeadSeq: '账本头序号',
     metaTrustedTime: '可信签名时间',
-    metaBtcAnchor: 'BTC 锚定',
+    metaBtcAnchor: '公共时间戳',
     metaWebFlow: 'Web-Flow GPG',
     metaCheckMode: '校验模式',
-    modeOffline: '本地校验（BTC 未联网比对）',
+    modeOffline: '离线校验（时间戳未联网比对）',
     modeOnline: '在线浏览器核验',
     anchorChecking: '校验中…',
     anchorPending: '等待出块确认',
@@ -897,7 +897,7 @@ const ZH_COPY: UiCopy = {
       collector: '采集器身份与策略',
       sigstore: 'Sigstore 签名与透明日志',
       ledger: '账本与 RFC 6962 Merkle 完整性',
-      anchor: 'Bitcoin OpenTimestamps 锚定',
+      anchor: 'OpenTimestamps 公共时间戳',
       receipts: 'GitHub web-flow GPG 提交回执',
       upstream: '上游仓库可达状态',
     },
@@ -933,8 +933,8 @@ const ZH_COPY: UiCopy = {
       captureMode: '采集模式',
       prMergedAt: 'PR 合并时间',
       capturedAt: '账本采集时间',
-      anchoredAt: '比特币锚定时间',
-      notAnchored: '尚未完成比特币区块锚定',
+      anchoredAt: '锚定时间',
+      notAnchored: '尚未完成锚定',
       daysAfterMerge: (d) => `合并后 ${d} 天`,
       bitcoinBlock: '比特币区块',
       mergeCommitSha: '合并提交 SHA',

@@ -20,8 +20,8 @@ body:
     id: version
     attributes:
       label: Version / Theme
-      description: Release version (e.g. v0.2.2) and theme if relevant (receipt, github, emission, rail).
-      placeholder: "v0.2.2 / receipt"
+      description: Release version (e.g. v0.2.3) and theme if relevant (receipt, github, emission, rail).
+      placeholder: "v0.2.3 / receipt"
     validations:
       required: true
 

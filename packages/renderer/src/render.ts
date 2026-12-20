@@ -133,7 +133,7 @@ function buildDescription(options: {
   }
 
   if (options.anchorStatus === 'confirmed' && options.bitcoinBlockHeight !== null) {
-    segments.push(`${zh ? '锚定' : 'Anchor'}: BTC #${options.bitcoinBlockHeight}`);
+    segments.push(`${zh ? '锚定' : 'Anchor'}: OTS #${options.bitcoinBlockHeight}`);
   } else if (options.anchorStatus === 'pending') {
     segments.push(zh ? '锚定中' : 'Anchor: pending');
   }

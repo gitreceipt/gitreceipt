@@ -247,7 +247,7 @@ function renderRail(ctx: PreparedRenderContext): string {
 
   const anchorSegment =
     ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
-      ? ` · BTC #${ctx.bitcoinBlockHeight}`
+      ? ` · OTS #${ctx.bitcoinBlockHeight}`
       : ctx.anchorStatus === 'pending'
         ? ` · ${labels.anchoring}`
         : '';

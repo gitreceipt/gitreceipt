@@ -64345,7 +64345,7 @@ var en = {
   synced: "Synced",
   backfilling: "Backfilling",
   attested: "Attested",
-  collected: "P0 Collected",
+  collected: "Collected",
   preview: "Unsigned preview",
   previewCode: "PREVIEW",
   head: "Head",
@@ -64366,8 +64366,8 @@ var en = {
     filteredEmpty: "No external merged PRs match active filters.",
     status: "STATUS",
     attestation: "ATTESTATION",
-    btc: "BITCOIN ANCHOR",
-    origin: "WEB-FLOW RECEIPTS",
+    btc: "TIME ANCHOR",
+    origin: "COMMIT RECEIPTS",
     notAttested: "NOT ATTESTED",
     medianOpen: "MEDIAN MERGE · OPEN",
     snapshot: "OFFLINE VERIFIABLE SNAPSHOT",
@@ -64393,7 +64393,7 @@ var zhCN = {
   synced: "同步日期",
   backfilling: "补采中",
   attested: "已签名",
-  collected: "P0 已采集",
+  collected: "已采集",
   preview: "未签名预览",
   previewCode: "PREVIEW",
   head: "账本头",
@@ -64414,7 +64414,7 @@ var zhCN = {
     filteredEmpty: "当前筛选条件下没有符合要求的 PR",
     status: "采集状态",
     attestation: "账本签名",
-    btc: "比特币锚定",
+    btc: "公共时间戳",
     origin: "GitHub 提交回执",
     notAttested: "仅供参考",
     medianOpen: "合并耗时中位数 · 未关闭",
@@ -64423,7 +64423,7 @@ var zhCN = {
   },
   rail: {
     median: "耗时中位数",
-    footer: "GITRECEIPT · 无需个人令牌的静态账本"
+    footer: "GITRECEIPT · 无需 Token 的静态账本"
   }
 };
 var CARD_LABELS = { en, "zh-CN": zhCN };
@@ -64791,7 +64791,7 @@ function renderEmission(ctx) {
   const totalHeight = footerY + 30;
   const receiptSegment = ctx.originReceiptCount > 0 ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : ` · ${formatInt(ctx.originReceiptCount)} GPG` : "";
   const footerLeft = `${ctx.syncStatusText}${receiptSegment}`;
-  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
+  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · OTS #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
   const footerRightBase = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
@@ -64964,7 +64964,7 @@ function renderGithub(ctx) {
   const receiptSegment = ctx.originReceiptCount > 0 ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : ` · ${formatInt(ctx.originReceiptCount)} GPG` : "";
   const footerLeft = ctx.isPreview ? `${ctx.syncStatusText} · gitreceipt.org` : `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
   const modeLabel = ctx.isPreview ? labels.preview : ctx.isAttested ? labels.attested : labels.collected;
-  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
+  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · OTS #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
   const footerRightBase = ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${modeLabel} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : modeLabel;
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
@@ -65181,7 +65181,7 @@ function renderRail(ctx) {
     );
     footerBaselineY += 17;
   }
-  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
+  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · OTS #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
   const footerRightBase = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
@@ -65520,7 +65520,7 @@ function renderReceipt(ctx) {
       `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`BTC #${ctx.bitcoinBlockHeight}`)}</text>`
+      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`OTS #${ctx.bitcoinBlockHeight}`)}</text>`
     );
     cursorY += 16;
   } else if (ctx.anchorStatus === "pending") {
@@ -65585,7 +65585,7 @@ function renderReceipt(ctx) {
   );
   const effectiveCode = ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? ctx.headDigestPrefix : fallbackDigest;
   const formattedCode = formatCodeDisplay(effectiveCode);
-  const snapshotSuffix = ctx.isPreview ? labels.previewCode : ctx.headSeq !== null ? `HEAD-${String(ctx.headSeq).padStart(3, "0")}` : ctx.isAttested ? labels.attested.toUpperCase() : locale === "zh-CN" ? "P0 快照" : "P0-SNAPSHOT";
+  const snapshotSuffix = ctx.isPreview ? labels.previewCode : ctx.headSeq !== null ? `HEAD-${String(ctx.headSeq).padStart(3, "0")}` : ctx.isAttested ? labels.attested.toUpperCase() : locale === "zh-CN" ? "普通快照" : "SNAPSHOT";
   const barcodeCaption = `${formattedCode} · ${snapshotSuffix}`;
   const snapshotHeading = ctx.isPreview ? labels.receipt.previewSnapshot : labels.receipt.snapshot;
   parts.push(
@@ -65693,7 +65693,7 @@ function buildDescription(options) {
     segments.push(`${labels.head}: #${options.headSeq} (${options.headDigestPrefix})`);
   }
   if (options.anchorStatus === "confirmed" && options.bitcoinBlockHeight !== null) {
-    segments.push(`${zh ? "锚定" : "Anchor"}: BTC #${options.bitcoinBlockHeight}`);
+    segments.push(`${zh ? "锚定" : "Anchor"}: OTS #${options.bitcoinBlockHeight}`);
   } else if (options.anchorStatus === "pending") {
     segments.push(zh ? "锚定中" : "Anchor: pending");
   }
@@ -93843,7 +93843,7 @@ var GitHubGraphQLError = class extends GitHubApiError {
 var DEFAULT_MAX_RETRIES = 3;
 var DEFAULT_BASE_RETRY_DELAY_MS = 1e3;
 var DEFAULT_MAX_RETRY_DELAY_MS = 3e4;
-var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.2";
+var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.3";
 var GITHUB_API_VERSION = "2022-11-28";
 var ALLOWED_PARTIAL_NODE_ERROR_TYPES = /* @__PURE__ */ new Set(["NOT_FOUND", "FORBIDDEN"]);
 function defaultSleep(ms2) {
@@ -95603,7 +95603,7 @@ var OTS_CALENDAR_TIMEOUT_MS = 1e4;
 var OTS_EXPLORER_TIMEOUT_MS = 1e4;
 var OTS_MIN_STAMP_CALENDARS = 2;
 var OTS_MAX_PENDING_UPGRADE_QUERIES = 8;
-var OTS_USER_AGENT = "gitreceipt-collector/0.2.2";
+var OTS_USER_AGENT = "gitreceipt-collector/0.2.3";
 var SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
 var HEADER_HEX_REGEX = /^[0-9a-f]{160}$/;
 var COMMITMENT_HEX_REGEX = /^[0-9a-f]{2,128}$/;
