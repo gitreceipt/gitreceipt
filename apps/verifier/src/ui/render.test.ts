@@ -55,8 +55,10 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('README.md#quickstart');
     expect(html.indexOf('tab-track-agent')).toBeLessThan(html.indexOf('tab-track-cli'));
     expect(html).not.toContain('secondary-cli-list');
-    expect(html).toContain('include_stats_only: false');
-    expect(html).toContain('does not erase historical Git commits');
+    expect(html).toContain('Public merged PRs only by default:');
+    expect(html).toContain('does not erase past Git commit history automatically');
+    expect(html).toContain('Technical spec →');
+    expect(html).toContain('Full boundaries &amp; threat model →');
     expect(html).toContain(
       'data-copy-value="' +
         CLI_QUICKSTART_COMMANDS.replaceAll('<', '&lt;')

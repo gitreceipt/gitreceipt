@@ -6,9 +6,9 @@
 
 **让每一次被合并的开源贡献，都有一张小票。**
 
-为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验证。
+为你的 GitHub 个人主页自动生成深浅双色静态外部 PR 卡片——无需 Token、不污染 `main` 分支、支持浏览器与命令行离线验证。
 
-[快速开始](#快速开始) · [四套主题](#四套主题) · [如何验证](#如何验证) · [在线验证页](https://gitreceipt.org/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
+[快速开始](#快速开始) · [四套主题](#四套主题) · [为什么可信](#为什么可信) · [在线验证页](https://gitreceipt.org/?lang=zh) · [协议文档](docs/protocol-v0.2.md)
 
 <br />
 
@@ -19,8 +19,6 @@
 </picture>
 
 </div>
-
-GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓库的 Pull Requests，在独立的 `gitreceipt-data` 分支上生成纯静态深浅双色 SVG 卡片——无需第三方画图服务、无需 Personal Access Token，也不向 `main` 分支写入数据文件。每次快照都带有密码学签名，可在[浏览器](https://gitreceipt.org/?lang=zh)或命令行离线独立核验。
 
 ---
 
@@ -151,15 +149,7 @@ git push
 
 ## 四套主题
 
-四套主题均成对输出深浅双色静态 SVG，支持简体中文（`zh-CN`）与英文（`en`）。在 `.github/workflows/gitreceipt.yml` 中配置 `theme` 与 `locale`（或安装时传 `--theme=<名称> --locale=zh-CN`）。[查看英文预览](./README.md#themes)。
-
-### `receipt` *（默认）*
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.zh-CN.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.zh-CN.svg" />
-  <img alt="GitReceipt receipt 主题预览" src="docs/assets/previews/receipt-light.zh-CN.svg" />
-</picture>
+四套主题均自动适配深浅双色，支持简体中文（`zh-CN`）与英文（`en`），默认使用上方展示的 `receipt` 热敏小票样式。[查看英文预览](./README.md#themes)。
 
 ### `github`
 
@@ -168,6 +158,11 @@ git push
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/github-light.zh-CN.svg" />
   <img alt="GitReceipt github 主题预览" src="docs/assets/previews/github-light.zh-CN.svg" />
 </picture>
+
+<details>
+<summary><strong>展开查看另外两套主题</strong>（<code>emission</code> 光谱 · <code>rail</code> 分栏）</summary>
+
+<br />
 
 ### `emission`
 
@@ -185,55 +180,36 @@ git push
   <img alt="GitReceipt rail 主题预览" src="docs/assets/previews/rail-light.zh-CN.svg" />
 </picture>
 
+</details>
+
 ---
 
-## 如何验证
+## 为什么可信
 
-每张小票背后都有一份公开签名快照。点击小票即可在[在线验证页](https://gitreceipt.org/?lang=zh)纯本地验证，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 脱离 GitHub 离线验证。
+每张小票背后都有一份公开签名快照。点击小票即可在[在线验证页](https://gitreceipt.org/?lang=zh)纯本地核验，也可以下载后用命令行离线验证：
 
-- **防本地造假** — 仅接受官方工作流在 GitHub 托管环境中签发的快照（`Actions OIDC` · `Fulcio`）
-- **防事后篡改** — 每次同步签名并写入公开透明日志，改动任意字符即验签失败（`Sigstore` · `Rekor`）
-- **支持单条拆验** — 每条 PR 编入 Merkle 树，可只导出单条贡献给他人离线复核（`RFC 6962`）
-- **防倒填时间** — 摘要锚定至比特币区块，证明快照在对应出块时间前已存在（`OpenTimestamps`）
-- **合并源头佐证** — 网页端合并的 PR 附带 GitHub 官方 GPG 提交签名校验（`web-flow GPG`）
+- **不能本地造假** — 只认官方工作流在 GitHub 云端为对应账号签发的快照
+- **事后改不动** — 每次同步都会签名并写入公开透明日志，改一个字符即验证失败
+- **支持单条分享** — 可只导出某一条 PR 的证明发给别人离线核验，不暴露其他记录
+- **不能倒填日期** — 摘要锚定进比特币区块，客观证明记录在对应出块前已存在
+- **官方合并背书** — 网页端合并的 PR 附带 GitHub 官方 GPG 提交签名校验（可选）
 
-<details>
-<summary>展开技术细节与单条 PR 离线分享说明</summary>
-
-- **单条 PR 离线分享：** 在在线验证页加载任意真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出文件仅含该条 PR、已签账本头、RFC 6962 Merkle 路径及对应 `.ots` / 区块头 / `web-flow` 回执，不含其他 PR 或本地补丁。收件人切换至「本地核对 BTC」拖入验证页，或运行 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 即可验证。
-- **Sigstore 与 Fulcio V2 OIDC：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 包含证明或 RFC 3161 TSA 时间戳（±30 分钟可信窗），以及 5 项 OIDC 扩展（签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` `.11`、`repository_owner_id === contributor.userId` `.17`）。
-- **Merkle 账本与防缩水：** 重算 `leafDigest = sha256(JCS(statement))`，核对 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
-- **OpenTimestamps 与比特币 PoW：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头，校验难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对达成 `verified`（离线模式记 `partial`），升级证明绝不重签 `head.json`。
-- **GitHub `web-flow` GPG：** 将 `gpgsig` 还原回原始 Git commit 对象校验 SHA-1 与 `mergeCommitSha` 一致，并用内置公钥环离线验签（现役 `RSA-4096`，历史 `RSA-2048` 仅限 `2024-01-16` 前提交）；无回执不影响凭证有效性。
-- **浏览器与 Node 双端一致：** `@gitreceipt/verifier-web`（Web Worker 纯 WebCrypto）与 `@gitreceipt/verifier-node` 对相同输入输出完全一致的报告。
-
-</details>
+> 完整的密码学细节、单条证明格式与威胁模型见专业文档：[协议规范 v0.2](docs/protocol-v0.2.md) · [核心安全规范 v0.1](docs/protocol-v0.1.md)。
 
 ### 证明边界
 
-- **只证已收录项属实** — 证明展示的 PR 属于这份未经篡改的已签快照，不评价代码质量，也不宣称包含该账号的全部历史 PR。
-- **默认只收公开外部已合并 PR** — 未合并统计默认关闭（`include_stats_only: false`）；安装前的历史回填 PR 只证明采集时间，不证明原始合并时间（标记 `BACKFILLED_RECORD`）。
-- **撤回与备份边界** — `retract` 会移出活跃账本并阻止再次采集，但不会擦除旧 Git 提交；如需脱离账号长期留存，请将快照或本地归档备份到 GitHub 之外。
-
-完整威胁模型与规范条款见 [docs/protocol-v0.1.md §3](docs/protocol-v0.1.md#3-trust-assumptions--non-goals) · [docs/protocol-v0.2.md](docs/protocol-v0.2.md)。
+- **只证列出的 PR 属实** — 不评价代码质量，也不宣称包含账号下的全部历史 PR。
+- **默认只收公开外部已合并 PR** — 不打分不评级；安装前的历史 PR 会标注为历史回填。
+- **撤回不改写旧历史** — 隐藏某条 PR 只会让它不再出现在新小票中，不会自动擦除分支里的旧提交记录。
 
 ---
 
-## 工作区结构
+<details>
+<summary><strong>开发者与技术文档</strong> — 协议规范、仓库结构与本地开发</summary>
 
-```text
-packages/
-├── protocol/      # 同构协议核（零 Node 依赖：JCS、Merkle、OTS、比特币 PoW、Git commit、Zod Schema）
-├── renderer/      # 纯函数深浅双色静态 SVG 渲染器（receipt、github、emission、rail）
-├── verifier-node/ # Node 共享验证引擎（Sigstore + OTS + web-flow + 账本，供 collector 与 CLI 复用）
-├── verifier-web/  # 浏览器端纯 WebCrypto 验证引擎（与 verifier-node 保持差分一致）
-├── collector/     # GitHub PR 采集器、Sigstore 签发、OTS/收据管理、孤儿分支原子发布
-└── cli/           # 单包独立发布的开发者 CLI（`@gitreceipt/cli`）
-apps/
-└── verifier/      # 零后端静态 Vite 首页与浏览器验证应用（GitHub Pages 部署目标）
-```
+<br />
 
-## 文档索引
+### 文档索引
 
 - 开放协议规范（`v0.2 Full-Proof`）：[docs/protocol-v0.2.md](docs/protocol-v0.2.md)
 - 开放协议规范（`v0.1-lite` 核心）：[docs/protocol-v0.1.md](docs/protocol-v0.1.md)
@@ -243,9 +219,23 @@ apps/
 - AI Agent 自动安装协议：[docs/llms-install.md](docs/llms-install.md)
 - 原始 RFC 归档：[docs/RFC-v0.1.md](docs/RFC-v0.1.md)
 
-## 本地开发
+### 工作区结构
 
-需要 **Node.js >= 22.22.2**（对齐 `@sigstore/*` 与 GitHub Actions `node24` 运行时）及 **Corepack**（`pnpm@12.30.1`）。
+```text
+packages/
+├── protocol/      # 同构协议核（零 Node 依赖）
+├── renderer/      # 纯函数深浅双色静态 SVG 渲染器
+├── verifier-node/ # Node 验证引擎（collector 与 CLI 复用）
+├── verifier-web/  # 浏览器端纯 WebCrypto 验证引擎
+├── collector/     # GitHub PR 采集器、签名、锚定与分支发布
+└── cli/           # 独立发布的命令行工具（`@gitreceipt/cli`）
+apps/
+└── verifier/      # 零后端静态官网与在线验证页（GitHub Pages）
+```
+
+### 本地开发
+
+需要 **Node.js >= 22.22.2** 及 **Corepack**（`pnpm@12.30.1`）：
 
 ```bash
 corepack pnpm install
@@ -257,6 +247,8 @@ corepack pnpm test:scripts
 corepack pnpm dev:verifier
 corepack pnpm clean
 ```
+
+</details>
 
 ## 安全与贡献
 

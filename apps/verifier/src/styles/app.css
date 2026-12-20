@@ -834,10 +834,28 @@ button:disabled {
   color: var(--ink);
 }
 
+.section-meta-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .section-meta {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--ink-muted);
+}
+
+.section-meta-link {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--accent-link);
+  text-decoration: none;
+}
+
+.section-meta-link:hover {
+  text-decoration: underline;
 }
 
 /* 5-Layer Proof Chain Architectural Ledger */

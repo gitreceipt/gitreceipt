@@ -6,9 +6,9 @@
 
 **Show the world where your pull requests landed.**
 
-Static light & dark GitHub Profile README cards for your merged external pull requests — zero PAT, zero `main` branch clutter, and independently verifiable offline.
+Static light & dark GitHub Profile README cards for your merged external pull requests — no token, no `main` branch clutter, and independently verifiable offline.
 
-[Quickstart](#quickstart) · [Themes](#themes) · [Verification](#verification) · [Browser Verifier](https://gitreceipt.org/) · [Protocol v0.2](docs/protocol-v0.2.md)
+[Quickstart](#quickstart) · [Themes](#themes) · [Why You Can Trust It](#why-you-can-trust-it) · [Browser Verifier](https://gitreceipt.org/) · [Protocol Docs](docs/protocol-v0.2.md)
 
 <br />
 
@@ -19,8 +19,6 @@ Static light & dark GitHub Profile README cards for your merged external pull re
 </picture>
 
 </div>
-
-GitReceipt generates self-contained light & dark SVG cards for your GitHub Profile README from your merged public external pull requests. Everything runs via GitHub Actions on an isolated `gitreceipt-data` branch — no external stats server, no Personal Access Token, and zero commits touching `main`. Every snapshot is signed and verifiable in your [browser](https://gitreceipt.org/) or offline via CLI.
 
 ---
 
@@ -150,15 +148,7 @@ git push
 
 ## Themes
 
-All four themes ship paired light & dark static SVGs in English (`en`) and Simplified Chinese (`zh-CN`). Set `theme` and `locale` in `.github/workflows/gitreceipt.yml` (or pass `--theme=<name> --locale=zh-CN` to `init`). [Preview in Chinese](./README.zh-CN.md#四套主题).
-
-### `receipt` *(default)*
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/receipt-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/receipt-light.svg" />
-  <img alt="GitReceipt receipt theme preview" src="docs/assets/previews/receipt-light.svg" />
-</picture>
+All four themes ship paired light & dark static SVGs in English (`en`) and Simplified Chinese (`zh-CN`), defaulting to the `receipt` card shown above. [Preview in Chinese](./README.zh-CN.md#四套主题).
 
 ### `github`
 
@@ -167,6 +157,11 @@ All four themes ship paired light & dark static SVGs in English (`en`) and Simpl
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/github-light.svg" />
   <img alt="GitReceipt github theme preview" src="docs/assets/previews/github-light.svg" />
 </picture>
+
+<details>
+<summary><strong>More themes</strong> (<code>emission</code> · <code>rail</code>)</summary>
+
+<br />
 
 ### `emission`
 
@@ -184,55 +179,36 @@ All four themes ship paired light & dark static SVGs in English (`en`) and Simpl
   <img alt="GitReceipt rail theme preview" src="docs/assets/previews/rail-light.svg" />
 </picture>
 
+</details>
+
 ---
 
-## Verification
+## Why You Can Trust It
 
-Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.org/), or export a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.1 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
+Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.org/), or verify exported files offline via CLI:
 
-- **No local spoofing** — Only accepts snapshots signed by the official workflow on a GitHub-hosted runner for the matching repo owner (`Actions OIDC` · `Fulcio`)
-- **Tamper-evident ledger** — Every sync is signed and recorded in a public transparency log; editing one byte fails verification (`Sigstore` · `Rekor`)
-- **Per-PR offline proof** — Every PR is committed into a Merkle tree so you can export and share one contribution alone (`RFC 6962`)
-- **Proof of time** — Snapshot digests are anchored in Bitcoin blocks, proving the record existed before that block was mined (`OpenTimestamps`)
-- **Merge origin receipt** — GitHub-merged commits carry an independent check against GitHub's official GPG key (`web-flow GPG`)
+- **No local spoofing** — Only accepts snapshots signed by the official workflow on GitHub for the matching account
+- **Tamper-evident** — Every sync is signed and logged publicly; changing even one character fails verification
+- **Share a single PR** — Export proof for one contribution alone without exposing the rest of your history
+- **Proof of time** — Snapshot digests are anchored in Bitcoin blocks, proving the record existed before that block
+- **Merge origin check** — GitHub-merged PRs carry an extra check against GitHub's official GPG key (optional)
 
-<details>
-<summary>Technical details &amp; sharing a single PR offline</summary>
-
-- **Share a single PR:** Open any verified snapshot in the browser verifier, expand a PR, and click **Download PR proof**. The exported JSON contains only that PR, the signed Ledger Head, its RFC 6962 Merkle path, and any matching `.ots` / block header / `web-flow` receipt — other PRs and local diffs stay out. Anyone can verify it offline by switching to **Local BTC check** and dropping the file into the verifier (or running `npx @gitreceipt/cli@0.2.1 verify <file> --offline`).
-- **Sigstore & Fulcio OIDC:** Verifies the Fulcio certificate chain, ECDSA-P256 DSSE signature over `ledger/head.json`, Rekor v1/v2 inclusion or RFC 3161 TSA timestamp (±30 min window), and 5 Fulcio V2 OIDs (issuer `.8`, allowlisted `sync.yml` URI `.9` and commit SHA `.10`, `github-hosted` `.11`, `repository_owner_id === contributor.userId` `.17`).
-- **Merkle Ledger & Head Chain:** Recomputes `leafDigest = sha256(JCS(statement))`, checks `recordsMerkleRoot`, `manifestSha256`, `indexSha256`, and `tombstonesSha256`, and supports `--pin-head` shrink detection.
-- **OpenTimestamps & Bitcoin PoW:** Replays `.ots` operations from `headDigest = sha256(JCS(head.bundle))` to the 80-byte Bitcoin block header, verifies PoW (`dSHA256(header) <= target(nBits)`), and cross-checks `blockHash` across ≥ 2 explorers (`mempool.space`, `blockstream.info`) for `verified` (or `partial` in offline mode), upgrading without re-signing `head.json`.
-- **GitHub `web-flow` GPG:** Reconstructs the raw Git commit object with `gpgsig`, verifies SHA-1 === `mergeCommitSha`, and checks OpenPGP against GitHub's bundled `web-flow` keyring (`RSA-4096` current, `RSA-2048` pre-`2024-01-16`). Absent receipts never invalidate a record.
-- **Browser / Node parity:** `@gitreceipt/verifier-web` (pure WebCrypto in a Web Worker) and `@gitreceipt/verifier-node` produce identical reports for the same input.
-
-</details>
+> Full cryptographic specification, single-PR proof format, and threat model live in the technical docs: [Protocol v0.2](docs/protocol-v0.2.md) · [Core Security Spec v0.1](docs/protocol-v0.1.md).
 
 ### What it does not claim
 
-- **Snapshot membership, not completeness** — Proves the listed PRs belong to this signed snapshot without tampering; never claims code quality or that no other PRs exist.
-- **Public external merged PRs by default** — Unmerged merge-rate stats are off by default (`include_stats_only: false`); historical PRs merged before installation prove capture time rather than original merge time (`BACKFILLED_RECORD`).
-- **Retraction & backup boundary** — `retract` removes a record from the active ledger and prevents re-collection, but does not erase past Git commits; save offline snapshots outside GitHub for long-term archival.
-
-Full threat model and normative spec: [docs/protocol-v0.1.md §3](docs/protocol-v0.1.md#3-trust-assumptions--non-goals) · [docs/protocol-v0.2.md](docs/protocol-v0.2.md).
+- **Snapshot membership, not completeness** — Proves the listed PRs are genuine; never grades code or claims no other PRs exist.
+- **Public external merged PRs by default** — No vanity scores; historical PRs merged before installation are clearly marked as backfill.
+- **Retraction boundary** — Hiding a PR removes it from future cards, but does not automatically erase past Git commit history.
 
 ---
 
-## Workspace Layout
+<details>
+<summary><strong>Developers &amp; Technical Docs</strong> — Protocol specs, workspace layout, and local development</summary>
 
-```text
-packages/
-├── protocol/      # Isomorphic protocol core (zero Node deps: JCS, Merkle, OTS, Bitcoin PoW, Git commit, schemas)
-├── renderer/      # Pure-function static light/dark SVG renderer (receipt, github, emission, rail)
-├── verifier-node/ # Shared Node Sigstore + OTS + web-flow + ledger verifier (collector & CLI)
-├── verifier-web/  # Browser-safe WebCrypto verifier in differential parity with verifier-node
-├── collector/     # GitHub PR collector, Sigstore signer, OTS/receipt manager, orphan-branch publisher
-└── cli/           # Standalone single-package developer CLI (`@gitreceipt/cli`)
-apps/
-└── verifier/      # Zero-backend static Vite homepage + browser verification app (GitHub Pages target)
-```
+<br />
 
-## Documentation Index
+### Documentation Index
 
 - Open Protocol Specification (`v0.2 Full-Proof`): [docs/protocol-v0.2.md](docs/protocol-v0.2.md)
 - Open Protocol Specification (`v0.1-lite` Core): [docs/protocol-v0.1.md](docs/protocol-v0.1.md)
@@ -242,9 +218,23 @@ apps/
 - AI Agent Setup Protocol: [docs/llms-install.md](docs/llms-install.md)
 - Original RFC Archive: [docs/RFC-v0.1.md](docs/RFC-v0.1.md)
 
-## Development
+### Workspace Layout
 
-Requires **Node.js >= 22.22.2** (matching `@sigstore/*` and GitHub Actions `node24` runtime) and **Corepack** (`pnpm@12.30.1` pinned via `packageManager`).
+```text
+packages/
+├── protocol/      # Isomorphic protocol core (zero Node deps)
+├── renderer/      # Pure-function static light/dark SVG renderer
+├── verifier-node/ # Shared Node verifier (collector & CLI)
+├── verifier-web/  # Browser-safe WebCrypto verifier
+├── collector/     # GitHub PR collector, signer, anchor & orphan-branch publisher
+└── cli/           # Standalone developer CLI (`@gitreceipt/cli`)
+apps/
+└── verifier/      # Zero-backend static homepage + browser verifier (GitHub Pages)
+```
+
+### Local Development
+
+Requires **Node.js >= 22.22.2** and **Corepack** (`pnpm@12.30.1`):
 
 ```bash
 corepack pnpm install
@@ -256,6 +246,8 @@ corepack pnpm test:scripts
 corepack pnpm dev:verifier
 corepack pnpm clean
 ```
+
+</details>
 
 ## Security & Contributing
 

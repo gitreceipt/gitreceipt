@@ -702,7 +702,10 @@ function renderProofChainSection(copy: UiCopy): string {
     <section id="protocol-chain" aria-labelledby="proof-chain-heading">
       <div class="section-head">
         <h2 id="proof-chain-heading" class="section-title">${escapeHtml(copy.proofChain.title)}</h2>
-        <span class="section-meta">${escapeHtml(copy.proofChain.meta)}</span>
+        <span class="section-meta-group">
+          <span class="section-meta">${escapeHtml(copy.proofChain.meta)}</span>
+          <a class="section-meta-link" href="${PROTOCOL_V02_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.proofChain.specLinkLabel)}</a>
+        </span>
       </div>
       <div class="proof-chain-ledger">
         ${copy.proofChain.layers
@@ -727,7 +730,10 @@ function renderScopeAndComparison(copy: UiCopy): string {
     <section aria-labelledby="scope-heading">
       <div class="section-head">
         <h2 id="scope-heading" class="section-title">${escapeHtml(copy.scope.title)}</h2>
-        <span class="section-meta">${escapeHtml(copy.scope.meta)}</span>
+        <span class="section-meta-group">
+          <span class="section-meta">${escapeHtml(copy.scope.meta)}</span>
+          <a class="section-meta-link" href="${PROTOCOL_V02_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.scope.specLinkLabel)}</a>
+        </span>
       </div>
       <div class="scope-grid">
         <div class="scope-pane">

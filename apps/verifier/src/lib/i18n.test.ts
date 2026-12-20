@@ -83,10 +83,11 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(cliHtml).toContain('README.zh-CN.md#快速开始');
     expect(cliHtml).not.toContain('secondary-cli-list');
-    expect(cliHtml).toContain('include_stats_only: false');
-    expect(cliHtml).toContain('不会擦除孤儿分支的既有 Git 历史提交');
+    expect(cliHtml).toContain('默认只收公开已合并 PR：');
+    expect(cliHtml).toContain('不会自动擦除分支里的旧提交历史');
     expect(cliHtml).toContain('为什么这张小票可信');
-    expect(cliHtml).toContain('声明范围 · 仅证快照成员');
+    expect(cliHtml).toContain('查看完整协议文档 →');
+    expect(cliHtml).toContain('详细边界与威胁模型 →');
     expect(cliHtml).toContain('data-action="toggle-lang"');
     expect(cliHtml).not.toContain('★');
 
