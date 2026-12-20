@@ -322,7 +322,7 @@ const EN_COPY: UiCopy = {
     offlineDesc:
       'Drop or choose a <span class="mono">snapshot-bundle.json</span> or a single PR proof. Files stay on your device. Select Local BTC check to skip explorer requests.',
     dropTitle: 'Drop JSON bundle anywhere on this page',
-    dropSub: 'Supports v0.1 & v0.2 snapshot bundles and single-record exports',
+    dropSub: 'Supports snapshot-bundle.json and single-PR proof exports',
     chooseFileBtn: 'Choose file…',
     errorTitle: 'Could not complete this action',
     dismissBtn: 'Dismiss',
@@ -624,7 +624,7 @@ const ZH_COPY: UiCopy = {
     offlineDesc:
       '拖入或选择 <span class="mono">snapshot-bundle.json</span> 或单条 PR 证明文件。文件保留在你的设备上。切换至“本地核对 BTC”可跳过区块浏览器请求。',
     dropTitle: '将 JSON 快照拖放至页面任意位置',
-    dropSub: '兼容 v0.1 与 v0.2 快照包及单条记录导出文件',
+    dropSub: '支持 snapshot-bundle.json 与单条 PR 证明文件',
     chooseFileBtn: '选择本地文件…',
     errorTitle: '操作未完成',
     dismissBtn: '关闭',
