@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose an improvement or enhancement to GitReceipt
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you would like this to work.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Architecture alignment
+      description: GitReceipt is designed to remain zero-backend, zero-PAT, and offline-verifiable.
+      options:
+        - label: This proposal does not require a hosted backend or user Personal Access Token (PAT).
+          required: false

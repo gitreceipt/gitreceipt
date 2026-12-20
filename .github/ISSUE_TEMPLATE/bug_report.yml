@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a bug in the sync workflow, CLI, browser verifier, or SVG renderer
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Collector workflow (sync.yml)
+        - Browser verifier (gitreceipt.github.io/gitreceipt)
+        - CLI (@gitreceipt/cli)
+        - SVG renderer / theme
+        - Docs / AI install (llms-install.md)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Theme
+      description: Release version (e.g. v0.2.0) and theme if relevant (receipt, github, emission, rail).
+      placeholder: "v0.2.0 / receipt"
+    validations:
+      required: true
+
+  - type: input
+    id: reference
+    attributes:
+      label: Failed Actions run URL or GitHub username
+      description: Helps us inspect the workflow log or public gitreceipt-data snapshot directly.
+      placeholder: "https://github.com/<user>/<user>/actions/runs/..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug, steps to reproduce, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or verification report
+      description: Paste any error output or verification notice codes (never paste tokens or secrets).
+      render: text
+    validations:
+      required: false

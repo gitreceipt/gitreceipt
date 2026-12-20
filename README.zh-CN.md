@@ -236,6 +236,13 @@ corepack pnpm dev:verifier
 corepack pnpm clean
 ```
 
+## 安全与贡献
+
+- **安全漏洞上报**：如发现验真绕过、工作流注入或 XSS 等安全问题，请按 [SECURITY.md](./SECURITY.md) 通过私密通道上报，勿直接提交公开 Issue。
+- **参与贡献**：本地开发与项目边界说明见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
 ## 开源协议
 
 基于 [MIT License](./LICENSE) 协议开源。
+
+*GitReceipt 为独立开源项目，与 GitHub, Inc. 及 Git 项目无官方隶属或赞助关系。*

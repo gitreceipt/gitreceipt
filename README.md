@@ -235,6 +235,13 @@ corepack pnpm dev:verifier
 corepack pnpm clean
 ```
 
+## Security & Contributing
+
+- **Security:** Please report vulnerabilities privately via [SECURITY.md](./SECURITY.md) instead of opening a public issue.
+- **Contributing:** See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup and project scope guidelines.
+
 ## License
 
 Released under the [MIT License](./LICENSE).
+
+*GitReceipt is an independent open-source project and is not affiliated with, endorsed by, or sponsored by GitHub, Inc. or the Git project.*
