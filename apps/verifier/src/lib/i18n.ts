@@ -82,6 +82,10 @@ export interface UiCopy {
     readonly copiedLabel: string;
     readonly cliMicroTrust: string;
     readonly noNodeLinkLabel: string;
+    readonly cliUpgradeSummary: string;
+    readonly cliUpgradeRules: readonly string[];
+    readonly cliUpgradeCommandLabel: string;
+    readonly cliUpgradeReleaseLinkLabel: string;
     readonly agentBarLabel: string;
     readonly agentPrompt: (theme: ThemeName) => string;
     readonly agentMicroTrust: string;
@@ -286,6 +290,14 @@ const EN_COPY: UiCopy = {
     copiedLabel: 'Copied',
     cliMicroTrust: 'No token needed · Cards live on a separate branch',
     noNodeLinkLabel: 'No Node.js? Copy YAML →',
+    cliUpgradeSummary: 'Upgrading an existing setup',
+    cliUpgradeRules: [
+      'Older active releases stay verifiable — existing cards keep working until you upgrade.',
+      'Pass --dependabot during init to receive automatic GitHub Actions version-bump PRs.',
+      'Or re-run the command below in <login>/<login> to update the pinned SHA while keeping your schedule and ledger history.',
+    ],
+    cliUpgradeCommandLabel: 'Upgrade command',
+    cliUpgradeReleaseLinkLabel: 'Latest release SHA →',
     agentBarLabel: 'Claude Code · Cursor · Codex · Antigravity',
     agentPrompt: agentPromptEn,
     agentMicroTrust: 'All steps & safety rules live in',
@@ -588,6 +600,14 @@ const ZH_COPY: UiCopy = {
     copiedLabel: '已复制',
     cliMicroTrust: '无需 Token · 数据存独立分支，不改写 main',
     noNodeLinkLabel: '不想装 Node.js？复制 YAML →',
+    cliUpgradeSummary: '升级已有配置',
+    cliUpgradeRules: [
+      '旧版只要仍处于 active 策略就不会失效，不升级也不影响现有卡片与验真。',
+      '安装时带上 --dependabot，发新版后 GitHub 会自动提升级 PR，合并即可。',
+      '也可在 <login>/<login> 仓库重跑下方命令原地升级（保留原有定时分钟与历史账本）。',
+    ],
+    cliUpgradeCommandLabel: 'CLI 升级命令',
+    cliUpgradeReleaseLinkLabel: '查看最新 Release SHA →',
     agentBarLabel: 'Claude Code · Cursor · Codex · Antigravity',
     agentPrompt: agentPromptZh,
     agentMicroTrust: '完整步骤与安全边界均写在',

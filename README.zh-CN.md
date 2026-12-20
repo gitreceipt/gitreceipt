@@ -125,6 +125,28 @@ jobs:
 
 </details>
 
+<details>
+<summary><strong>升级已有配置</strong> — Dependabot 自动提 PR、CLI 或手动改 SHA</summary>
+
+<br />
+
+只要旧版本仍在官方信任策略中保持 `active`，不升级也不会影响现有卡片和验真。发布新版本后，在 `<login>/<login>` 主页仓库里任选一种方式升级即可：
+
+- **Dependabot 自动升级（推荐）：** 安装时带上 `--dependabot`（或在 `.github/dependabot.yml` 中开启 `github-actions` 更新）。工作流中锁定 SHA 末尾保留了 `# v0.2.1` 版本注释，新版本发布后 Dependabot 会自动提升级 PR，点合并即可。
+- **通过 CLI 幂等升级：** 在 `<login>/<login>` 仓库里重新执行新版 CLI（自定义过参数时加上 `--overwrite-workflow` 及原有选项；会保留原先的随机定时分钟数，不影响 `gitreceipt-data` 历史账本）：
+
+```bash
+cd <login>/<login>
+npx @gitreceipt/cli@0.2.1 init --locale=zh-CN --overwrite-workflow
+git add .github/workflows/gitreceipt.yml README.md
+git commit -m "chore: upgrade GitReceipt to v0.2.1"
+git push
+```
+
+- **网页手动升级：** 打开[最新 GitHub Release](https://github.com/gitreceipt/gitreceipt/releases/latest)，把 `.github/workflows/gitreceipt.yml` 里的 `uses:` 行替换为新版本的 40 位 SHA 与 `# vX.Y.Z` 注释并提交即可。
+
+</details>
+
 ---
 
 ## 四套主题

@@ -124,6 +124,28 @@ jobs:
 
 </details>
 
+<details>
+<summary><strong>Upgrading an existing setup</strong> — Dependabot, CLI, or manual SHA bump</summary>
+
+<br />
+
+Older collector releases remain verifiable while active in the policy, so existing cards keep working until you upgrade. When a new version ships, update your `<login>/<login>` repository in any of three ways:
+
+- **Automatic via Dependabot (recommended):** Pass `--dependabot` during `init` (or add a `github-actions` rule in `.github/dependabot.yml`). Because `.github/workflows/gitreceipt.yml` preserves the `# v0.2.1` version comment beside the pinned commit SHA, Dependabot opens upgrade PRs automatically.
+- **Via CLI (idempotent):** Re-run the newer CLI inside `<login>/<login>` (include `--overwrite-workflow` plus your options if customized; your schedule minute and `gitreceipt-data` ledger stay intact):
+
+```bash
+cd <login>/<login>
+npx @gitreceipt/cli@0.2.1 init --overwrite-workflow
+git add .github/workflows/gitreceipt.yml README.md
+git commit -m "chore: upgrade GitReceipt to v0.2.1"
+git push
+```
+
+- **Web UI / Manual YAML:** Replace the `uses:` line in `.github/workflows/gitreceipt.yml` with the pinned 40-character SHA and `# vX.Y.Z` tag from the [latest GitHub Release](https://github.com/gitreceipt/gitreceipt/releases/latest) and commit.
+
+</details>
+
 ---
 
 ## Themes

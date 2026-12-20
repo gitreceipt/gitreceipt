@@ -432,6 +432,11 @@ appRoot.addEventListener('click', (event) => {
       setState({ agentDetailsOpen: !state.agentDetailsOpen });
       break;
     }
+    case 'toggle-cli-upgrade-details': {
+      event.preventDefault();
+      setState({ cliUpgradeDetailsOpen: !state.cliUpgradeDetailsOpen });
+      break;
+    }
     case 'set-specimen-theme': {
       const themeName = target.dataset['themeName'] as ThemeName | undefined;
       if (!themeName || themeName === state.specimenTheme) return;

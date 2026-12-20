@@ -23,6 +23,8 @@ import {
 } from '../lib/merkle-view.js';
 import {
   cliQuickstartCommands,
+  cliUpgradeCommand,
+  GITHUB_RELEASES_LATEST_URL,
   GITHUB_REPO_URL,
   LLMS_INSTALL_RAW_URL,
   LLMS_INSTALL_SHA256,
@@ -57,6 +59,7 @@ export interface AppState {
   readonly offline: boolean;
   readonly activeTrack: QuickstartTrack;
   readonly agentDetailsOpen?: boolean;
+  readonly cliUpgradeDetailsOpen?: boolean;
   readonly specimenTheme: ThemeName;
   readonly specimenZoomMode?: ThemeMode | null;
   readonly loginInput: string;
@@ -360,6 +363,7 @@ function renderErrorBanner(error: string, copy: UiCopy): string {
 
 function renderQuickstartBox(state: AppState, copy: UiCopy): string {
   const commands = cliQuickstartCommands(state.locale, state.specimenTheme);
+  const upgradeCmd = cliUpgradeCommand(state.locale, state.specimenTheme);
   const isCli = state.activeTrack === 'cli';
   const agentPrompt = copy.hero.agentPrompt(state.specimenTheme);
   const copyBtn = (key: string, label: string, value: string): string => `
@@ -427,6 +431,28 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
                   rel="noopener noreferrer"
                 >${escapeHtml(copy.hero.noNodeLinkLabel)}</a>
               </div>
+              <details class="install-details"${state.cliUpgradeDetailsOpen ? ' open' : ''}>
+                <summary class="install-details-summary" data-action="toggle-cli-upgrade-details">
+                  <span>${escapeHtml(copy.hero.cliUpgradeSummary)}</span>
+                  ${icon('chevron-down', 'install-details-chevron', 13)}
+                </summary>
+                <div class="install-details-body">
+                  <ul class="install-rules-list">
+                    ${copy.hero.cliUpgradeRules.map((rule) => `<li>${escapeHtml(rule)}</li>`).join('')}
+                  </ul>
+                  <div class="sha-row">
+                    <div class="sha-row-main">
+                      <span class="sha-label">${escapeHtml(copy.hero.cliUpgradeCommandLabel)}</span>
+                      <code class="sha-value">${escapeHtml(upgradeCmd)}</code>
+                    </div>
+                    ${copyBtn('cli-upgrade', copy.hero.copyLabel, upgradeCmd)}
+                  </div>
+                  <div class="micro-trust-strip">
+                    <span></span>
+                    <a href="${GITHUB_RELEASES_LATEST_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.hero.cliUpgradeReleaseLinkLabel)}</a>
+                  </div>
+                </div>
+              </details>
             </div>`
           : `<div id="panel-track-agent" class="tab-panel" role="tabpanel" aria-labelledby="tab-track-agent">
               <div class="code-frame">

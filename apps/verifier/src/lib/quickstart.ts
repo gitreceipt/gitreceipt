@@ -7,6 +7,8 @@ export const LLMS_INSTALL_RAW_URL =
   'https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md' as const;
 export const GITHUB_REPO_URL =
   'https://github.com/gitreceipt/gitreceipt' as const;
+export const GITHUB_RELEASES_LATEST_URL =
+  'https://github.com/gitreceipt/gitreceipt/releases/latest' as const;
 export const PROTOCOL_V02_URL =
   'https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md' as const;
 export const MANUAL_YAML_EN_URL =
@@ -21,6 +23,11 @@ npx @gitreceipt/cli@0.2.1 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-C
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push`;
+}
+
+export function cliUpgradeCommand(locale: CardLocale, theme: ThemeName = 'receipt'): string {
+  const themeFlag = theme === 'receipt' ? '' : ` --theme=${theme}`;
+  return `npx @gitreceipt/cli@0.2.1 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''} --overwrite-workflow`;
 }
 
 export const CLI_QUICKSTART_COMMANDS = cliQuickstartCommands('en');
