@@ -240,6 +240,7 @@ corepack pnpm clean
 
 - **安全漏洞上报**：如发现验真绕过、工作流注入或 XSS 等安全问题，请按 [SECURITY.md](./SECURITY.md) 通过私密通道上报，勿直接提交公开 Issue。
 - **参与贡献**：本地开发与项目边界说明见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+- **社区交流**：早期开源分享与交流来自 [LINUX DO](https://linux.do) 社区。
 
 ## 开源协议
 

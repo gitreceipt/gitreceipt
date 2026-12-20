@@ -239,6 +239,7 @@ corepack pnpm clean
 
 - **Security:** Please report vulnerabilities privately via [SECURITY.md](./SECURITY.md) instead of opening a public issue.
 - **Contributing:** See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup and project scope guidelines.
+- **Community:** Early feedback and open-source sharing on [LINUX DO](https://linux.do).
 
 ## License
 
