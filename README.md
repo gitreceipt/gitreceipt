@@ -8,7 +8,7 @@
 
 Static light & dark GitHub Profile README cards for your merged external pull requests — zero PAT, zero `main` branch clutter, and independently verifiable offline.
 
-[Quickstart](#quickstart) · [Themes](#themes) · [Verifiable by Design](#verifiable-by-design) · [Browser Verifier](https://gitreceipt.github.io/gitreceipt/) · [Protocol v0.2](docs/protocol-v0.2.md)
+[Quickstart](#quickstart) · [Themes](#themes) · [Verification](#verification) · [Browser Verifier](https://gitreceipt.github.io/gitreceipt/) · [Protocol v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -164,7 +164,7 @@ All four themes ship paired light & dark static SVGs in English (`en`) and Simpl
 
 ---
 
-## Verifiable by Design
+## Verification
 
 Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.github.io/gitreceipt/), or export a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.0 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
 

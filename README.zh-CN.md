@@ -8,7 +8,7 @@
 
 为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验真。
 
-[快速开始](#快速开始) · [四套主题](#四套主题) · [可验证机制](#可验证不靠自吹) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
+[快速开始](#快速开始) · [四套主题](#四套主题) · [如何验真](#如何验真) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -165,7 +165,7 @@ jobs:
 
 ---
 
-## 可验证，不靠自吹
+## 如何验真
 
 每张小票背后都有一份公开签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh)纯本地核验，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 脱离 GitHub 离线复验。
 
