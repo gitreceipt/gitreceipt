@@ -366,7 +366,7 @@ const EN_COPY: UiCopy = {
     previewFromErrorBtn: (login) => `Preview @${login}'s card →`,
     modeExternal: 'External PRs',
     modeAnnual: '2026 Wrapped',
-    modeAnnualBadge: '2026',
+    modeAnnualBadge: 'NEW',
     annualPlaceholder: 'GitHub username for 2026 receipt…',
     annualBtn: 'Print 2026',
     annualTag: (login, isSample) =>
@@ -709,7 +709,7 @@ const ZH_COPY: UiCopy = {
     previewFromErrorBtn: (login) => `先 3 秒预览 @${login} 的小票 →`,
     modeExternal: '外部 PR 小票',
     modeAnnual: '2026 年度小票',
-    modeAnnualBadge: '年底',
+    modeAnnualBadge: 'NEW',
     annualPlaceholder: '输入 GitHub 用户名，3 秒打 2026 年度小票…',
     annualBtn: '生成小票',
     annualTag: (login, isSample) =>
