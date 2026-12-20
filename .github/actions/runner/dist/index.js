@@ -63603,6 +63603,13 @@ var DEFAULT_ALGORITHM_POLICY = AlgorithmPolicySchema.parse({
           bundleCommitSha: "766b99bdce95bf2b1ffe08613aee344d29cf3a1c",
           status: "active",
           untrustedFromBitcoinHeight: null
+        },
+        {
+          version: "v0.2.0",
+          commitSha: "7f456232b9bace415d5e3aba940365a9001f3d30",
+          bundleCommitSha: "385e0d3080f7d3ed0fe75ad8b2d28c68e1e0a1c5",
+          status: "active",
+          untrustedFromBitcoinHeight: null
         }
       ]
     }

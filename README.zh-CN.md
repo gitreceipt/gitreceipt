@@ -20,7 +20,7 @@
 
 </div>
 
-> **发布前状态（`v0.2 Full-Proof`）：** 官方仓库 [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt) 目前处于公开发布前的私有验证阶段；npm 发包与 GitHub Pages 静态验真页（`https://gitreceipt.github.io/gitreceipt/?lang=zh`）将在公开上线时正式启用。
+> **当前状态（`v0.2.0`）：** 官方仓库 [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt) 与零后端浏览器验真页（[`https://gitreceipt.github.io/gitreceipt/?lang=zh`](https://gitreceipt.github.io/gitreceipt/?lang=zh)）已正式公开上线。你可以直接通过下方「无 Node.js 纯网页手动配置」立即接入，npm CLI 正式发包后也可使用 `npx gitreceipt` 一键配置。
 
 GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓库的 Pull Requests，在完全隔离的孤儿分支 `gitreceipt-data` 上生成纯静态深浅双色 SVG 卡片——无需第三方在线画图服务（不会 502）、无需 Personal Access Token，也不会向 `main` 分支写入任何数据文件或污染绿格子。每次快照都带有密码学签名，可在浏览器或命令行中独立离线复验。
 
@@ -62,7 +62,7 @@ git push
 <details>
 <summary>无需本地 CLI，直接在 GitHub 网页端复制配置</summary>
 
-1. 在你的 `<login>/<login>` 个人主页仓库中新建 `.github/workflows/gitreceipt.yml`（将 `<pinned-40-char-sha>` 替换为 [GitHub Releases](https://github.com/gitreceipt/gitreceipt/releases) 中发布的 `v0.2.0` 完整 40 位提交 SHA）：
+1. 在你的 `<login>/<login>` 个人主页仓库中新建 `.github/workflows/gitreceipt.yml`（已锁定到官方 [`v0.2.0`](https://github.com/gitreceipt/gitreceipt/releases/tag/v0.2.0) 发布提交 SHA）：
 
 ```yaml
 name: GitReceipt Sync
@@ -82,7 +82,7 @@ permissions:
 jobs:
   sync:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
+    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@7f456232b9bace415d5e3aba940365a9001f3d30 # v0.2.0
     with:
       theme: receipt
       locale: zh-CN
@@ -140,7 +140,7 @@ jobs:
 ```yaml
 jobs:
   sync:
-    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
+    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@7f456232b9bace415d5e3aba940365a9001f3d30 # v0.2.0
     with:
       theme: receipt # receipt（默认）| github | emission | rail
       locale: zh-CN

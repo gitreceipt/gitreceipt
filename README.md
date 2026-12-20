@@ -20,7 +20,7 @@ Static light & dark GitHub Profile README cards for your merged external pull re
 
 </div>
 
-> **Pre-Launch Status (`v0.2 Full-Proof`):** Canonical repository [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt) is currently private during final pre-launch verification; npm publishing and GitHub Pages (`https://gitreceipt.github.io/gitreceipt/`) activate upon public launch.
+> **Release Status (`v0.2.0`):** Canonical repository [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt) and the zero-backend browser verifier ([`https://gitreceipt.github.io/gitreceipt/`](https://gitreceipt.github.io/gitreceipt/)) are live. Use the copy-paste Manual YAML setup below immediately, or install via CLI once `gitreceipt` is published to npm.
 
 GitReceipt generates self-contained light/dark SVG cards for your GitHub Profile README from your merged public external pull requests. Everything lives on an isolated orphan branch (`gitreceipt-data`) powered by a scheduled GitHub Action — no dynamic stats server to 502, no Personal Access Tokens, and zero commits touching `main`. Every snapshot is cryptographically signed and verifiable right in your browser or offline via CLI.
 
@@ -62,7 +62,7 @@ Pushing `.github/workflows/gitreceipt.yml` to the default branch immediately tri
 <details>
 <summary>Copy-paste setup directly in the GitHub web UI (no local CLI required)</summary>
 
-1. In your `<login>/<login>` repository, create `.github/workflows/gitreceipt.yml` (replace `<pinned-40-char-sha>` with the published `v0.2.0` release commit SHA from [GitHub Releases](https://github.com/gitreceipt/gitreceipt/releases)):
+1. In your `<login>/<login>` repository, create `.github/workflows/gitreceipt.yml` (pinned to the published [`v0.2.0`](https://github.com/gitreceipt/gitreceipt/releases/tag/v0.2.0) release commit SHA):
 
 ```yaml
 name: GitReceipt Sync
@@ -82,7 +82,7 @@ permissions:
 jobs:
   sync:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
+    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@7f456232b9bace415d5e3aba940365a9001f3d30 # v0.2.0
     with:
       theme: receipt
       include_stats_only: false
@@ -139,7 +139,7 @@ Every theme ships paired light and dark static SVGs tuned for GitHub's `#ffffff`
 ```yaml
 jobs:
   sync:
-    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@<pinned-40-char-sha> # v0.2.0
+    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@7f456232b9bace415d5e3aba940365a9001f3d30 # v0.2.0
     with:
       theme: receipt # receipt (default) | github | emission | rail
 ```
