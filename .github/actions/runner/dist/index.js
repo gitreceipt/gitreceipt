@@ -64309,6 +64309,8 @@ var en = {
   backfilling: "Backfilling",
   attested: "Attested",
   collected: "P0 Collected",
+  preview: "Unsigned preview",
+  previewCode: "PREVIEW",
   head: "Head",
   anchoring: "anchoring",
   receipts: "GPG receipts",
@@ -64331,7 +64333,8 @@ var en = {
     origin: "WEB-FLOW RECEIPTS",
     notAttested: "NOT ATTESTED",
     medianOpen: "MEDIAN MERGE · OPEN",
-    snapshot: "OFFLINE VERIFIABLE SNAPSHOT"
+    snapshot: "OFFLINE VERIFIABLE SNAPSHOT",
+    previewSnapshot: "LIVE UNSIGNED PREVIEW"
   },
   rail: {
     median: "Median",
@@ -64354,6 +64357,8 @@ var zhCN = {
   backfilling: "补采中",
   attested: "已签名",
   collected: "P0 已采集",
+  preview: "未签名预览",
+  previewCode: "PREVIEW",
   head: "账本头",
   anchoring: "锚定中",
   receipts: "GPG 回执",
@@ -64376,7 +64381,8 @@ var zhCN = {
     origin: "GitHub 提交回执",
     notAttested: "仅供参考",
     medianOpen: "合并耗时中位数 · 未关闭",
-    snapshot: "可离线验证的快照"
+    snapshot: "可离线验证的快照",
+    previewSnapshot: "实时未签名预览 · 非正式凭证"
   },
   rail: {
     median: "耗时中位数",
@@ -64749,7 +64755,7 @@ function renderEmission(ctx) {
   const receiptSegment = ctx.originReceiptCount > 0 ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : ` · ${formatInt(ctx.originReceiptCount)} GPG` : "";
   const footerLeft = `${ctx.syncStatusText}${receiptSegment}`;
   const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
-  const footerRightBase = ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
+  const footerRightBase = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
     `<line x1="24" y1="${footerY}" x2="756" y2="${footerY}" stroke="${p.divider}" stroke-width="1"/>`
@@ -64919,8 +64925,8 @@ function renderGithub(ctx) {
   const footerY = cursorY;
   const totalHeight = footerY + 36;
   const receiptSegment = ctx.originReceiptCount > 0 ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : ` · ${formatInt(ctx.originReceiptCount)} GPG` : "";
-  const footerLeft = `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
-  const modeLabel = ctx.isAttested ? labels.attested : labels.collected;
+  const footerLeft = ctx.isPreview ? `${ctx.syncStatusText} · gitreceipt.org` : `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
+  const modeLabel = ctx.isPreview ? labels.preview : ctx.isAttested ? labels.attested : labels.collected;
   const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
   const footerRightBase = ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${modeLabel} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : modeLabel;
   const footerRight = `${footerRightBase}${anchorSegment}`;
@@ -65139,7 +65145,7 @@ function renderRail(ctx) {
     footerBaselineY += 17;
   }
   const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · BTC #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
-  const footerRightBase = ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
+  const footerRightBase = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
   parts.push(
     `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${labels.rail.footer}</text>`
@@ -65371,7 +65377,7 @@ function renderReceipt(ctx) {
   const safeLogin = formatSafeText(ctx.loginRaw, 22);
   const syncLabel = ctx.isBackfilling ? labels.receipt.status : labels.synced.toUpperCase();
   const syncValue = ctx.isBackfilling ? ctx.syncStatusText : ctx.syncDate;
-  const attestationLabel = ctx.isAttested ? ctx.headSeq !== null ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}` : `SIGSTORE ${labels.attested.toUpperCase()}` : labels.collected.toUpperCase();
+  const attestationLabel = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}` : `SIGSTORE ${labels.attested.toUpperCase()}` : labels.collected.toUpperCase();
   const attestationColor = ctx.isAttested ? p.stamp : p.secondary;
   parts.push(
     `<text x="${PAD_X}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.contributor}</text>`
@@ -65542,13 +65548,14 @@ function renderReceipt(ctx) {
   );
   const effectiveCode = ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? ctx.headDigestPrefix : fallbackDigest;
   const formattedCode = formatCodeDisplay(effectiveCode);
-  const snapshotSuffix = ctx.headSeq !== null ? `HEAD-${String(ctx.headSeq).padStart(3, "0")}` : ctx.isAttested ? labels.attested.toUpperCase() : locale === "zh-CN" ? "P0 快照" : "P0-SNAPSHOT";
+  const snapshotSuffix = ctx.isPreview ? labels.previewCode : ctx.headSeq !== null ? `HEAD-${String(ctx.headSeq).padStart(3, "0")}` : ctx.isAttested ? labels.attested.toUpperCase() : locale === "zh-CN" ? "P0 快照" : "P0-SNAPSHOT";
   const barcodeCaption = `${formattedCode} · ${snapshotSuffix}`;
+  const snapshotHeading = ctx.isPreview ? labels.receipt.previewSnapshot : labels.receipt.snapshot;
   parts.push(
     `<line x1="${PAD_X}" y1="${perfY}" x2="${RIGHT_X}" y2="${perfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
   );
   parts.push(
-    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">${labels.receipt.snapshot}</text>`
+    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">${snapshotHeading}</text>`
   );
   parts.push(renderBarcode(effectiveCode, perfY + 24, p.ink));
   parts.push(
@@ -65670,11 +65677,12 @@ function prepareContext(input2, mode, appliedFilters) {
   const backfillProcessed = manifest.syncState.backfillProgress.processed;
   const backfillDiscovered = manifest.syncState.backfillProgress.discovered;
   const syncStatusText = isBackfilling ? `${labels.backfilling} ${formatInt(backfillProcessed)}/${formatInt(backfillDiscovered)}` : `${labels.synced} ${syncDate}`;
-  const isAttested = manifest.attestationMode === "p1-attested";
-  const headDigestPrefix = headMeta !== null && headMeta !== void 0 ? Array.from(sanitizeText(headMeta.headDigestPrefix)).slice(0, 8).join("") : null;
-  const headSeq = headMeta !== null && headMeta !== void 0 && Number.isFinite(headMeta.headSeq) ? Math.trunc(headMeta.headSeq) : null;
-  const { anchorStatus, bitcoinBlockHeight } = resolveAnchorState(input2);
-  const originReceiptCount = resolveOriginReceiptCount(input2, appliedFilters);
+  const isPreview = input2.preview === true;
+  const isAttested = !isPreview && manifest.attestationMode === "p1-attested";
+  const headDigestPrefix = !isPreview && headMeta !== null && headMeta !== void 0 ? Array.from(sanitizeText(headMeta.headDigestPrefix)).slice(0, 8).join("") : null;
+  const headSeq = !isPreview && headMeta !== null && headMeta !== void 0 && Number.isFinite(headMeta.headSeq) ? Math.trunc(headMeta.headSeq) : null;
+  const { anchorStatus, bitcoinBlockHeight } = isPreview ? { anchorStatus: "none", bitcoinBlockHeight: null } : resolveAnchorState(input2);
+  const originReceiptCount = isPreview ? 0 : resolveOriginReceiptCount(input2, appliedFilters);
   const health = computeRepoHealthSummary(appliedFilters.filteredEntries);
   const topRepos = aggregateTopRepos(
     appliedFilters.filteredEntries,
@@ -65694,7 +65702,7 @@ function prepareContext(input2, mode, appliedFilters) {
     isBackfilling,
     backfillProcessed,
     backfillDiscovered,
-    attestationMode: manifest.attestationMode,
+    attestationMode: isPreview ? "unsigned-preview" : manifest.attestationMode,
     headSeq,
     headDigestPrefix,
     anchorStatus,
@@ -65714,6 +65722,7 @@ function prepareContext(input2, mode, appliedFilters) {
     syncStatusText,
     attestationMode: manifest.attestationMode,
     isAttested,
+    isPreview,
     headSeq,
     headDigestPrefix,
     anchorStatus,
