@@ -581,6 +581,82 @@ button:disabled {
   flex-direction: column;
 }
 
+.specimen-mode-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--divider);
+}
+
+.specimen-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.specimen-mode-btn + .specimen-mode-btn {
+  border-left: 1px solid var(--divider);
+}
+
+.specimen-mode-btn:hover {
+  color: var(--ink);
+  background: var(--bg-hover);
+}
+
+.specimen-mode-btn[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--bg-canvas);
+  border-bottom-color: var(--status-fail);
+}
+
+.specimen-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--status-fail-border);
+  background: var(--status-fail-bg);
+  color: var(--status-fail);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.specimen-bar-annual {
+  padding: 9px 12px;
+}
+
+.specimen-annual-label {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.specimen-action-btn.is-annual-bridge {
+  border-color: var(--status-fail-border);
+  background: var(--status-fail-bg);
+  color: var(--status-fail);
+  font-weight: 600;
+}
+
+.specimen-action-btn.is-annual-bridge:hover {
+  filter: brightness(0.97);
+}
+
 .specimen-preview-bar {
   padding: 9px 10px;
   background: var(--bg-canvas);

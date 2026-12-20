@@ -63,6 +63,14 @@ export function parseUrlPreviewParam(search: string): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+export function parseUrlWrappedParam(search: string): boolean {
+  const params = new URLSearchParams(search);
+  const raw = params.get('wrapped');
+  if (!raw) return false;
+  const normalized = raw.trim().toLowerCase();
+  return normalized === '2026' || normalized === '1' || normalized === 'true';
+}
+
 export function buildRawSnapshotUrls(login: string): {
   readonly base: string;
   readonly snapshotBundle: string;

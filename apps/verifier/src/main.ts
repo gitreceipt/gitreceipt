@@ -3,8 +3,18 @@ import './styles/app.css';
 
 import type { ThemeName } from '@gitreceipt/protocol';
 
+import {
+  ANNUAL_RECEIPT_YEAR,
+  fetchAnnualReceipt,
+  renderAnnualReceiptSvg,
+  SAMPLE_ANNUAL_RECEIPT,
+} from './lib/annual-receipt.js';
 import { checkLocalDiffBytes } from './lib/diff-verify.js';
-import { parseUrlPreviewParam, parseUrlUserParam } from './lib/format.js';
+import {
+  parseUrlPreviewParam,
+  parseUrlUserParam,
+  parseUrlWrappedParam,
+} from './lib/format.js';
 import {
   getCopy,
   LANG_STORAGE_KEY,
@@ -30,6 +40,7 @@ import {
   renderApp,
   renderRecordResults,
   type AppState,
+  type PreviewMode,
   type QuickstartTrack,
   type RecordFilterMode,
   type ThemeMode,
@@ -83,6 +94,10 @@ function readUrlPreviewParam(): string | null {
   return parseUrlPreviewParam(window.location.search);
 }
 
+function readUrlWrappedParam(): boolean {
+  return parseUrlWrappedParam(window.location.search);
+}
+
 function updateUrlParam(key: string, value: string | null): void {
   try {
     const url = new URL(window.location.href);
@@ -115,10 +130,14 @@ let state: AppState = {
   offline: readInitialOffline(),
   activeTrack: 'agent',
   specimenTheme: 'receipt',
+  previewMode: readUrlWrappedParam() ? 'annual' : 'external',
   previewLoginInput: readUrlPreviewParam() ?? '',
   previewLoading: false,
   previewError: null,
   previewData: null,
+  annualLoading: false,
+  annualError: null,
+  annualData: null,
   loginInput: readUrlUserParam() ?? '',
   status: 'idle',
   loadingMessage: '',
@@ -161,6 +180,7 @@ function setState(patch: Partial<AppState>, preserveFocusId?: string): void {
 
 let activeRequest: AbortController | null = null;
 let previewRequest: AbortController | null = null;
+let annualRequest: AbortController | null = null;
 const diffRequests = new Map<string, symbol>();
 
 function beginRequest(): AbortSignal {
@@ -174,6 +194,12 @@ function beginPreviewRequest(): AbortSignal {
   previewRequest?.abort();
   previewRequest = new AbortController();
   return previewRequest.signal;
+}
+
+function beginAnnualRequest(): AbortSignal {
+  annualRequest?.abort();
+  annualRequest = new AbortController();
+  return annualRequest.signal;
 }
 
 function downloadBlob(blob: Blob, filename: string): void {
@@ -251,6 +277,81 @@ async function downloadPreviewCard(format: 'png' | 'svg'): Promise<void> {
           : 'PNG export failed in this browser. Try downloading the SVG instead.',
     });
   }
+}
+
+async function loadAnnualReceipt(rawLogin: string): Promise<void> {
+  const signal = beginAnnualRequest();
+  const login = rawLogin.trim().replace(/^@/, '');
+  if (!login) {
+    setState({
+      previewMode: 'annual',
+      annualError:
+        state.locale === 'zh-CN'
+          ? '请输入要生成 2026 年度小票的 GitHub 用户名。'
+          : 'Enter a GitHub username to print a 2026 receipt.',
+    });
+    return;
+  }
+
+  setState({
+    previewMode: 'annual',
+    specimenZoomMode: null,
+    previewLoginInput: login,
+    annualLoading: true,
+    annualError: null,
+  });
+
+  try {
+    const data = await fetchAnnualReceipt(login, fetch, signal);
+    if (signal.aborted) return;
+    updateUrlParam('wrapped', String(ANNUAL_RECEIPT_YEAR));
+    updateUrlParam('preview', data.login);
+    setState({
+      previewMode: 'annual',
+      previewLoginInput: data.login,
+      annualLoading: false,
+      annualError: null,
+      annualData: data,
+    });
+  } catch (err) {
+    if (signal.aborted) return;
+    setState({
+      annualLoading: false,
+      annualError: formatLivePreviewError(err, state.locale),
+    });
+  }
+}
+
+async function downloadAnnualCard(format: 'png' | 'svg'): Promise<void> {
+  const annual = state.annualData ?? SAMPLE_ANNUAL_RECEIPT;
+  const svgMarkup = renderAnnualReceiptSvg(annual, state.theme, state.locale);
+  const baseName = `gitreceipt-${annual.year}-${annual.login}-${state.theme}`;
+
+  if (format === 'svg') {
+    downloadBlob(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }), `${baseName}.svg`);
+    return;
+  }
+
+  try {
+    const pngBlob = await renderSvgToPngBlob(svgMarkup, state.theme);
+    downloadBlob(pngBlob, `${baseName}.png`);
+  } catch {
+    setState({
+      annualError:
+        state.locale === 'zh-CN'
+          ? '当前浏览器不支持 PNG 导出，请改用「下载 SVG」。'
+          : 'PNG export failed in this browser. Try downloading the SVG instead.',
+    });
+  }
+}
+
+function buildAnnualShareUrl(login: string): string {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('u');
+  url.searchParams.set('wrapped', String(ANNUAL_RECEIPT_YEAR));
+  url.searchParams.set('preview', login);
+  url.searchParams.set('lang', state.locale === 'zh-CN' ? 'zh' : 'en');
+  return url.toString();
 }
 
 async function verifyArtifact(artifact: LoadedArtifact, signal = beginRequest()): Promise<void> {
@@ -336,6 +437,7 @@ async function loadFromGitHubLogin(rawLogin: string): Promise<void> {
     const artifact = await fetchGitHubSnapshot(login, fetch, signal);
     if (signal.aborted) return;
     updateUrlParam('preview', null);
+    updateUrlParam('wrapped', null);
     updateUrlParam('u', login);
     await verifyArtifact(artifact, signal);
   } catch (err) {
@@ -589,6 +691,34 @@ appRoot.addEventListener('click', (event) => {
       void loadLivePreview(login);
       break;
     }
+    case 'set-preview-mode': {
+      const nextMode = target.dataset['mode'] as PreviewMode | undefined;
+      if (!nextMode || nextMode === (state.previewMode ?? 'external')) return;
+      updateUrlParam('wrapped', nextMode === 'annual' ? String(ANNUAL_RECEIPT_YEAR) : null);
+      setState({ previewMode: nextMode, specimenZoomMode: null });
+      if (
+        nextMode === 'annual' &&
+        state.previewData?.login &&
+        state.annualData?.login.toLowerCase() !== state.previewData.login.toLowerCase()
+      ) {
+        void loadAnnualReceipt(state.previewData.login);
+      } else if (
+        nextMode === 'external' &&
+        state.annualData &&
+        !state.annualData.isSample &&
+        state.previewData?.login.toLowerCase() !== state.annualData.login.toLowerCase()
+      ) {
+        void loadLivePreview(state.annualData.login);
+      }
+      break;
+    }
+    case 'switch-to-annual': {
+      const login = target.dataset['login'] ?? state.previewData?.login;
+      updateUrlParam('wrapped', String(ANNUAL_RECEIPT_YEAR));
+      setState({ previewMode: 'annual', specimenZoomMode: null });
+      if (login) void loadAnnualReceipt(login);
+      break;
+    }
     case 'reset-preview': {
       previewRequest?.abort();
       updateUrlParam('preview', null);
@@ -601,6 +731,17 @@ appRoot.addEventListener('click', (event) => {
       });
       break;
     }
+    case 'reset-annual': {
+      annualRequest?.abort();
+      updateUrlParam('preview', null);
+      setState({
+        previewLoginInput: '',
+        annualLoading: false,
+        annualError: null,
+        annualData: null,
+      });
+      break;
+    }
     case 'download-preview-png': {
       void downloadPreviewCard('png');
       break;
@@ -609,8 +750,25 @@ appRoot.addEventListener('click', (event) => {
       void downloadPreviewCard('svg');
       break;
     }
+    case 'download-annual-png': {
+      void downloadAnnualCard('png');
+      break;
+    }
+    case 'download-annual-svg': {
+      void downloadAnnualCard('svg');
+      break;
+    }
+    case 'copy-annual-share': {
+      const login = state.annualData?.login;
+      if (login && !state.annualData?.isSample) {
+        void copyWithFeedback('annual-share', buildAnnualShareUrl(login));
+      }
+      break;
+    }
     case 'verify-preview-user': {
-      const login = target.dataset['login'] ?? state.previewData?.login;
+      const login =
+        target.dataset['login'] ??
+        (state.previewMode === 'annual' ? state.annualData?.login : state.previewData?.login);
       if (login) void loadFromGitHubLogin(login);
       break;
     }
@@ -751,7 +909,11 @@ appRoot.addEventListener('submit', (event) => {
   const login = String(data.get('login') ?? '').trim();
 
   if (kind === 'live-preview') {
-    void loadLivePreview(login);
+    if ((state.previewMode ?? 'external') === 'annual') {
+      void loadAnnualReceipt(login);
+    } else {
+      void loadLivePreview(login);
+    }
     return;
   }
 
@@ -899,7 +1061,7 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-// Initial render + automatic `?u=<login>` or `?preview=<login>` deep-link
+// Initial render + automatic `?u=<login>`, `?wrapped=2026&preview=<login>`, or `?preview=<login>` deep-link
 appRoot.innerHTML = renderApp(state);
 const initialUser = readUrlUserParam();
 if (initialUser) {
@@ -907,6 +1069,10 @@ if (initialUser) {
 } else {
   const initialPreview = readUrlPreviewParam();
   if (initialPreview) {
-    void loadLivePreview(initialPreview);
+    if (state.previewMode === 'annual') {
+      void loadAnnualReceipt(initialPreview);
+    } else {
+      void loadLivePreview(initialPreview);
+    }
   }
 }

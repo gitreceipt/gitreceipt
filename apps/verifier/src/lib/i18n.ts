@@ -110,6 +110,18 @@ export interface UiCopy {
     readonly previewPartialMetaNote: string;
     readonly previewHintNote: string;
     readonly previewFromErrorBtn: (login: string) => string;
+    readonly modeExternal: string;
+    readonly modeAnnual: string;
+    readonly modeAnnualBadge: string;
+    readonly annualPlaceholder: string;
+    readonly annualBtn: string;
+    readonly annualTag: (login: string, isSample?: boolean) => string;
+    readonly annualCopyLink: string;
+    readonly annualHintNote: string;
+    readonly annualSampleNote: string;
+    readonly switchToAnnualBtn: (login: string) => string;
+    readonly annualFooterLeft: string;
+    readonly annualFooterCaption: string;
   };
   readonly workbench: {
     readonly title: string;
@@ -352,6 +364,21 @@ const EN_COPY: UiCopy = {
     previewHintNote:
       'Unsigned live preview · Install on the left for daily sync & cryptographic proof.',
     previewFromErrorBtn: (login) => `Preview @${login}'s card →`,
+    modeExternal: 'External PRs',
+    modeAnnual: '2026 Wrapped',
+    modeAnnualBadge: '2026',
+    annualPlaceholder: 'GitHub username for 2026 receipt…',
+    annualBtn: 'Print 2026',
+    annualTag: (login, isSample) =>
+      isSample ? '2026 Sample · Live SVG' : `2026 Preview · @${login}`,
+    annualCopyLink: 'Copy link',
+    annualHintNote:
+      'Based on public 2026 GitHub activity · Have external PRs? Install the signed badge on the left.',
+    annualSampleNote:
+      'Enter any GitHub username above to print your own 2026 receipt & save PNG.',
+    switchToAnnualBtn: (login) => `Print @${login}'s 2026 receipt →`,
+    annualFooterLeft: 'mode: 2026-wrapped',
+    annualFooterCaption: '348px · light & dark · PNG ready',
   },
   workbench: {
     title: 'Verify a receipt',
@@ -680,6 +707,21 @@ const ZH_COPY: UiCopy = {
       '当前网络受 GitHub 匿名接口限流，部分仓库星标暂未加载 · 按左侧安装正式版可完整采集并签名。',
     previewHintNote: '当前为实时未签名预览 · 按左侧 30 秒接入正式自动更新与防伪签名。',
     previewFromErrorBtn: (login) => `先 3 秒预览 @${login} 的小票 →`,
+    modeExternal: '外部 PR 小票',
+    modeAnnual: '2026 年度小票',
+    modeAnnualBadge: '年底',
+    annualPlaceholder: '输入 GitHub 用户名，3 秒打 2026 年度小票…',
+    annualBtn: '生成小票',
+    annualTag: (login, isSample) =>
+      isSample ? '2026 年度示例 · 实时 SVG' : `2026 年度小票 · @${login}`,
+    annualCopyLink: '复制链接',
+    annualHintNote:
+      '基于 2026 年公开 GitHub 数据实时生成 · 有外部开源 PR 可按左侧安装正式防伪版。',
+    annualSampleNote:
+      '在上方输入任意 GitHub 用户名，3 秒生成你的 2026 年度小票并保存高清 PNG。',
+    switchToAnnualBtn: (login) => `生成 @${login} 的 2026 年度小票 →`,
+    annualFooterLeft: 'mode: 2026-wrapped',
+    annualFooterCaption: '348px · 深浅双色 · 支持保存 PNG',
   },
   workbench: {
     title: '在线验证',

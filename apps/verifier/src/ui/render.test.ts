@@ -409,4 +409,88 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(notFoundHtml).toContain('data-action="preview-from-error"');
     expect(notFoundHtml).toContain('先 3 秒预览 @alice 的小票 →');
   });
+
+  it('renders 2026 annual receipt mode, share link, and 0-PR fallback CTA', () => {
+    const sampleAnnualHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        previewMode: 'annual',
+      }),
+    );
+    expect(sampleAnnualHtml).toContain('data-action="set-preview-mode"');
+    expect(sampleAnnualHtml).toContain('2026 年度小票');
+    expect(sampleAnnualHtml).toContain('2026 年度 GITHUB 开发凭条');
+    expect(sampleAnnualHtml).toContain('data-action="download-annual-png"');
+    expect(sampleAnnualHtml).not.toContain('data-action="copy-annual-share"');
+    expect(sampleAnnualHtml).not.toContain('★');
+
+    const userAnnualHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        previewMode: 'annual',
+        previewLoginInput: 'MiohalationM',
+        annualData: {
+          login: 'MiohalationM',
+          year: 2026,
+          fetchedAt: '2026-12-20T00:00:00.000Z',
+          scopeEndDate: '2026-12-20',
+          publicReposTotal: 9,
+          activeReposCount: 9,
+          createdReposCount: 4,
+          totalStars: 28,
+          totalForks: 3,
+          commitsCount: 243,
+          mergedPrsCount: 7,
+          externalMergedPrsCount: 3,
+          topLanguages: [
+            { name: 'Swift', count: 3 },
+            { name: 'Go', count: 2 },
+          ],
+          topRepos: [
+            {
+              fullName: 'MiohalationM/BiliArknights-IPA-Patcher',
+              name: 'BiliArknights-IPA-Patcher',
+              language: 'Swift',
+              stars: 24,
+              activeInYear: true,
+            },
+          ],
+          hasVerifiedSnapshot: true,
+        },
+      }),
+    );
+    expect(userAnnualHtml).toContain('@MiohalationM');
+    expect(userAnnualHtml).toContain('243');
+    expect(userAnnualHtml).toContain('BiliArknights-IPA-Patcher');
+    expect(userAnnualHtml).toContain('data-action="copy-annual-share"');
+    expect(userAnnualHtml).toContain('data-action="verify-preview-user"');
+    expect(userAnnualHtml).toContain('data-action="reset-annual"');
+    expect(userAnnualHtml).not.toContain('SIGSTORE');
+
+    const sample = buildSampleSnapshotArtifact();
+    if (sample.kind !== 'snapshot') throw new Error('Expected snapshot');
+    const zeroExternalHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        previewMode: 'external',
+        previewData: {
+          login: 'solo-dev',
+          fetchedAt: '2026-12-20T00:00:00.000Z',
+          totalCount: 0,
+          sampledCount: 0,
+          truncated: false,
+          repoMetaPartial: false,
+          hasVerifiedSnapshot: false,
+          manifest: {
+            ...sample.raw.manifest,
+            attestationMode: 'p0-collected',
+            contributor: { userId: 7, login: 'solo-dev' },
+          },
+          index: [],
+        },
+      }),
+    );
+    expect(zeroExternalHtml).toContain('data-action="switch-to-annual"');
+    expect(zeroExternalHtml).toContain('生成 @solo-dev 的 2026 年度小票 →');
+  });
 });

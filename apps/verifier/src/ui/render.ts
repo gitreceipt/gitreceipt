@@ -1,5 +1,10 @@
 import type { ThemeName } from '@gitreceipt/protocol';
 
+import {
+  renderAnnualReceiptSvg,
+  SAMPLE_ANNUAL_RECEIPT,
+  type AnnualReceiptData,
+} from '../lib/annual-receipt.js';
 import { renderBarcodeSvg, renderSawtoothEdgeSvg, formatSnapshotCode } from '../lib/barcode.js';
 import type { LocalDiffCheckEntry } from '../lib/diff-verify.js';
 import {
@@ -56,6 +61,7 @@ import type {
 export type ThemeMode = 'light' | 'dark';
 export type RecordFilterMode = 'all' | 'receipt' | 'archived' | 'gone';
 export type QuickstartTrack = 'cli' | 'agent';
+export type PreviewMode = 'external' | 'annual';
 
 export interface AppState {
   readonly locale: Locale;
@@ -66,10 +72,14 @@ export interface AppState {
   readonly cliUpgradeDetailsOpen?: boolean;
   readonly specimenTheme: ThemeName;
   readonly specimenZoomMode?: ThemeMode | null;
+  readonly previewMode?: PreviewMode | undefined;
   readonly previewLoginInput?: string | undefined;
   readonly previewLoading?: boolean | undefined;
   readonly previewError?: string | null | undefined;
   readonly previewData?: LivePreviewData | null | undefined;
+  readonly annualLoading?: boolean | undefined;
+  readonly annualError?: string | null | undefined;
+  readonly annualData?: AnnualReceiptData | null | undefined;
   readonly loginInput: string;
   readonly status: 'idle' | 'loading' | 'verifying' | 'ready';
   readonly loadingMessage: string;
@@ -515,6 +525,132 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
 }
 
 function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
+  const mode: PreviewMode = state.previewMode ?? 'external';
+  const isAnnual = mode === 'annual';
+  const isZh = state.locale === 'zh-CN';
+  const isBusy = isAnnual ? state.annualLoading === true : state.previewLoading === true;
+  const activeError = isAnnual ? state.annualError : state.previewError;
+
+  const modeBar = `
+    <div class="specimen-mode-bar" role="group" aria-label="${isZh ? '小票类型切换' : 'Receipt preview mode'}">
+      <button
+        type="button"
+        class="specimen-mode-btn"
+        data-action="set-preview-mode"
+        data-mode="external"
+        aria-pressed="${!isAnnual ? 'true' : 'false'}"
+      >
+        <span>${escapeHtml(copy.hero.modeExternal)}</span>
+      </button>
+      <button
+        type="button"
+        class="specimen-mode-btn"
+        data-action="set-preview-mode"
+        data-mode="annual"
+        aria-pressed="${isAnnual ? 'true' : 'false'}"
+      >
+        <span>${escapeHtml(copy.hero.modeAnnual)}</span>
+        <span class="specimen-mode-badge">${escapeHtml(copy.hero.modeAnnualBadge)}</span>
+      </button>
+    </div>
+  `;
+
+  const previewFormBar = `
+    <div class="specimen-preview-bar">
+      <form class="specimen-preview-form" data-form="live-preview">
+        <label class="sr-only" for="preview-login-input">${escapeHtml(isAnnual ? copy.hero.annualPlaceholder : copy.hero.previewPlaceholder)}</label>
+        <div class="specimen-preview-field">
+          <span class="handle-prefix" aria-hidden="true">@</span>
+          <input
+            id="preview-login-input"
+            class="specimen-preview-input"
+            type="text"
+            name="login"
+            value="${escapeHtml(state.previewLoginInput ?? '')}"
+            placeholder="${escapeHtml(isAnnual ? copy.hero.annualPlaceholder : copy.hero.previewPlaceholder)}"
+            autocomplete="username"
+            spellcheck="false"
+            ${isBusy ? 'disabled' : ''}
+          />
+        </div>
+        <button type="submit" class="specimen-preview-btn" ${isBusy ? 'disabled' : ''}>
+          ${
+            isBusy
+              ? `${icon('spinner', '', 13)} ${escapeHtml(copy.hero.previewLoadingBtn)}`
+              : escapeHtml(isAnnual ? copy.hero.annualBtn : copy.hero.previewBtn)
+          }
+        </button>
+      </form>
+      ${
+        activeError
+          ? `<p class="specimen-preview-error" role="alert">${escapeHtml(activeError)}</p>`
+          : ''
+      }
+    </div>
+  `;
+
+  if (isAnnual) {
+    const annual = state.annualData ?? SAMPLE_ANNUAL_RECEIPT;
+    const isSample = annual.isSample === true;
+    const annualSvg = renderAnnualReceiptSvg(annual, state.theme, state.locale);
+    const copiedShare = state.copiedKey === 'annual-share';
+
+    return `
+      <div class="specimen-box" aria-label="${isZh ? '2026 年度 GitHub 小票预览' : '2026 GitHub Year-in-Review receipt preview'}">
+        ${modeBar}
+        ${previewFormBar}
+        <div class="specimen-bar specimen-bar-annual">
+          <span class="specimen-annual-label">${escapeHtml(isZh ? '2026 年度热敏凭条' : '2026 Annual Thermal Receipt')}</span>
+          <span class="specimen-live-tag${isSample ? '' : ' is-preview'}">${escapeHtml(copy.hero.annualTag(annual.login, isSample))}</span>
+        </div>
+        <div id="specimen-panel" class="specimen-stage">
+          <div class="specimen-svg-host">
+            ${annualSvg}
+          </div>
+        </div>
+        <div class="specimen-preview-actions">
+          <p class="specimen-preview-note">${escapeHtml(isSample ? copy.hero.annualSampleNote : copy.hero.annualHintNote)}</p>
+          <div class="specimen-preview-btns">
+            <button type="button" class="btn-secondary specimen-action-btn" data-action="download-annual-png">
+              ${icon('download', '', 13)}
+              <span>${escapeHtml(copy.hero.previewSavePng)}</span>
+            </button>
+            <button type="button" class="btn-secondary specimen-action-btn" data-action="download-annual-svg">
+              <span>${escapeHtml(copy.hero.previewSaveSvg)}</span>
+            </button>
+            ${
+              !isSample
+                ? `<button type="button" class="btn-secondary specimen-action-btn" data-action="copy-annual-share">
+                    ${icon(copiedShare ? 'check' : 'copy', '', 12)}
+                    <span>${escapeHtml(copiedShare ? copy.hero.copiedLabel : copy.hero.annualCopyLink)}</span>
+                  </button>`
+                : ''
+            }
+            ${
+              !isSample && annual.hasVerifiedSnapshot
+                ? `<button type="button" class="btn-secondary specimen-action-btn is-verified" data-action="verify-preview-user" data-login="${escapeHtml(annual.login)}">
+                    ${icon('check-circle', '', 13)}
+                    <span>${escapeHtml(copy.hero.previewOpenVerifiedBtn)}</span>
+                  </button>`
+                : ''
+            }
+            ${
+              !isSample
+                ? `<button type="button" class="specimen-reset-link" data-action="reset-annual">
+                    ${escapeHtml(copy.hero.previewResetBtn)}
+                  </button>`
+                : ''
+            }
+          </div>
+        </div>
+        <div class="specimen-footer">
+          <span>${escapeHtml(copy.hero.annualFooterLeft)}</span>
+          <span>${escapeHtml(copy.hero.annualFooterCaption)}</span>
+        </div>
+      </div>
+    `;
+  }
+
   const preview = state.previewData ?? null;
   const rendered = preview
     ? renderLivePreviewCards(preview, state.specimenTheme, state.locale)
@@ -523,11 +659,9 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
   const activeMeta =
     THEME_SPECIMENS.find((m) => m.theme === state.specimenTheme) ?? THEME_SPECIMENS[0]!;
   const isWide = activeMeta.widthHint === 'wide';
-  const isZh = state.locale === 'zh-CN';
-  const isPreviewBusy = state.previewLoading === true;
   const pairedModes: readonly ThemeMode[] = state.theme === 'dark' ? ['dark', 'light'] : ['light', 'dark'];
-  const modeLabel = (mode: ThemeMode): string =>
-    isZh ? (mode === 'dark' ? '深色' : '浅色') : mode === 'dark' ? 'Dark' : 'Light';
+  const modeLabel = (m: ThemeMode): string =>
+    isZh ? (m === 'dark' ? '深色' : '浅色') : m === 'dark' ? 'Dark' : 'Light';
 
   const previewNote = preview
     ? preview.sampledCount === 0
@@ -541,33 +675,8 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
 
   return `
     <div class="specimen-box" aria-label="${isZh ? '交互式 SVG 卡片预览' : 'Interactive static SVG theme specimen'}">
-      <div class="specimen-preview-bar">
-        <form class="specimen-preview-form" data-form="live-preview">
-          <label class="sr-only" for="preview-login-input">${escapeHtml(copy.hero.previewPlaceholder)}</label>
-          <div class="specimen-preview-field">
-            <span class="handle-prefix" aria-hidden="true">@</span>
-            <input
-              id="preview-login-input"
-              class="specimen-preview-input"
-              type="text"
-              name="login"
-              value="${escapeHtml(state.previewLoginInput ?? '')}"
-              placeholder="${escapeHtml(copy.hero.previewPlaceholder)}"
-              autocomplete="username"
-              spellcheck="false"
-              ${isPreviewBusy ? 'disabled' : ''}
-            />
-          </div>
-          <button type="submit" class="specimen-preview-btn" ${isPreviewBusy ? 'disabled' : ''}>
-            ${isPreviewBusy ? `${icon('spinner', '', 13)} ${escapeHtml(copy.hero.previewLoadingBtn)}` : escapeHtml(copy.hero.previewBtn)}
-          </button>
-        </form>
-        ${
-          state.previewError
-            ? `<p class="specimen-preview-error" role="alert">${escapeHtml(state.previewError)}</p>`
-            : ''
-        }
-      </div>
+      ${modeBar}
+      ${previewFormBar}
       <div class="specimen-bar">
         <div class="specimen-tabs" role="tablist" aria-label="${isZh ? '卡片主题' : 'Card theme preview'}" data-tablist="specimen">
           ${THEME_SPECIMENS.map((item) => {
@@ -610,18 +719,18 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
         ${
           isWide
             ? pairedModes
-                .map((mode) => {
-                  const markup = mode === 'dark' ? rendered.darkSvg : rendered.lightSvg;
+                .map((m) => {
+                  const markup = m === 'dark' ? rendered.darkSvg : rendered.lightSvg;
                   return `
                     <button
                       type="button"
-                      class="specimen-canvas-card is-${mode}"
+                      class="specimen-canvas-card is-${m}"
                       data-action="open-specimen-zoom"
-                      data-zoom-mode="${mode}"
-                      aria-label="${escapeHtml(isZh ? `放大查看 ${activeMeta.theme} ${modeLabel(mode)} 1:1 原尺寸` : `Zoom ${activeMeta.theme} ${modeLabel(mode)} to 1:1 size`)}"
+                      data-zoom-mode="${m}"
+                      aria-label="${escapeHtml(isZh ? `放大查看 ${activeMeta.theme} ${modeLabel(m)} 1:1 原尺寸` : `Zoom ${activeMeta.theme} ${modeLabel(m)} to 1:1 size`)}"
                     >
                       <span class="specimen-canvas-head">
-                        <span>${escapeHtml(modeLabel(mode))} · ${mode === 'dark' ? '#0d1117' : '#ffffff'}</span>
+                        <span>${escapeHtml(modeLabel(m))} · ${m === 'dark' ? '#0d1117' : '#ffffff'}</span>
                         <span class="specimen-canvas-hint">${isZh ? '点击 1:1 放大' : 'Click for 1:1'}</span>
                       </span>
                       <span class="specimen-svg-host">
@@ -644,6 +753,13 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
           ? `<div class="specimen-preview-actions">
               ${previewNote ? `<p class="specimen-preview-note">${escapeHtml(previewNote)}</p>` : ''}
               <div class="specimen-preview-btns">
+                ${
+                  preview.sampledCount === 0
+                    ? `<button type="button" class="btn-secondary specimen-action-btn is-annual-bridge" data-action="switch-to-annual" data-login="${escapeHtml(preview.login)}">
+                        <span>${escapeHtml(copy.hero.switchToAnnualBtn(preview.login))}</span>
+                      </button>`
+                    : ''
+                }
                 <button type="button" class="btn-secondary specimen-action-btn" data-action="download-preview-png">
                   ${icon('download', '', 13)}
                   <span>${escapeHtml(copy.hero.previewSavePng)}</span>
