@@ -58,6 +58,7 @@ export interface AppState {
   readonly activeTrack: QuickstartTrack;
   readonly agentDetailsOpen?: boolean;
   readonly specimenTheme: ThemeName;
+  readonly specimenZoomMode?: ThemeMode | null;
   readonly loginInput: string;
   readonly status: 'idle' | 'loading' | 'verifying' | 'ready';
   readonly loadingMessage: string;
@@ -471,11 +472,16 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
   const svgMarkup = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
   const activeMeta =
     THEME_SPECIMENS.find((m) => m.theme === state.specimenTheme) ?? THEME_SPECIMENS[0]!;
+  const isWide = activeMeta.widthHint === 'wide';
+  const isZh = state.locale === 'zh-CN';
+  const pairedModes: readonly ThemeMode[] = state.theme === 'dark' ? ['dark', 'light'] : ['light', 'dark'];
+  const modeLabel = (mode: ThemeMode): string =>
+    isZh ? (mode === 'dark' ? '深色' : '浅色') : mode === 'dark' ? 'Dark' : 'Light';
 
   return `
-    <div class="specimen-box" aria-label="${state.locale === 'zh-CN' ? '交互式 SVG 卡片预览' : 'Interactive static SVG theme specimen'}">
+    <div class="specimen-box" aria-label="${isZh ? '交互式 SVG 卡片预览' : 'Interactive static SVG theme specimen'}">
       <div class="specimen-bar">
-        <div class="specimen-tabs" role="tablist" aria-label="${state.locale === 'zh-CN' ? '卡片主题' : 'Card theme preview'}" data-tablist="specimen">
+        <div class="specimen-tabs" role="tablist" aria-label="${isZh ? '卡片主题' : 'Card theme preview'}" data-tablist="specimen">
           ${THEME_SPECIMENS.map((item) => {
             const selected = item.theme === state.specimenTheme;
             return `
@@ -495,25 +501,99 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
             `;
           }).join('')}
         </div>
-        <span class="specimen-live-tag">${escapeHtml(copy.hero.specimenLiveTag(state.theme))}</span>
+        ${
+          isWide
+            ? `<button
+                type="button"
+                class="specimen-zoom-btn"
+                data-action="open-specimen-zoom"
+                data-zoom-mode="${state.theme}"
+              >${isZh ? '1:1 原尺寸预览' : '1:1 Full size'}</button>`
+            : `<span class="specimen-live-tag">${escapeHtml(copy.hero.specimenLiveTag(state.theme))}</span>`
+        }
       </div>
       <div
         id="specimen-panel"
-        class="specimen-stage ${activeMeta.widthHint === 'wide' ? 'is-wide' : ''}"
+        class="specimen-stage ${isWide ? 'is-wide' : ''}"
         role="tabpanel"
         tabindex="0"
         aria-labelledby="tab-theme-${activeMeta.theme}"
       >
-        <div class="specimen-svg-host">
-          ${svgMarkup}
-        </div>
+        ${
+          isWide
+            ? pairedModes
+                .map((mode) => {
+                  const markup = mode === 'dark' ? rendered.darkSvg : rendered.lightSvg;
+                  return `
+                    <button
+                      type="button"
+                      class="specimen-canvas-card is-${mode}"
+                      data-action="open-specimen-zoom"
+                      data-zoom-mode="${mode}"
+                      aria-label="${escapeHtml(isZh ? `放大查看 ${activeMeta.theme} ${modeLabel(mode)} 1:1 原尺寸` : `Zoom ${activeMeta.theme} ${modeLabel(mode)} to 1:1 size`)}"
+                    >
+                      <span class="specimen-canvas-head">
+                        <span>${escapeHtml(modeLabel(mode))} · ${mode === 'dark' ? '#0d1117' : '#ffffff'}</span>
+                        <span class="specimen-canvas-hint">${isZh ? '点击 1:1 放大' : 'Click for 1:1'}</span>
+                      </span>
+                      <span class="specimen-svg-host">
+                        ${markup}
+                      </span>
+                    </button>
+                  `;
+                })
+                .join('')
+            : `<div class="specimen-svg-host">
+                ${svgMarkup}
+              </div>`
+        }
       </div>
-      ${activeMeta.widthHint === 'wide' ? `<p class="wide-hint">${state.locale === 'zh-CN'
-        ? '左右滑动预览宽卡。CLI 安装后，窄屏会自动显示小票。'
-        : 'Swipe to preview. CLI installs show a compact receipt on narrow screens.'}</p>` : ''}
+      ${isWide ? `<p class="wide-hint">${isZh
+        ? '点击卡片可看 1:1 原尺寸；窄屏主页会自动切换为紧凑小票。'
+        : 'Tap to inspect at 1:1; narrow screens automatically show the compact receipt.'}</p>` : ''}
       <div class="specimen-footer">
         <span>theme: ${escapeHtml(activeMeta.theme)}</span>
         <span>${escapeHtml(copy.hero.specimenCaptions[activeMeta.theme])}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderSpecimenLightbox(state: AppState): string {
+  const mode = state.specimenZoomMode;
+  if (!mode) return '';
+  const rendered = renderLiveThemeSpecimen(state.specimenTheme, state.locale);
+  const markup = mode === 'dark' ? rendered.darkSvg : rendered.lightSvg;
+  const isZh = state.locale === 'zh-CN';
+  const nextMode: ThemeMode = mode === 'dark' ? 'light' : 'dark';
+  return `
+    <div
+      class="specimen-lightbox-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="${escapeHtml(isZh ? `1:1 原尺寸预览 — ${state.specimenTheme}` : `1:1 Full-size preview — ${state.specimenTheme}`)}"
+      data-action="close-specimen-zoom"
+    >
+      <div class="specimen-lightbox-panel is-${mode}" data-stop-close="true">
+        <div class="specimen-lightbox-bar">
+          <span class="specimen-lightbox-meta">theme: ${escapeHtml(state.specimenTheme)} · 1:1 (780px) · ${mode === 'dark' ? '#0d1117' : '#ffffff'}</span>
+          <div class="specimen-lightbox-actions">
+            <button
+              type="button"
+              class="toolbar-btn"
+              data-action="open-specimen-zoom"
+              data-zoom-mode="${nextMode}"
+            >${isZh ? (nextMode === 'dark' ? '切换深色' : '切换浅色') : nextMode === 'dark' ? 'Dark' : 'Light'}</button>
+            <button
+              type="button"
+              class="toolbar-btn"
+              data-action="close-specimen-zoom"
+            >${isZh ? '关闭' : 'Close'}</button>
+          </div>
+        </div>
+        <div class="specimen-lightbox-stage is-${mode}">
+          ${markup}
+        </div>
       </div>
     </div>
   `;
@@ -1582,6 +1662,7 @@ export function renderApp(state: AppState): string {
       </div>
       <span class="mono">${escapeHtml(state.session?.engineMode === 'mock-local' ? copy.footer.engineDemo : copy.footer.engineReal)}</span>
     </footer>
+    ${renderSpecimenLightbox(state)}
     ${
       state.isDraggingFile
         ? `<div class="drag-overlay" role="dialog" aria-modal="true" aria-label="${escapeHtml(copy.workbench.dragOverlayTitle)}">

@@ -82,7 +82,16 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain(LLMS_INSTALL_SHA256);
     expect(html).toContain('data-copy-key="agent-prompt"');
     expect(html).toContain('<span>theme: github</span>');
+    expect(html).toContain('specimen-canvas-card is-dark');
+    expect(html).toContain('specimen-canvas-card is-light');
+    expect(html).toContain('data-action="open-specimen-zoom"');
     expect(AI_AGENT_PROMPT).not.toContain(LLMS_INSTALL_SHA256);
+
+    const zoomed = renderApp(
+      baseState({ activeTrack: 'agent', specimenTheme: 'github', specimenZoomMode: 'light' }),
+    );
+    expect(zoomed).toContain('specimen-lightbox-backdrop');
+    expect(zoomed).toContain('1:1 (780px)');
 
     const expanded = renderApp(
       baseState({ activeTrack: 'agent', agentDetailsOpen: true, specimenTheme: 'github', theme: 'dark' }),

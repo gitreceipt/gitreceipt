@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="GitReceipt">
+  <rect width="512" height="512" fill="#18181B"/>
+  <g transform="translate(96 96) scale(20)" fill="none" stroke="#FBF8F1" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M3 1.5l1.67 1.2L6.33 1.5 8 2.7l1.67-1.2 1.66 1.2L13 1.5v13l-1.67-1.2-1.66 1.2L8 13.3l-1.67 1.2-1.66-1.2L3 14.5v-13z" stroke-width="1.15"/>
+    <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3" stroke-width="1.1"/>
+  </g>
+</svg>

@@ -435,7 +435,20 @@ appRoot.addEventListener('click', (event) => {
     case 'set-specimen-theme': {
       const themeName = target.dataset['themeName'] as ThemeName | undefined;
       if (!themeName || themeName === state.specimenTheme) return;
-      setState({ specimenTheme: themeName, copiedKey: null }, `tab-theme-${themeName}`);
+      setState({ specimenTheme: themeName, specimenZoomMode: null, copiedKey: null }, `tab-theme-${themeName}`);
+      break;
+    }
+    case 'open-specimen-zoom': {
+      const zoomMode = target.dataset['zoomMode'] as ThemeMode | undefined;
+      if (!zoomMode) return;
+      setState({ specimenZoomMode: zoomMode });
+      break;
+    }
+    case 'close-specimen-zoom': {
+      if (target.classList.contains('specimen-lightbox-backdrop') && event.target !== target) {
+        return;
+      }
+      setState({ specimenZoomMode: null });
       break;
     }
     case 'toggle-lang': {
@@ -537,7 +550,7 @@ appRoot.addEventListener('keydown', (event) => {
   event.preventDefault();
 
   if (kind === 'quickstart') {
-    const order: readonly QuickstartTrack[] = ['cli', 'agent'];
+    const order: readonly QuickstartTrack[] = ['agent', 'cli'];
     const idx = order.indexOf(state.activeTrack);
     const nextIdx =
       event.key === 'Home'
@@ -565,6 +578,12 @@ appRoot.addEventListener('keydown', (event) => {
             : (idx - 1 + order.length) % order.length;
     const nextTheme = order[nextIdx] ?? 'receipt';
     setState({ specimenTheme: nextTheme, copiedKey: null }, `tab-theme-${nextTheme}`);
+  }
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && state.specimenZoomMode) {
+    setState({ specimenZoomMode: null });
   }
 });
 
