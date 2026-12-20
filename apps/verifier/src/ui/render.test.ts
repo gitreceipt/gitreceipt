@@ -360,4 +360,53 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
       failedHtml.indexOf('id="records-heading"'),
     );
   });
+
+  it('renders live preview bar, unsigned user preview actions, and 404 preview fallback CTA', async () => {
+    const sample = buildSampleSnapshotArtifact();
+    if (sample.kind !== 'snapshot') throw new Error('Expected snapshot');
+
+    const idleHtml = renderApp(baseState({ locale: 'zh-CN' }));
+    expect(idleHtml).toContain('data-form="live-preview"');
+    expect(idleHtml).toContain('输入 GitHub 用户名，3 秒看你的小票…');
+
+    const previewHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        previewLoginInput: 'alice',
+        previewData: {
+          login: 'alice',
+          fetchedAt: '2026-12-20T00:00:00.000Z',
+          totalCount: 4,
+          sampledCount: 4,
+          truncated: false,
+          repoMetaPartial: false,
+          hasVerifiedSnapshot: true,
+          manifest: {
+            ...sample.raw.manifest,
+            attestationMode: 'p0-collected',
+            contributor: { userId: 42, login: 'alice' },
+          },
+          index: sample.raw.index,
+        },
+      }),
+    );
+
+    expect(previewHtml).toContain('未签名预览 · @alice');
+    expect(previewHtml).toContain('实时未签名预览');
+    expect(previewHtml).not.toContain('SIGSTORE · 账本头');
+    expect(previewHtml).toContain('data-action="download-preview-png"');
+    expect(previewHtml).toContain('data-action="download-preview-svg"');
+    expect(previewHtml).toContain('data-action="verify-preview-user"');
+    expect(previewHtml).toContain('data-action="reset-preview"');
+
+    const notFoundHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        error: 'No GitReceipt snapshot found for @alice',
+        errorPreviewLogin: 'alice',
+      }),
+    );
+    expect(notFoundHtml).toContain('data-action="preview-from-error"');
+    expect(notFoundHtml).toContain('先 3 秒预览 @alice 的小票 →');
+  });
 });

@@ -29,6 +29,7 @@ export interface PreparedRenderContext {
   readonly syncStatusText: string;
   readonly attestationMode: Manifest['attestationMode'];
   readonly isAttested: boolean;
+  readonly isPreview: boolean;
   readonly headSeq: number | null;
   readonly headDigestPrefix: string | null;
   readonly anchorStatus: CardAnchorStatus;

@@ -248,11 +248,13 @@ function renderReceipt(ctx: PreparedRenderContext): string {
     ? ctx.syncStatusText
     : ctx.syncDate;
 
-  const attestationLabel = ctx.isAttested
-    ? ctx.headSeq !== null
-      ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}`
-      : `SIGSTORE ${labels.attested.toUpperCase()}`
-    : labels.collected.toUpperCase();
+  const attestationLabel = ctx.isPreview
+    ? labels.preview.toUpperCase()
+    : ctx.isAttested
+      ? ctx.headSeq !== null
+        ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}`
+        : `SIGSTORE ${labels.attested.toUpperCase()}`
+      : labels.collected.toUpperCase();
   const attestationColor = ctx.isAttested ? p.stamp : p.secondary;
 
   parts.push(
@@ -461,19 +463,21 @@ function renderReceipt(ctx: PreparedRenderContext): string {
       ? ctx.headDigestPrefix
       : fallbackDigest;
   const formattedCode = formatCodeDisplay(effectiveCode);
-  const snapshotSuffix =
-    ctx.headSeq !== null
+  const snapshotSuffix = ctx.isPreview
+    ? labels.previewCode
+    : ctx.headSeq !== null
       ? `HEAD-${String(ctx.headSeq).padStart(3, '0')}`
       : ctx.isAttested
         ? labels.attested.toUpperCase()
         : locale === 'zh-CN' ? 'P0 快照' : 'P0-SNAPSHOT';
   const barcodeCaption = `${formattedCode} · ${snapshotSuffix}`;
+  const snapshotHeading = ctx.isPreview ? labels.receipt.previewSnapshot : labels.receipt.snapshot;
 
   parts.push(
     `<line x1="${PAD_X}" y1="${perfY}" x2="${RIGHT_X}" y2="${perfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
   );
   parts.push(
-    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">${labels.receipt.snapshot}</text>`,
+    `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">${snapshotHeading}</text>`,
   );
   parts.push(renderBarcode(effectiveCode, perfY + 24, p.ink));
   parts.push(

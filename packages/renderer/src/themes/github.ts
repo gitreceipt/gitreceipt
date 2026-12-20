@@ -211,8 +211,10 @@ function renderGithub(ctx: PreparedRenderContext): string {
         ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG`
         : ` · ${formatInt(ctx.originReceiptCount)} GPG`
       : '';
-  const footerLeft = `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
-  const modeLabel = ctx.isAttested ? labels.attested : labels.collected;
+  const footerLeft = ctx.isPreview
+    ? `${ctx.syncStatusText} · gitreceipt.org`
+    : `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
+  const modeLabel = ctx.isPreview ? labels.preview : ctx.isAttested ? labels.attested : labels.collected;
   const anchorSegment =
     ctx.anchorStatus === 'confirmed' && ctx.bitcoinBlockHeight !== null
       ? ` · BTC #${ctx.bitcoinBlockHeight}`

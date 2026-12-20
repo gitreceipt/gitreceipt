@@ -251,13 +251,15 @@ function renderRail(ctx: PreparedRenderContext): string {
       : ctx.anchorStatus === 'pending'
         ? ` · ${labels.anchoring}`
         : '';
-  const footerRightBase = ctx.isAttested
-    ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
-      ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}`
-      : `SIGSTORE ${labels.attested.toUpperCase()}`
-    : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
-      ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
-      : labels.collected.toUpperCase();
+  const footerRightBase = ctx.isPreview
+    ? labels.preview.toUpperCase()
+    : ctx.isAttested
+      ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
+        ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}`
+        : `SIGSTORE ${labels.attested.toUpperCase()}`
+      : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0
+        ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}`
+        : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
 
   parts.push(

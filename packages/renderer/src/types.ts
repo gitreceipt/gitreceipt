@@ -32,6 +32,7 @@ export interface RenderCardInput {
   readonly headMeta?: HeadMeta | null | undefined;
   readonly anchorMeta?: AnchorMeta | null | undefined;
   readonly originReceiptCount?: number | null | undefined;
+  readonly preview?: boolean | undefined;
 }
 
 export interface AppliedFilterResult {

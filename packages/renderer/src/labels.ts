@@ -17,6 +17,8 @@ const en = {
   backfilling: 'Backfilling',
   attested: 'Attested',
   collected: 'P0 Collected',
+  preview: 'Unsigned preview',
+  previewCode: 'PREVIEW',
   head: 'Head',
   anchoring: 'anchoring',
   receipts: 'GPG receipts',
@@ -40,6 +42,7 @@ const en = {
     notAttested: 'NOT ATTESTED',
     medianOpen: 'MEDIAN MERGE · OPEN',
     snapshot: 'OFFLINE VERIFIABLE SNAPSHOT',
+    previewSnapshot: 'LIVE UNSIGNED PREVIEW',
   },
   rail: {
     median: 'Median',
@@ -65,6 +68,8 @@ const zhCN: CardLabels = {
   backfilling: '补采中',
   attested: '已签名',
   collected: 'P0 已采集',
+  preview: '未签名预览',
+  previewCode: 'PREVIEW',
   head: '账本头',
   anchoring: '锚定中',
   receipts: 'GPG 回执',
@@ -88,6 +93,7 @@ const zhCN: CardLabels = {
     notAttested: '仅供参考',
     medianOpen: '合并耗时中位数 · 未关闭',
     snapshot: '可离线验证的快照',
+    previewSnapshot: '实时未签名预览 · 非正式凭证',
   },
   rail: {
     median: '耗时中位数',

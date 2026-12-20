@@ -1398,4 +1398,35 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
       expect(result.ok, `Expected rejection for: ${testCase.name}`).toBe(false);
     }
   });
+
+  it('suppresses attestation, Bitcoin anchor, and GPG claims when preview: true across all four themes', () => {
+    const manifest = makeManifest({ attestationMode: 'p1-attested' });
+    const index = sampleIndex();
+    for (const theme of SUPPORTED_THEMES) {
+      for (const locale of ['en', 'zh-CN'] as const) {
+        const rendered = renderCards({
+          manifest,
+          index,
+          theme,
+          locale,
+          headMeta: { headSeq: 9, headDigestPrefix: 'abcdef12' },
+          anchorMeta: { status: 'confirmed', bitcoinBlockHeight: 928412 },
+          originReceiptCount: 3,
+          preview: true,
+        });
+        expect(validateSvgSafety(rendered.lightSvg).ok).toBe(true);
+        expect(validateSvgSafety(rendered.darkSvg).ok).toBe(true);
+        expect(rendered.lightSvg).not.toContain('SIGSTORE');
+        expect(rendered.lightSvg).not.toContain('928412');
+        expect(rendered.lightSvg).not.toContain('GPG');
+        if (locale === 'zh-CN') {
+          expect(rendered.lightSvg).toContain('未签名预览');
+          expect(rendered.lightSvg).not.toContain('可离线验证的快照');
+        } else {
+          expect(rendered.lightSvg.toLowerCase()).toContain('unsigned preview');
+          expect(rendered.lightSvg).not.toContain('OFFLINE VERIFIABLE SNAPSHOT');
+        }
+      }
+    }
+  });
 });

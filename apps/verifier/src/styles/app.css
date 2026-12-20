@@ -581,6 +581,145 @@ button:disabled {
   flex-direction: column;
 }
 
+.specimen-preview-bar {
+  padding: 9px 10px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--divider);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.specimen-preview-form {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.specimen-preview-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.specimen-preview-field:focus-within {
+  border-color: var(--accent-link);
+  background: var(--bg-canvas);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.specimen-preview-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  padding: 0 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
+.specimen-preview-input:focus {
+  outline: none;
+}
+
+.specimen-preview-input::placeholder {
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+}
+
+.specimen-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.specimen-preview-btn:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+}
+
+.specimen-preview-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.specimen-preview-error {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--status-fail);
+  line-height: 1.4;
+}
+
+.specimen-preview-actions {
+  padding: 10px 14px;
+  border-top: 1px solid var(--divider);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.specimen-preview-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.specimen-preview-btns {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.specimen-action-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.76rem;
+}
+
+.specimen-action-btn.is-verified {
+  border-color: var(--status-ok-border);
+  background: var(--status-ok-bg);
+  color: var(--status-ok);
+}
+
+.specimen-reset-link {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.specimen-reset-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .specimen-bar {
   display: flex;
   align-items: center;
@@ -624,6 +763,11 @@ button:disabled {
   font-size: 0.68rem;
   color: var(--ink-muted);
   white-space: nowrap;
+}
+
+.specimen-live-tag.is-preview {
+  color: var(--accent-link);
+  font-weight: 600;
 }
 
 .specimen-zoom-btn {
@@ -1311,6 +1455,14 @@ button:disabled {
   font-size: 0.84rem;
   color: var(--ink);
   line-height: 1.45;
+}
+
+.error-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 /* ── Active Report Workspace ─────────────────────────────────────────────── */

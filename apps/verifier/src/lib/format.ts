@@ -55,6 +55,14 @@ export function parseUrlUserParam(search: string): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+export function parseUrlPreviewParam(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const raw = params.get('preview');
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^@/, '');
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export function buildRawSnapshotUrls(login: string): {
   readonly base: string;
   readonly snapshotBundle: string;

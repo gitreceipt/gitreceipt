@@ -17,6 +17,10 @@ import {
 import { getCopy, type Locale, type UiCopy } from '../lib/i18n.js';
 import { icon } from '../lib/icons.js';
 import {
+  renderLivePreviewCards,
+  type LivePreviewData,
+} from '../lib/live-preview.js';
+import {
   buildSingleRecordMerkleTrace,
   buildSnapshotRecordMerkleTrace,
   type RecordMerkleTrace,
@@ -62,10 +66,15 @@ export interface AppState {
   readonly cliUpgradeDetailsOpen?: boolean;
   readonly specimenTheme: ThemeName;
   readonly specimenZoomMode?: ThemeMode | null;
+  readonly previewLoginInput?: string | undefined;
+  readonly previewLoading?: boolean | undefined;
+  readonly previewError?: string | null | undefined;
+  readonly previewData?: LivePreviewData | null | undefined;
   readonly loginInput: string;
   readonly status: 'idle' | 'loading' | 'verifying' | 'ready';
   readonly loadingMessage: string;
   readonly error: string | null;
+  readonly errorPreviewLogin?: string | null | undefined;
   readonly activeArtifact: LoadedArtifact | null;
   readonly liveSteps: readonly VerificationStepUpdate[];
   readonly session: VerificationSessionResult | null;
@@ -347,7 +356,11 @@ function renderMasthead(state: AppState, copy: UiCopy): string {
   `;
 }
 
-function renderErrorBanner(error: string, copy: UiCopy): string {
+function renderErrorBanner(
+  error: string,
+  copy: UiCopy,
+  previewLogin?: string | null,
+): string {
   return `
     <div class="error-banner" role="alert">
       <div class="error-banner-body">
@@ -357,7 +370,14 @@ function renderErrorBanner(error: string, copy: UiCopy): string {
           <p class="error-banner-msg">${escapeHtml(error)}</p>
         </div>
       </div>
-      <button type="button" class="btn-secondary" data-action="dismiss-error">${escapeHtml(copy.workbench.dismissBtn)}</button>
+      <div class="error-banner-actions">
+        ${
+          previewLogin
+            ? `<button type="button" class="btn-primary" data-action="preview-from-error" data-login="${escapeHtml(previewLogin)}">${escapeHtml(copy.hero.previewFromErrorBtn(previewLogin))}</button>`
+            : ''
+        }
+        <button type="button" class="btn-secondary" data-action="dismiss-error">${escapeHtml(copy.workbench.dismissBtn)}</button>
+      </div>
     </div>
   `;
 }
@@ -495,18 +515,57 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
 }
 
 function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
-  const rendered = renderLiveThemeSpecimen(state.specimenTheme, state.locale);
+  const preview = state.previewData ?? null;
+  const rendered = preview
+    ? renderLivePreviewCards(preview, state.specimenTheme, state.locale)
+    : renderLiveThemeSpecimen(state.specimenTheme, state.locale);
   const svgMarkup = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
   const activeMeta =
     THEME_SPECIMENS.find((m) => m.theme === state.specimenTheme) ?? THEME_SPECIMENS[0]!;
   const isWide = activeMeta.widthHint === 'wide';
   const isZh = state.locale === 'zh-CN';
+  const isPreviewBusy = state.previewLoading === true;
   const pairedModes: readonly ThemeMode[] = state.theme === 'dark' ? ['dark', 'light'] : ['light', 'dark'];
   const modeLabel = (mode: ThemeMode): string =>
     isZh ? (mode === 'dark' ? '深色' : '浅色') : mode === 'dark' ? 'Dark' : 'Light';
 
+  const previewNote = preview
+    ? preview.sampledCount === 0
+      ? copy.hero.previewEmptyNote(preview.login)
+      : preview.truncated
+        ? copy.hero.previewTruncatedNote(preview.sampledCount, preview.totalCount)
+        : copy.hero.previewHintNote
+    : null;
+
   return `
     <div class="specimen-box" aria-label="${isZh ? '交互式 SVG 卡片预览' : 'Interactive static SVG theme specimen'}">
+      <div class="specimen-preview-bar">
+        <form class="specimen-preview-form" data-form="live-preview">
+          <label class="sr-only" for="preview-login-input">${escapeHtml(copy.hero.previewPlaceholder)}</label>
+          <div class="specimen-preview-field">
+            <span class="handle-prefix" aria-hidden="true">@</span>
+            <input
+              id="preview-login-input"
+              class="specimen-preview-input"
+              type="text"
+              name="login"
+              value="${escapeHtml(state.previewLoginInput ?? '')}"
+              placeholder="${escapeHtml(copy.hero.previewPlaceholder)}"
+              autocomplete="username"
+              spellcheck="false"
+              ${isPreviewBusy ? 'disabled' : ''}
+            />
+          </div>
+          <button type="submit" class="specimen-preview-btn" ${isPreviewBusy ? 'disabled' : ''}>
+            ${isPreviewBusy ? `${icon('spinner', '', 13)} ${escapeHtml(copy.hero.previewLoadingBtn)}` : escapeHtml(copy.hero.previewBtn)}
+          </button>
+        </form>
+        ${
+          state.previewError
+            ? `<p class="specimen-preview-error" role="alert">${escapeHtml(state.previewError)}</p>`
+            : ''
+        }
+      </div>
       <div class="specimen-bar">
         <div class="specimen-tabs" role="tablist" aria-label="${isZh ? '卡片主题' : 'Card theme preview'}" data-tablist="specimen">
           ${THEME_SPECIMENS.map((item) => {
@@ -536,7 +595,7 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
                 data-action="open-specimen-zoom"
                 data-zoom-mode="${state.theme}"
               >${isZh ? '1:1 原尺寸预览' : '1:1 Full size'}</button>`
-            : `<span class="specimen-live-tag">${escapeHtml(copy.hero.specimenLiveTag(state.theme))}</span>`
+            : `<span class="specimen-live-tag${preview ? ' is-preview' : ''}">${escapeHtml(preview ? copy.hero.previewTag(preview.login) : copy.hero.specimenLiveTag(state.theme))}</span>`
         }
       </div>
       <div
@@ -578,6 +637,33 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
       ${isWide ? `<p class="wide-hint">${isZh
         ? '点击卡片可看 1:1 原尺寸；窄屏主页会自动切换为紧凑小票。'
         : 'Tap to inspect at 1:1; narrow screens automatically show the compact receipt.'}</p>` : ''}
+      ${
+        preview
+          ? `<div class="specimen-preview-actions">
+              ${previewNote ? `<p class="specimen-preview-note">${escapeHtml(previewNote)}</p>` : ''}
+              <div class="specimen-preview-btns">
+                <button type="button" class="btn-secondary specimen-action-btn" data-action="download-preview-png">
+                  ${icon('download', '', 13)}
+                  <span>${escapeHtml(copy.hero.previewSavePng)}</span>
+                </button>
+                <button type="button" class="btn-secondary specimen-action-btn" data-action="download-preview-svg">
+                  <span>${escapeHtml(copy.hero.previewSaveSvg)}</span>
+                </button>
+                ${
+                  preview.hasVerifiedSnapshot
+                    ? `<button type="button" class="btn-secondary specimen-action-btn is-verified" data-action="verify-preview-user" data-login="${escapeHtml(preview.login)}">
+                        ${icon('check-circle', '', 13)}
+                        <span>${escapeHtml(copy.hero.previewOpenVerifiedBtn)}</span>
+                      </button>`
+                    : ''
+                }
+                <button type="button" class="specimen-reset-link" data-action="reset-preview">
+                  ${escapeHtml(copy.hero.previewResetBtn)}
+                </button>
+              </div>
+            </div>`
+          : ''
+      }
       <div class="specimen-footer">
         <span>theme: ${escapeHtml(activeMeta.theme)}</span>
         <span>${escapeHtml(copy.hero.specimenCaptions[activeMeta.theme])}</span>
@@ -589,7 +675,9 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
 function renderSpecimenLightbox(state: AppState): string {
   const mode = state.specimenZoomMode;
   if (!mode) return '';
-  const rendered = renderLiveThemeSpecimen(state.specimenTheme, state.locale);
+  const rendered = state.previewData
+    ? renderLivePreviewCards(state.previewData, state.specimenTheme, state.locale)
+    : renderLiveThemeSpecimen(state.specimenTheme, state.locale);
   const markup = mode === 'dark' ? rendered.darkSvg : rendered.lightSvg;
   const isZh = state.locale === 'zh-CN';
   const nextMode: ThemeMode = mode === 'dark' ? 'light' : 'dark';
@@ -757,7 +845,7 @@ function renderOverview(state: AppState, copy: UiCopy): string {
   const isBusy = state.status === 'loading';
   return `
     <div class="home-stack">
-      ${state.error ? renderErrorBanner(state.error, copy) : ''}
+      ${state.error ? renderErrorBanner(state.error, copy, state.errorPreviewLogin) : ''}
       <section id="overview-hero" class="hero-grid" aria-labelledby="hero-heading">
         <div class="hero-left">
           <p class="hero-eyebrow">${escapeHtml(copy.hero.eyebrow)}</p>
@@ -1753,7 +1841,7 @@ function renderWorkspace(state: AppState, copy: UiCopy): string {
   const recordsBox = renderRecordsBox(state, copy);
 
   return `
-    ${state.error ? renderErrorBanner(state.error, copy) : ''}
+    ${state.error ? renderErrorBanner(state.error, copy, state.errorPreviewLogin) : ''}
     <div class="workspace">
       ${renderReceiptSlip(state, copy)}
       <div class="inspection-column">

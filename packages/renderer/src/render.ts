@@ -169,20 +169,23 @@ function prepareContext(
     ? `${labels.backfilling} ${formatInt(backfillProcessed)}/${formatInt(backfillDiscovered)}`
     : `${labels.synced} ${syncDate}`;
 
-  const isAttested = manifest.attestationMode === 'p1-attested';
+  const isPreview = input.preview === true;
+  const isAttested = !isPreview && manifest.attestationMode === 'p1-attested';
 
   // Code-point-safe 8-character prefix slice so surrogate pairs are never torn apart.
   const headDigestPrefix =
-    headMeta !== null && headMeta !== undefined
+    !isPreview && headMeta !== null && headMeta !== undefined
       ? Array.from(sanitizeText(headMeta.headDigestPrefix)).slice(0, 8).join('')
       : null;
   const headSeq =
-    headMeta !== null && headMeta !== undefined && Number.isFinite(headMeta.headSeq)
+    !isPreview && headMeta !== null && headMeta !== undefined && Number.isFinite(headMeta.headSeq)
       ? Math.trunc(headMeta.headSeq)
       : null;
 
-  const { anchorStatus, bitcoinBlockHeight } = resolveAnchorState(input);
-  const originReceiptCount = resolveOriginReceiptCount(input, appliedFilters);
+  const { anchorStatus, bitcoinBlockHeight } = isPreview
+    ? { anchorStatus: 'none' as const, bitcoinBlockHeight: null }
+    : resolveAnchorState(input);
+  const originReceiptCount = isPreview ? 0 : resolveOriginReceiptCount(input, appliedFilters);
 
   const health = computeRepoHealthSummary(appliedFilters.filteredEntries);
   const topRepos = aggregateTopRepos(
@@ -206,7 +209,7 @@ function prepareContext(
     isBackfilling,
     backfillProcessed,
     backfillDiscovered,
-    attestationMode: manifest.attestationMode,
+    attestationMode: isPreview ? 'unsigned-preview' : manifest.attestationMode,
     headSeq,
     headDigestPrefix,
     anchorStatus,
@@ -227,6 +230,7 @@ function prepareContext(
     syncStatusText,
     attestationMode: manifest.attestationMode,
     isAttested,
+    isPreview,
     headSeq,
     headDigestPrefix,
     anchorStatus,

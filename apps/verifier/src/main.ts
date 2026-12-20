@@ -4,14 +4,20 @@ import './styles/app.css';
 import type { ThemeName } from '@gitreceipt/protocol';
 
 import { checkLocalDiffBytes } from './lib/diff-verify.js';
-import { parseUrlUserParam } from './lib/format.js';
+import { parseUrlPreviewParam, parseUrlUserParam } from './lib/format.js';
 import {
   getCopy,
   LANG_STORAGE_KEY,
   resolveInitialLocale,
   type Locale,
 } from './lib/i18n.js';
-import { fetchGitHubSnapshot, parseArtifactJson } from './lib/loader.js';
+import {
+  fetchLivePreview,
+  formatLivePreviewError,
+  renderLivePreviewCards,
+  renderSvgToPngBlob,
+} from './lib/live-preview.js';
+import { ArtifactLoadError, fetchGitHubSnapshot, parseArtifactJson } from './lib/loader.js';
 import { buildRecordExport } from './lib/record-export.js';
 import { buildSampleSnapshotArtifact } from './lib/sample-snapshot.js';
 import { THEME_SPECIMENS } from './lib/specimen.js';
@@ -73,6 +79,10 @@ function readUrlUserParam(): string | null {
   return parseUrlUserParam(window.location.search);
 }
 
+function readUrlPreviewParam(): string | null {
+  return parseUrlPreviewParam(window.location.search);
+}
+
 function updateUrlParam(key: string, value: string | null): void {
   try {
     const url = new URL(window.location.href);
@@ -105,10 +115,15 @@ let state: AppState = {
   offline: readInitialOffline(),
   activeTrack: 'agent',
   specimenTheme: 'receipt',
+  previewLoginInput: readUrlPreviewParam() ?? '',
+  previewLoading: false,
+  previewError: null,
+  previewData: null,
   loginInput: readUrlUserParam() ?? '',
   status: 'idle',
   loadingMessage: '',
   error: null,
+  errorPreviewLogin: null,
   activeArtifact: null,
   liveSteps: INITIAL_STEPS,
   session: null,
@@ -145,6 +160,7 @@ function setState(patch: Partial<AppState>, preserveFocusId?: string): void {
 }
 
 let activeRequest: AbortController | null = null;
+let previewRequest: AbortController | null = null;
 const diffRequests = new Map<string, symbol>();
 
 function beginRequest(): AbortSignal {
@@ -152,6 +168,89 @@ function beginRequest(): AbortSignal {
   activeRequest = new AbortController();
   diffRequests.clear();
   return activeRequest.signal;
+}
+
+function beginPreviewRequest(): AbortSignal {
+  previewRequest?.abort();
+  previewRequest = new AbortController();
+  return previewRequest.signal;
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.replace(/[^a-zA-Z0-9_.-]/g, '-');
+  try {
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+async function loadLivePreview(rawLogin: string): Promise<void> {
+  const signal = beginPreviewRequest();
+  const login = rawLogin.trim().replace(/^@/, '');
+  if (!login) {
+    setState({
+      previewError:
+        state.locale === 'zh-CN'
+          ? '请输入要预览的 GitHub 用户名。'
+          : 'Enter a GitHub username to preview.',
+    });
+    return;
+  }
+
+  setState({
+    previewLoginInput: login,
+    previewLoading: true,
+    previewError: null,
+  });
+
+  try {
+    const data = await fetchLivePreview(login, fetch, signal);
+    if (signal.aborted) return;
+    updateUrlParam('preview', data.login);
+    setState({
+      previewLoginInput: data.login,
+      previewLoading: false,
+      previewError: null,
+      previewData: data,
+    });
+  } catch (err) {
+    if (signal.aborted) return;
+    setState({
+      previewLoading: false,
+      previewError: formatLivePreviewError(err, state.locale),
+    });
+  }
+}
+
+async function downloadPreviewCard(format: 'png' | 'svg'): Promise<void> {
+  const preview = state.previewData;
+  if (!preview) return;
+  const rendered = renderLivePreviewCards(preview, state.specimenTheme, state.locale);
+  const svgMarkup = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
+  const baseName = `gitreceipt-preview-${preview.login}-${state.specimenTheme}-${state.theme}`;
+
+  if (format === 'svg') {
+    downloadBlob(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }), `${baseName}.svg`);
+    return;
+  }
+
+  try {
+    const pngBlob = await renderSvgToPngBlob(svgMarkup, state.theme);
+    downloadBlob(pngBlob, `${baseName}.png`);
+  } catch {
+    setState({
+      previewError:
+        state.locale === 'zh-CN'
+          ? '当前浏览器不支持 PNG 导出，请改用「下载 SVG」。'
+          : 'PNG export failed in this browser. Try downloading the SVG instead.',
+    });
+  }
 }
 
 async function verifyArtifact(artifact: LoadedArtifact, signal = beginRequest()): Promise<void> {
@@ -164,6 +263,7 @@ async function verifyArtifact(artifact: LoadedArtifact, signal = beginRequest())
   setState({
     status: 'verifying',
     error: null,
+    errorPreviewLogin: null,
     activeArtifact: artifact,
     liveSteps: INITIAL_STEPS.map((s) => ({ ...s })),
     session: null,
@@ -229,18 +329,22 @@ async function loadFromGitHubLogin(rawLogin: string): Promise<void> {
     activeArtifact: null,
     loadingMessage: `Fetching @${login}'s snapshot…`,
     error: null,
+    errorPreviewLogin: null,
   });
 
   try {
     const artifact = await fetchGitHubSnapshot(login, fetch, signal);
     if (signal.aborted) return;
+    updateUrlParam('preview', null);
     updateUrlParam('u', login);
     await verifyArtifact(artifact, signal);
   } catch (err) {
     if (signal.aborted) return;
+    const offerPreview = err instanceof ArtifactLoadError && err.code === 'NOT_FOUND' ? login : null;
     setState({
       status: state.session ? 'ready' : 'idle',
       error: err instanceof Error ? err.message : String(err),
+      errorPreviewLogin: offerPreview,
     });
   }
 }
@@ -474,7 +578,40 @@ appRoot.addEventListener('click', (event) => {
       break;
     }
     case 'dismiss-error': {
-      setState({ error: null });
+      setState({ error: null, errorPreviewLogin: null });
+      break;
+    }
+    case 'preview-from-error': {
+      const login = target.dataset['login'];
+      if (!login) return;
+      setState({ error: null, errorPreviewLogin: null });
+      document.getElementById('overview-hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      void loadLivePreview(login);
+      break;
+    }
+    case 'reset-preview': {
+      previewRequest?.abort();
+      updateUrlParam('preview', null);
+      setState({
+        previewLoginInput: '',
+        previewLoading: false,
+        previewError: null,
+        previewData: null,
+        specimenZoomMode: null,
+      });
+      break;
+    }
+    case 'download-preview-png': {
+      void downloadPreviewCard('png');
+      break;
+    }
+    case 'download-preview-svg': {
+      void downloadPreviewCard('svg');
+      break;
+    }
+    case 'verify-preview-user': {
+      const login = target.dataset['login'] ?? state.previewData?.login;
+      if (login) void loadFromGitHubLogin(login);
       break;
     }
     case 'load-sample': {
@@ -607,16 +744,24 @@ window.addEventListener('keydown', (event) => {
 
 appRoot.addEventListener('submit', (event) => {
   const form = event.target as HTMLFormElement | null;
-  if (!form?.dataset['form']) return;
+  const kind = form?.dataset['form'];
+  if (!kind) return;
   event.preventDefault();
   const data = new FormData(form);
   const login = String(data.get('login') ?? '').trim();
+
+  if (kind === 'live-preview') {
+    void loadLivePreview(login);
+    return;
+  }
+
   if (!login) {
     setState({
       error:
         state.locale === 'zh-CN'
           ? '请输入要查询的 GitHub 用户名，或直接拖入本地快照 JSON 文件。'
           : 'Enter a GitHub username to look up, or drop a local JSON file.',
+      errorPreviewLogin: null,
     });
     return;
   }
@@ -626,7 +771,9 @@ appRoot.addEventListener('submit', (event) => {
 appRoot.addEventListener('input', (event) => {
   const el = event.target as HTMLInputElement | null;
   if (!el) return;
-  if (el.id === 'github-login-input') {
+  if (el.id === 'preview-login-input') {
+    state = { ...state, previewLoginInput: el.value };
+  } else if (el.id === 'github-login-input') {
     state = { ...state, loginInput: el.value };
     const hint = appRoot.querySelector('.lookup-hint');
     if (hint) {
@@ -752,9 +899,14 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-// Initial render + automatic `?u=<login>` direct-to-report deep-link
+// Initial render + automatic `?u=<login>` or `?preview=<login>` deep-link
 appRoot.innerHTML = renderApp(state);
 const initialUser = readUrlUserParam();
 if (initialUser) {
   void loadFromGitHubLogin(initialUser);
+} else {
+  const initialPreview = readUrlPreviewParam();
+  if (initialPreview) {
+    void loadLivePreview(initialPreview);
+  }
 }

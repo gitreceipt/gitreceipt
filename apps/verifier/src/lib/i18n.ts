@@ -97,6 +97,18 @@ export interface UiCopy {
     readonly specimenLiveTag: (theme: 'light' | 'dark') => string;
     readonly specimenNames: Readonly<Record<ThemeName, string>>;
     readonly specimenCaptions: Readonly<Record<ThemeName, string>>;
+    readonly previewPlaceholder: string;
+    readonly previewBtn: string;
+    readonly previewLoadingBtn: string;
+    readonly previewTag: (login: string) => string;
+    readonly previewSavePng: string;
+    readonly previewSaveSvg: string;
+    readonly previewResetBtn: string;
+    readonly previewOpenVerifiedBtn: string;
+    readonly previewEmptyNote: (login: string) => string;
+    readonly previewTruncatedNote: (sampled: number, total: number) => string;
+    readonly previewHintNote: string;
+    readonly previewFromErrorBtn: (login: string) => string;
   };
   readonly workbench: {
     readonly title: string;
@@ -322,6 +334,21 @@ const EN_COPY: UiCopy = {
       emission: '780px · light & dark',
       rail: '780px · light & dark',
     },
+    previewPlaceholder: 'Preview your GitHub username…',
+    previewBtn: 'Preview',
+    previewLoadingBtn: 'Loading…',
+    previewTag: (login) => `Unsigned preview · @${login}`,
+    previewSavePng: 'Save PNG',
+    previewSaveSvg: 'SVG',
+    previewResetBtn: 'Sample',
+    previewOpenVerifiedBtn: 'Open verified report →',
+    previewEmptyNote: (login) =>
+      `No public external merged PRs found for @${login} yet.`,
+    previewTruncatedNote: (sampled, total) =>
+      `Showing latest ${sampled} of ${total} external merged PRs · Install workflow on the left for full signed history.`,
+    previewHintNote:
+      'Unsigned live preview · Install on the left for daily sync & cryptographic proof.',
+    previewFromErrorBtn: (login) => `Preview @${login}'s card →`,
   },
   workbench: {
     title: 'Verify a receipt',
@@ -634,6 +661,20 @@ const ZH_COPY: UiCopy = {
       emission: '780px · 深浅双色',
       rail: '780px · 深浅双色',
     },
+    previewPlaceholder: '输入 GitHub 用户名，3 秒看你的小票…',
+    previewBtn: '预览',
+    previewLoadingBtn: '生成中…',
+    previewTag: (login) => `未签名预览 · @${login}`,
+    previewSavePng: '保存 PNG',
+    previewSaveSvg: '下载 SVG',
+    previewResetBtn: '恢复示例',
+    previewOpenVerifiedBtn: '查看正式验证报告 →',
+    previewEmptyNote: (login) =>
+      `暂未查到 @${login} 的公开外部已合并 PR（向他人开源仓库合并 PR 后即可展示）。`,
+    previewTruncatedNote: (sampled, total) =>
+      `预览展示最近 ${sampled} 条（共 ${total} 条外部已合并 PR）· 按左侧安装正式版可采集全量历史并签名。`,
+    previewHintNote: '当前为实时未签名预览 · 按左侧 30 秒接入正式自动更新与防伪签名。',
+    previewFromErrorBtn: (login) => `先 3 秒预览 @${login} 的小票 →`,
   },
   workbench: {
     title: '在线验证',
