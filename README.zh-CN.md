@@ -8,7 +8,7 @@
 
 为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验真。
 
-[快速开始](#快速开始) · [四套主题](#四套主题) · [为什么可信](#为什么可信在线与离线验真) · [诚实边界](#诚实边界) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
+[快速开始](#快速开始) · [四套主题](#四套主题) · [可验证机制](#可验证不靠自吹) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -165,40 +165,33 @@ jobs:
 
 ---
 
-## 为什么可信（在线与离线验真）
+## 可验证，不靠自吹
 
-每张小票背后都有一份公开的签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh)纯本地核验，也可以下载整份快照或单条 PR 证明，用 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 脱离 GitHub 离线复验——全程零后端，只信赖验证器自带的内置信任根。
+每张小票背后都有一份公开签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh)纯本地核验，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 脱离 GitHub 离线复验。
 
-| 验证环节 | 它防什么 | 底层机制 |
-|---|---|---|
-| **1. 谁生成的** | 防止本人在本地跑脚本伪造假数据 | GitHub Actions OIDC + Fulcio 短期证书（仅认官方工作流与 GitHub 托管环境，强制归属一致） |
-| **2. 有没改过** | 防止生成后被人偷偷修改账本 | Sigstore 签名 + Rekor 公开透明日志 |
-| **3. 每条 PR 核对** | 防止塞入假 PR 或篡改明细，支持单独分享一条 | RFC 6962 Merkle 树 + 规范化摘要与三重 Diff 哈希 |
-| **4. 存在时间** | 防止事后倒填时间或回溯伪造历史 | OpenTimestamps 比特币区块锚定（自动升级，绝不重签） |
-| **5. 合并源头佐证** | 交叉印证合并提交确由 GitHub 官方签发 | 可选 GitHub `web-flow` GPG 提交回执 |
+- **防本地造假** — 仅接受官方工作流在 GitHub 托管环境中签发的快照（`Actions OIDC` · `Fulcio`）
+- **防事后篡改** — 每次同步签名并写入公开透明日志，改动任意字符即验签失败（`Sigstore` · `Rekor`）
+- **支持单条拆验** — 每条 PR 编入 Merkle 树，可只导出单条贡献给他人离线复核（`RFC 6962`）
+- **防倒填时间** — 摘要锚定至比特币区块，证明快照在对应出块时间前已存在（`OpenTimestamps`）
+- **合并源头佐证** — 网页端合并的 PR 附带 GitHub 官方 GPG 提交签名校验（`web-flow GPG`）
 
 <details>
-<summary>展开密码学实现细节与单条 PR 离线分享说明</summary>
+<summary>展开技术细节与单条 PR 离线分享说明</summary>
 
-- **只分享单条 PR：** 在浏览器验真页加载任意已通过校验的真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出的 JSON 仅包含该条 PR、已签账本头、RFC 6962 Merkle 路径，以及对应的 `.ots` / 区块头 / `web-flow` 回执（不包含其他 PR 明细或本地补丁）。收件人切换至「本地核对 BTC」拖入验真页，或执行 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 即可离线复验。
+- **单条 PR 离线分享：** 在浏览器验真页加载任意真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出文件仅含该条 PR、已签账本头、RFC 6962 Merkle 路径及对应 `.ots` / 区块头 / `web-flow` 回执，不含其他 PR 或本地补丁。收件人切换至「本地核对 BTC」拖入验真页，或运行 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 即可复验。
 - **Sigstore 与 Fulcio V2 OIDC：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 包含证明或 RFC 3161 TSA 时间戳（±30 分钟可信窗），以及 5 项 OIDC 扩展（签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` `.11`、`repository_owner_id === contributor.userId` `.17`）。
-- **Merkle 账本与防缩水：** 重算 `leafDigest = sha256(JCS(statement))`，比对 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
-- **OpenTimestamps 与比特币 PoW：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头，校验难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对区块哈希达成 `verified`（离线模式记 `partial`）。
-- **GitHub `web-flow` GPG：** 将 `gpgsig` 还原回原始 Git commit 对象校验 SHA-1 与 `mergeCommitSha` 一致，并用内置公钥环离线完成 OpenPGP 验签（现役 `RSA-4096`，历史 `RSA-2048` 仅限 `2024-01-16` 前提交）；无回执不影响凭证有效性。
-- **浏览器与 Node 双端一致：** `@gitreceipt/verifier-web`（Web Worker 纯 WebCrypto）与 `@gitreceipt/verifier-node` 对相同输入产出完全一致的验证报告。
+- **Merkle 账本与防缩水：** 重算 `leafDigest = sha256(JCS(statement))`，核对 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
+- **OpenTimestamps 与比特币 PoW：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头，校验难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对达成 `verified`（离线模式记 `partial`），升级证明绝不重签 `head.json`。
+- **GitHub `web-flow` GPG：** 将 `gpgsig` 还原回原始 Git commit 对象校验 SHA-1 与 `mergeCommitSha` 一致，并用内置公钥环离线验签（现役 `RSA-4096`，历史 `RSA-2048` 仅限 `2024-01-16` 前提交）；无回执不影响凭证有效性。
+- **浏览器与 Node 双端一致：** `@gitreceipt/verifier-web`（Web Worker 纯 WebCrypto）与 `@gitreceipt/verifier-node` 对相同输入输出完全一致的报告。
 
 </details>
 
----
+### 证明边界
 
-## 诚实边界
-
-| 这份小票证明 | 这份小票不保证 |
-|---|---|
-| 展示的 PR 确由官方工作流在 GitHub 托管环境中采集并绑定到不可变 `userId` 签发 | 不评价代码质量、含金量，也不证明账号背后自然人身份唯一 |
-| 每条记录都归属于这份未经篡改的已签快照（`snapshot_membership`） | 不宣称“包含该账号的全部历史 PR”（仅证明已收录项属实） |
-| 比特币出块确认后，该快照的存在时间严格早于对应区块时间 | 安装前已合并的历史回填 PR 只证明采集时间，不证明原始合并时间（标记 `BACKFILLED_RECORD`） |
-| 默认仅采集公开外部已合并 PR（`include_stats_only: false`），可用 `retract` 移出活跃账本 | `retract` 不自动擦除旧 Git 提交（除非重写孤儿分支）；完整离线留存请备份到 GitHub 之外 |
+- **只证已收录项属实** — 证明展示的 PR 属于这份未经篡改的已签快照，不评价代码质量，也不宣称包含该账号的全部历史 PR。
+- **默认只收公开外部已合并 PR** — 未合并统计默认关闭（`include_stats_only: false`）；安装前的历史回填 PR 只证明采集时间，不证明原始合并时间（标记 `BACKFILLED_RECORD`）。
+- **撤回与备份边界** — `retract` 会移出活跃账本并阻止再次采集，但不会擦除旧 Git 提交；如需脱离账号长期留存，请将快照或本地归档备份到 GitHub 之外。
 
 完整威胁模型与规范条款见 [docs/protocol-v0.1.md §3](docs/protocol-v0.1.md#3-trust-assumptions--non-goals) · [docs/protocol-v0.2.md](docs/protocol-v0.2.md)。
 

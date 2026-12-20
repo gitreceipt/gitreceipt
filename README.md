@@ -8,7 +8,7 @@
 
 Static light & dark GitHub Profile README cards for your merged external pull requests — zero PAT, zero `main` branch clutter, and independently verifiable offline.
 
-[Quickstart](#quickstart) · [Themes](#themes) · [Why You Can Trust It](#verification--why-you-can-trust-it) · [Trust Boundaries](#trust-boundaries) · [Browser Verifier](https://gitreceipt.github.io/gitreceipt/) · [Protocol v0.2](docs/protocol-v0.2.md)
+[Quickstart](#quickstart) · [Themes](#themes) · [Verifiable by Design](#verifiable-by-design) · [Browser Verifier](https://gitreceipt.github.io/gitreceipt/) · [Protocol v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -164,17 +164,15 @@ All four themes ship paired light & dark static SVGs in English (`en`) and Simpl
 
 ---
 
-## Verification & Why You Can Trust It
+## Verifiable by Design
 
-Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.github.io/gitreceipt/), or download a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.0 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
+Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.github.io/gitreceipt/), or export a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.0 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
 
-| Layer | What it stops | How it works |
-|---|---|---|
-| **1. Who generated it** | Running a local script to fake your PR stats | GitHub Actions OIDC + Fulcio short-lived cert (`github-hosted` runner, repo owner = contributor) |
-| **2. Tamper-evident signature** | Editing the ledger after generation | Sigstore DSSE signature + Rekor public transparency log |
-| **3. Per-PR proof** | Inserting fake PRs or silently dropping items | RFC 6962 Merkle tree + canonical JSON & triple diff hashes (supports sharing a single PR alone) |
-| **4. Proof of time** | Backdating snapshots or rewriting history later | OpenTimestamps anchored in Bitcoin blocks (upgraded automatically without re-signing) |
-| **5. Merge origin receipt** | Extra cross-check on GitHub-merged commits | Optional GitHub `web-flow` GPG commit signature verification |
+- **No local spoofing** — Only accepts snapshots signed by the official workflow on a GitHub-hosted runner for the matching repo owner (`Actions OIDC` · `Fulcio`)
+- **Tamper-evident ledger** — Every sync is signed and recorded in a public transparency log; editing one byte fails verification (`Sigstore` · `Rekor`)
+- **Per-PR offline proof** — Every PR is committed into a Merkle tree so you can export and share one contribution alone (`RFC 6962`)
+- **Proof of time** — Snapshot digests are anchored in Bitcoin blocks, proving the record existed before that block was mined (`OpenTimestamps`)
+- **Merge origin receipt** — GitHub-merged commits carry an independent check against GitHub's official GPG key (`web-flow GPG`)
 
 <details>
 <summary>Technical details &amp; sharing a single PR offline</summary>
@@ -182,22 +180,17 @@ Every card is backed by a public signed snapshot. Click any card to inspect and 
 - **Share a single PR:** Open any verified snapshot in the browser verifier, expand a PR, and click **Download PR proof**. The exported JSON contains only that PR, the signed Ledger Head, its RFC 6962 Merkle path, and any matching `.ots` / block header / `web-flow` receipt — other PRs and local diffs stay out. Anyone can verify it offline by switching to **Local BTC check** and dropping the file into the verifier (or running `npx @gitreceipt/cli@0.2.0 verify <file> --offline`).
 - **Sigstore & Fulcio OIDC:** Verifies the Fulcio certificate chain, ECDSA-P256 DSSE signature over `ledger/head.json`, Rekor v1/v2 inclusion or RFC 3161 TSA timestamp (±30 min window), and 5 Fulcio V2 OIDs (issuer `.8`, allowlisted `sync.yml` URI `.9` and commit SHA `.10`, `github-hosted` `.11`, `repository_owner_id === contributor.userId` `.17`).
 - **Merkle Ledger & Head Chain:** Recomputes `leafDigest = sha256(JCS(statement))`, checks `recordsMerkleRoot`, `manifestSha256`, `indexSha256`, and `tombstonesSha256`, and supports `--pin-head` shrink detection.
-- **OpenTimestamps & Bitcoin PoW:** Replays `.ots` operations from `headDigest = sha256(JCS(head.bundle))` to the 80-byte Bitcoin block header, verifies PoW (`dSHA256(header) <= target(nBits)`), and cross-checks `blockHash` across ≥ 2 explorers (`mempool.space`, `blockstream.info`) for `verified` (or `partial` in offline mode).
+- **OpenTimestamps & Bitcoin PoW:** Replays `.ots` operations from `headDigest = sha256(JCS(head.bundle))` to the 80-byte Bitcoin block header, verifies PoW (`dSHA256(header) <= target(nBits)`), and cross-checks `blockHash` across ≥ 2 explorers (`mempool.space`, `blockstream.info`) for `verified` (or `partial` in offline mode), upgrading without re-signing `head.json`.
 - **GitHub `web-flow` GPG:** Reconstructs the raw Git commit object with `gpgsig`, verifies SHA-1 === `mergeCommitSha`, and checks OpenPGP against GitHub's bundled `web-flow` keyring (`RSA-4096` current, `RSA-2048` pre-`2024-01-16`). Absent receipts never invalidate a record.
 - **Browser / Node parity:** `@gitreceipt/verifier-web` (pure WebCrypto in a Web Worker) and `@gitreceipt/verifier-node` produce identical reports for the same input.
 
 </details>
 
----
+### What it does not claim
 
-## Trust Boundaries
-
-| Proves | Does NOT claim |
-|---|---|
-| Listed PRs were captured and signed by the official workflow on a `github-hosted` runner for the matching immutable `userId` | Code quality, impact, or that only one human controls an account |
-| Every record belongs to the exact signed snapshot (`snapshot_membership`) | Completeness — never claims a contributor has no other or retracted PRs |
-| Once Bitcoin-anchored, the snapshot existed strictly before that block time | Original merge time of historical PRs merged before installation (marked `BACKFILLED_RECORD`) |
-| Collects strictly public external `MERGED` PRs by default (`include_stats_only: false`); `retract` removes items from the active ledger | Erasing historical Git commits on `retract` (unless the orphan branch is rewritten), or backups if your GitHub account is lost — save offline copies outside GitHub |
+- **Snapshot membership, not completeness** — Proves the listed PRs belong to this signed snapshot without tampering; never claims code quality or that no other PRs exist.
+- **Public external merged PRs by default** — Unmerged merge-rate stats are off by default (`include_stats_only: false`); historical PRs merged before installation prove capture time rather than original merge time (`BACKFILLED_RECORD`).
+- **Retraction & backup boundary** — `retract` removes a record from the active ledger and prevents re-collection, but does not erase past Git commits; save offline snapshots outside GitHub for long-term archival.
 
 Full threat model and normative spec: [docs/protocol-v0.1.md §3](docs/protocol-v0.1.md#3-trust-assumptions--non-goals) · [docs/protocol-v0.2.md](docs/protocol-v0.2.md).
 
