@@ -95,7 +95,7 @@ permissions:
 jobs:
   sync:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@4bc2aa76626d759317ac8ba0db6c9a63b870791e # v0.2.2
+    uses: gitreceipt/gitreceipt/.github/workflows/sync.yml@e4a629761d48caa5e9ac58db61030d57e69951f3 # v0.2.3
     with:
       theme: receipt
       locale: zh-CN

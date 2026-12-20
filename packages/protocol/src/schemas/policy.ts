@@ -103,6 +103,13 @@ export const DEFAULT_ALGORITHM_POLICY: AlgorithmPolicy = AlgorithmPolicySchema.p
           status: 'active',
           untrustedFromBitcoinHeight: null,
         },
+        {
+          version: 'v0.2.3',
+          commitSha: 'e4a629761d48caa5e9ac58db61030d57e69951f3',
+          bundleCommitSha: '1f8af5840d9665207633559700dd97da675022f0',
+          status: 'active',
+          untrustedFromBitcoinHeight: null,
+        },
       ],
     },
   ],
