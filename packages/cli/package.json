@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "description": "Verifiable static SVG receipts for your merged external GitHub PRs — zero PAT, offline verifiable",
-  "homepage": "https://gitreceipt.github.io/gitreceipt/",
+  "homepage": "https://gitreceipt.org/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/gitreceipt/gitreceipt.git",

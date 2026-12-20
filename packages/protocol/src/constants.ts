@@ -9,7 +9,7 @@ export const PROTOCOL_VERSION = '0.1' as const;
 export const PROTOCOL_PROFILE = 'v0.1-lite' as const;
 export const PROTOCOL_V02_VERSION = '0.2' as const;
 export const PROTOCOL_V02_PROFILE = 'v0.2-full-proof' as const;
-export const VERIFIER_BASE_URL = 'https://gitreceipt.github.io/gitreceipt/' as const;
+export const VERIFIER_BASE_URL = 'https://gitreceipt.org/' as const;
 
 export const DEFAULT_OTS_CALENDARS = [
   'https://a.pool.opentimestamps.org',

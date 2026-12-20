@@ -4,7 +4,7 @@
 > **Status:** Normative Implementation Specification (Stage 3 / P2 Full-Proof)
 > **Supersedes / Extends:** [GitReceipt Protocol v0.1-lite](./protocol-v0.1.md) (100% backward compatible with `v0.1` snapshots, single-record exports, `leafDigest`s, and signed Ledger Heads)
 > **Canonical Repository:** `https://github.com/gitreceipt/gitreceipt`
-> **Verifier Site Base URL:** `https://gitreceipt.github.io/gitreceipt/`
+> **Verifier Site Base URL:** `https://gitreceipt.org/` (GitHub Pages custom domain; legacy `https://gitreceipt.github.io/gitreceipt/` redirects automatically)
 > **Schema Namespace:** `https://gitreceipt.dev/*`
 
 This document specifies the **GitReceipt `v0.2-full-proof`** open protocol extensions for third-party implementers. Unless explicitly extended below, all core invariants, RFC 8785 JCS canonicalization rules, heterogeneous triple-hash diff digests, RFC 6962 §2.1 Merkle tree rules, Sigstore Bundle v0.3 / Fulcio V2 5-claim OIDC verification rules, P0→P1 admission controls, pending-tombstone partitioning, and reproducible release supply-chain requirements defined in [docs/protocol-v0.1.md](./protocol-v0.1.md) remain normative and unchanged.
@@ -40,7 +40,7 @@ All `v0.1` schema URIs remain valid. `v0.2` adds:
 | Constant / Artifact | Value |
 |---|---|
 | Protocol Version / Profile | `0.2` / `v0.2-full-proof` |
-| Static Verifier Site Base URL (`VERIFIER_BASE_URL`) | `https://gitreceipt.github.io/gitreceipt/` |
+| Static Verifier Site Base URL (`VERIFIER_BASE_URL`) | `https://gitreceipt.org/` |
 | Default OTS Calendars | `https://a.pool.opentimestamps.org`, `https://b.pool.opentimestamps.org`, `https://a.pool.eternitywall.com`, `https://ots.btc.catallaxy.com` |
 | Default Bitcoin Explorers | `https://mempool.space/api`, `https://blockstream.info/api` |
 | OTS Pending Warning Threshold | `24` hours (`OTS_PENDING_WARNING_HOURS`) |
@@ -230,4 +230,4 @@ Existing `v0.1` snapshot bundles (omitting `proofs` and `receipts`) remain 100% 
 
 - **`@gitreceipt/verifier-web`** (`packages/verifier-web`) MUST contain zero Node.js built-ins (`lib: ["ES2023", "DOM"]`, `types: []`) and perform full Sigstore v0.3 verification directly in-browser via WebCrypto (`crypto.subtle`): Fulcio certificate chain against the bundled Trusted Root, DSSE PAE ECDSA-P256, Rekor v1 SET & inclusion proof, Rekor v2 checkpoint & RFC 6962 inclusion proof, RFC 3161 TSA CMS verification, all 5 Fulcio V2 OIDC extension checks (`.8`, `.9`, `.10`, `.11`, `.17`), 30-minute `trustedTime` window, policy evaluation, ledger Merkle verification, OTS replay/PoW/explorer cross-check, and OpenPGP `web-flow` receipt verification.
 - **Differential Conformance Invariant:** Given identical input artifacts, policy, trusted root, explorer responses, and clock, `@gitreceipt/verifier-node` and `@gitreceipt/verifier-web` MUST produce deep-equal `SnapshotVerificationReport` and `VerificationReport` JSON structures.
-- **Static Verifier App (`apps/verifier`):** Hosted statically at `https://gitreceipt.github.io/gitreceipt/` (no server, no analytics, no runtime CDN fonts). Supports `?u=<login>` (fetching `https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/ledger/snapshot-bundle.json`) and local drag-and-drop offline files in a Web Worker, displaying progressive verification stages and the mandatory honest claim scope: *"This record belongs to the specified signed snapshot; not a claim of completeness."*
+- **Static Verifier App (`apps/verifier`):** Hosted statically at `https://gitreceipt.org/` (no server, no analytics, no runtime CDN fonts). Supports `?u=<login>` (fetching `https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/ledger/snapshot-bundle.json`) and local drag-and-drop offline files in a Web Worker, displaying progressive verification stages and the mandatory honest claim scope: *"This record belongs to the specified signed snapshot; not a claim of completeness."*

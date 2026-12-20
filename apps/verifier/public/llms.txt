@@ -8,7 +8,7 @@ Follow the canonical deterministic installation guide before making any edits to
 
 - Canonical install protocol (`v0.2.0`): https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 - Repository page: https://github.com/gitreceipt/gitreceipt/blob/main/docs/llms-install.md
-- Pinned `Document-SHA256` (canonical body below header block): `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`
+- Pinned `Document-SHA256` (canonical body below header block): `8da37266b3fc86739fb8c9d17454aba38ed5c1e68d526b212d46b7b902301eca`
 
 ### Hard Guardrails (Never Violate)
 
@@ -47,7 +47,7 @@ Default collection scope: public external `MERGED` PRs only (`include_stats_only
 
 ## Browser Verifier & Documentation
 
-- Zero-backend browser verifier: `https://gitreceipt.github.io/gitreceipt/?u=<login>`
+- Zero-backend browser verifier: `https://gitreceipt.org/?u=<login>`
 - Expand a PR in a valid, non-demo snapshot and choose "Download PR proof" to save a single-record JSON locally. Reopen the proof in the browser or use `gitreceipt verify <file> --offline`. The JSON report contains results only.
 - Protocol v0.2 specification: https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md
 - Design system (`DESIGN.md`): https://github.com/gitreceipt/gitreceipt/blob/main/DESIGN.md

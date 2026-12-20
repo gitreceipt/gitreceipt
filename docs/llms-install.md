@@ -3,7 +3,7 @@
 > **Document-Version:** `0.2.0` (`v0.2-full-proof`, Stage 3 / P2)
 > **Canonical-Repository:** `https://github.com/gitreceipt/gitreceipt`
 > **Release-Tag:** `v0.2.0`
-> **Document-SHA256:** `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`
+> **Document-SHA256:** `8da37266b3fc86739fb8c9d17454aba38ed5c1e68d526b212d46b7b902301eca`
 > **Integrity Note:** `Document-SHA256` is the SHA-256 hex digest of the canonical body below this metadata header block, stamped and verified via `node scripts/release.mjs stamp-llms --version v0.2.0 --check`. The copy hosted at `https://gitreceipt.dev/llms-install.md` MUST match the exact SHA-256 of `docs/llms-install.md` in signed git tag `v0.2.0`.
 
 This document is a deterministic, zero-ambiguity installation protocol for AI coding assistants (Claude Code, Cursor, Codex, etc.) configuring **GitReceipt** in a user's GitHub profile repository.
@@ -143,7 +143,7 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
     <img alt="GitReceipt external merged PRs summary for <owner>" src="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/cards/summary-light.svg" />
   </picture>
 </a>
-<p><sub><a href="https://gitreceipt.github.io/gitreceipt/?u=<owner>">Verify this receipt</a> · <a href="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/ledger/snapshot-bundle.json">Download offline snapshot</a></sub></p>
+<p><sub><a href="https://gitreceipt.org/?u=<owner>">Verify this receipt</a> · <a href="https://raw.githubusercontent.com/<owner>/<repo>/gitreceipt-data/ledger/snapshot-bundle.json">Download offline snapshot</a></sub></p>
 <!-- GITRECEIPT:END -->
 ```
 

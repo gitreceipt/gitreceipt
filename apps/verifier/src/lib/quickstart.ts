@@ -2,7 +2,7 @@ import type { CardLocale, ThemeName } from '@gitreceipt/protocol';
 
 export const LLMS_INSTALL_VERSION = '0.2.0' as const;
 export const LLMS_INSTALL_SHA256 =
-  'c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717' as const;
+  '8da37266b3fc86739fb8c9d17454aba38ed5c1e68d526b212d46b7b902301eca' as const;
 export const LLMS_INSTALL_RAW_URL =
   'https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md' as const;
 export const GITHUB_REPO_URL =

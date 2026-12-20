@@ -8,7 +8,7 @@ body:
       label: Affected component
       options:
         - Collector workflow (sync.yml)
-        - Browser verifier (gitreceipt.github.io/gitreceipt)
+        - Browser verifier (gitreceipt.org)
         - CLI (@gitreceipt/cli)
         - SVG renderer / theme
         - Docs / AI install (llms-install.md)

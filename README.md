@@ -8,7 +8,7 @@
 
 Static light & dark GitHub Profile README cards for your merged external pull requests — zero PAT, zero `main` branch clutter, and independently verifiable offline.
 
-[Quickstart](#quickstart) · [Themes](#themes) · [Verification](#verification) · [Browser Verifier](https://gitreceipt.github.io/gitreceipt/) · [Protocol v0.2](docs/protocol-v0.2.md)
+[Quickstart](#quickstart) · [Themes](#themes) · [Verification](#verification) · [Browser Verifier](https://gitreceipt.org/) · [Protocol v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -20,7 +20,7 @@ Static light & dark GitHub Profile README cards for your merged external pull re
 
 </div>
 
-GitReceipt generates self-contained light & dark SVG cards for your GitHub Profile README from your merged public external pull requests. Everything runs via GitHub Actions on an isolated `gitreceipt-data` branch — no external stats server, no Personal Access Token, and zero commits touching `main`. Every snapshot is signed and verifiable in your [browser](https://gitreceipt.github.io/gitreceipt/) or offline via CLI.
+GitReceipt generates self-contained light & dark SVG cards for your GitHub Profile README from your merged public external pull requests. Everything runs via GitHub Actions on an isolated `gitreceipt-data` branch — no external stats server, no Personal Access Token, and zero commits touching `main`. Every snapshot is signed and verifiable in your [browser](https://gitreceipt.org/) or offline via CLI.
 
 ---
 
@@ -42,7 +42,7 @@ https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.m
 Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.0 doctor` after pushing.
 ```
 
-All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`).
+All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `8da37266b3fc86739fb8c9d17454aba38ed5c1e68d526b212d46b7b902301eca`).
 
 </details>
 
@@ -109,7 +109,7 @@ jobs:
 ```html
 <!-- GITRECEIPT:START -->
 <p align="center">
-  <a href="https://gitreceipt.github.io/gitreceipt/?u=<login>">
+  <a href="https://gitreceipt.org/?u=<login>">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-light.svg" />
@@ -166,7 +166,7 @@ All four themes ship paired light & dark static SVGs in English (`en`) and Simpl
 
 ## Verification
 
-Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.github.io/gitreceipt/), or export a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.0 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
+Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.org/), or export a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.0 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
 
 - **No local spoofing** — Only accepts snapshots signed by the official workflow on a GitHub-hosted runner for the matching repo owner (`Actions OIDC` · `Fulcio`)
 - **Tamper-evident ledger** — Every sync is signed and recorded in a public transparency log; editing one byte fails verification (`Sigstore` · `Rekor`)

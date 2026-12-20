@@ -2,7 +2,7 @@
 
 **Show the world where your pull requests landed.**
 
-Official CLI for [GitReceipt](https://github.com/gitreceipt/gitreceipt) — static light & dark GitHub Profile README receipts for your merged external open-source pull requests. Zero Personal Access Tokens, zero `main` branch clutter, and independently verifiable in the [browser verifier](https://gitreceipt.github.io/gitreceipt/) or offline via CLI.
+Official CLI for [GitReceipt](https://github.com/gitreceipt/gitreceipt) — static light & dark GitHub Profile README receipts for your merged external open-source pull requests. Zero Personal Access Tokens, zero `main` branch clutter, and independently verifiable in the [browser verifier](https://gitreceipt.org/) or offline via CLI.
 
 ## Quickstart
 
@@ -32,6 +32,6 @@ Use `--theme=receipt|github|emission|rail` and `--locale=zh-CN` as needed. Pushi
 ## Links
 
 - GitHub Repository: https://github.com/gitreceipt/gitreceipt
-- Browser Verifier & Live Preview: https://gitreceipt.github.io/gitreceipt/
+- Browser Verifier & Live Preview: https://gitreceipt.org/
 - Protocol Specification (`v0.2`): https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md
 - License: MIT

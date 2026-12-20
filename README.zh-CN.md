@@ -8,7 +8,7 @@
 
 为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验真。
 
-[快速开始](#快速开始) · [四套主题](#四套主题) · [如何验真](#如何验真) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
+[快速开始](#快速开始) · [四套主题](#四套主题) · [如何验真](#如何验真) · [在线验真页](https://gitreceipt.org/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -20,7 +20,7 @@
 
 </div>
 
-GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓库的 Pull Requests，在独立的 `gitreceipt-data` 分支上生成纯静态深浅双色 SVG 卡片——无需第三方画图服务、无需 Personal Access Token，也不向 `main` 分支写入数据文件。每次快照都带有密码学签名，可在[浏览器](https://gitreceipt.github.io/gitreceipt/?lang=zh)或命令行离线独立核验。
+GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓库的 Pull Requests，在独立的 `gitreceipt-data` 分支上生成纯静态深浅双色 SVG 卡片——无需第三方画图服务、无需 Personal Access Token，也不向 `main` 分支写入数据文件。每次快照都带有密码学签名，可在[浏览器](https://gitreceipt.org/?lang=zh)或命令行离线独立核验。
 
 ---
 
@@ -42,7 +42,7 @@ https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.m
 请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.0 doctor` 确认正常。
 ```
 
-完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`）。
+完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`8da37266b3fc86739fb8c9d17454aba38ed5c1e68d526b212d46b7b902301eca`）。
 
 </details>
 
@@ -110,7 +110,7 @@ jobs:
 ```html
 <!-- GITRECEIPT:START -->
 <p align="center">
-  <a href="https://gitreceipt.github.io/gitreceipt/?u=<login>&amp;lang=zh">
+  <a href="https://gitreceipt.org/?u=<login>&amp;lang=zh">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/<login>/<login>/gitreceipt-data/cards/summary-light.svg" />
@@ -167,7 +167,7 @@ jobs:
 
 ## 如何验真
 
-每张小票背后都有一份公开签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh)纯本地核验，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 脱离 GitHub 离线复验。
+每张小票背后都有一份公开签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.org/?lang=zh)纯本地核验，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 脱离 GitHub 离线复验。
 
 - **防本地造假** — 仅接受官方工作流在 GitHub 托管环境中签发的快照（`Actions OIDC` · `Fulcio`）
 - **防事后篡改** — 每次同步签名并写入公开透明日志，改动任意字符即验签失败（`Sigstore` · `Rekor`）

@@ -1,6 +1,7 @@
 name: Deploy Verifier Site (GitHub Pages)
 
-# NOTE: GitHub Pages deployment for this project site (`https://gitreceipt.github.io/gitreceipt/`)
+# NOTE: GitHub Pages deployment for this project site (`https://gitreceipt.org/`,
+# redirected from `https://gitreceipt.github.io/gitreceipt/`)
 # requires the `gitreceipt/gitreceipt` repository to be PUBLIC (or on a plan that supports
 # private GitHub Pages). While the repository remains private during pre-launch development,
 # this workflow is staged and ready to activate once the repository is made public.
