@@ -1234,6 +1234,10 @@ button:disabled {
   color: var(--receipt-warn);
 }
 
+.receipt-stamp.grade-pending {
+  color: var(--accent-link);
+}
+
 .receipt-stamp.grade-invalid {
   color: var(--receipt-stamp);
 }
@@ -1491,6 +1495,7 @@ button:disabled {
 }
 
 .step-icon.state-info,
+.step-icon.state-pending,
 .step-icon.state-running {
   color: var(--accent-link);
 }
@@ -1605,7 +1610,7 @@ button:disabled {
 }
 
 .warning-icon.sev-info {
-  color: var(--ink-secondary);
+  color: var(--accent-link);
   margin-top: 2px;
 }
 

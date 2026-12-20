@@ -179,6 +179,49 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).not.toContain('CHECKING…');
   });
 
+  it('uses a calm clock state instead of warning triangles when waiting for Bitcoin block confirmation', async () => {
+    const sample = buildSampleSnapshotArtifact();
+    const session = await runWebVerification({ artifact: sample, offline: false, onStep: () => {} });
+    const pendingSteps = session.steps.map((step) =>
+      step.id === 'anchor' ? { ...step, state: 'pending' as const } : step,
+    );
+    const pendingAnchor = {
+      status: 'pending' as const,
+      bitcoinBlockHeight: null,
+      bitcoinBlockHash: null,
+      bitcoinBlockTime: null,
+      coversFullBundle: true,
+      blockHeaderSource: 'unverified_header' as const,
+      pendingCalendars: ['https://a.pool.opentimestamps.org'],
+    };
+    const pendingReport = {
+      ...session.report,
+      overallGrade: 'partial' as const,
+      warnings: ['ANCHOR_PENDING'],
+      records: session.report.records.map((r) => ({
+        ...r,
+        dimensions: { ...r.dimensions, temporalAnchor: pendingAnchor },
+      })),
+    };
+    const html = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        status: 'ready',
+        activeArtifact: sample,
+        session: {
+          ...session,
+          headAnchor: pendingAnchor,
+          report: pendingReport,
+          steps: pendingSteps,
+        },
+      }),
+    );
+    expect(html).toContain('receipt-stamp grade-pending');
+    expect(html).toContain('step-icon state-pending');
+    expect(html).toContain('已通过 4 / 6 项 · 1 项等待中');
+    expect(html).not.toContain('step-icon state-warn');
+  });
+
   it('limits long result lists but searches every record before pagination', async () => {
     const artifact = buildSampleSnapshotArtifact();
     const session = await runWebVerification({ artifact, offline: true, onStep: () => {} });

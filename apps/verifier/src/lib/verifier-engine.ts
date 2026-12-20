@@ -207,9 +207,11 @@ function buildStepsFromReport(params: {
   const anchorStepState =
     anchorStatus === 'confirmed'
       ? 'pass'
-      : anchorStatus === 'confirmed_offline' || anchorStatus === 'pending' || anchorStatus === 'missing'
-        ? 'warn'
-        : 'fail';
+      : anchorStatus === 'pending'
+        ? 'pending'
+        : anchorStatus === 'confirmed_offline' || anchorStatus === 'missing'
+          ? 'warn'
+          : 'fail';
 
   const anchorDetails: StepDetailRow[] = [
     { label: 'Anchor status', value: anchorStatus, mono: true },

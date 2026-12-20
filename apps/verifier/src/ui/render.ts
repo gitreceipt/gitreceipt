@@ -172,6 +172,8 @@ function stepIconName(
   switch (state) {
     case 'pass':
       return 'check-circle';
+    case 'pending':
+      return 'clock';
     case 'warn':
       return 'warn-triangle';
     case 'fail':
@@ -770,6 +772,13 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
 
   const codePrefix = headDigest ? headDigest.slice(0, 8) : login;
   const barcodeCode = `${formatSnapshotCode(codePrefix)} · HEAD-${String(headSeq ?? 0).padStart(3, '0')}`;
+  const translatedWarnings = report ? deduplicateWarnings(report.warnings, state.locale) : [];
+  const isPurePendingPartial =
+    grade === 'partial' &&
+    anchor?.status === 'pending' &&
+    translatedWarnings.every((w) => w.severity === 'info');
+  const stampIconName = isPurePendingPartial ? 'clock' : gm.iconName;
+  const stampClassName = isPurePendingPartial ? 'grade-pending' : gm.className;
 
   return `
     <aside class="receipt-column" aria-label="${escapeHtml(copy.report.slipSubhead)}">
@@ -782,8 +791,8 @@ function renderReceiptSlip(state: AppState, copy: UiCopy): string {
           </div>
 
           <div class="receipt-stamp-wrap" aria-live="polite">
-            <div class="receipt-stamp ${gm.className}">
-              ${icon(gm.iconName, '', 14)}
+            <div class="receipt-stamp ${stampClassName}">
+              ${icon(stampIconName, '', 14)}
               <span>${escapeHtml(gm.label)}</span>
             </div>
             <p class="receipt-stamp-caption">${escapeHtml(caption)}</p>
@@ -935,13 +944,16 @@ function localizeStepDetailRow(
 function renderStepsBox(state: AppState, copy: UiCopy): string {
   const steps = state.session?.steps ?? state.liveSteps;
   const passCount = steps.filter((s) => s.state === 'pass').length;
+  const pendingCount = steps.filter((s) => s.state === 'pending').length;
   const failCount = steps.filter((s) => s.state === 'fail').length;
   const summaryLabel =
     state.status === 'verifying'
       ? copy.report.stepsRunning
       : failCount > 0
         ? copy.report.stepsFailedFmt(failCount)
-        : copy.report.stepsPassedFmt(passCount, steps.length);
+        : pendingCount > 0
+          ? copy.report.stepsPendingFmt(passCount, pendingCount, steps.length)
+          : copy.report.stepsPassedFmt(passCount, steps.length);
 
   const itemsHtml = steps
     .map((step) => {
@@ -1019,12 +1031,15 @@ function renderWarningsBox(state: AppState, copy: UiCopy): string {
   if (!report || report.warnings.length === 0) return '';
 
   const translated = deduplicateWarnings(report.warnings, state.locale);
+  const hasRealWarning = translated.some((w) => w.severity === 'error' || w.severity === 'warn');
+  const onlyPending = translated.every((w) => /^(ANCHOR_PENDING|OTS_PENDING)/.test(w.code));
+  const headerIcon = hasRealWarning ? 'warn-triangle' : onlyPending ? 'clock' : 'info';
 
   return `
     <section class="gh-box" aria-labelledby="warnings-heading">
       <div class="gh-box-header">
         <div class="gh-box-title-group">
-          ${icon('warn-triangle', '', 15)}
+          ${icon(headerIcon, '', 15)}
           <h2 id="warnings-heading" class="gh-box-title">${escapeHtml(copy.report.warningsTitle)}</h2>
           <span class="counter-pill">${translated.length}</span>
         </div>
@@ -1033,7 +1048,14 @@ function renderWarningsBox(state: AppState, copy: UiCopy): string {
       <ul class="warning-list">
         ${translated
           .map((w) => {
-            const ic = w.severity === 'error' ? 'x-circle' : w.severity === 'warn' ? 'warn-triangle' : 'info';
+            const ic =
+              w.severity === 'error'
+                ? 'x-circle'
+                : w.severity === 'warn'
+                  ? 'warn-triangle'
+                  : /^(ANCHOR_PENDING|OTS_PENDING)/.test(w.code)
+                    ? 'clock'
+                    : 'info';
             return `
               <li class="warning-item">
                 <span class="warning-icon sev-${w.severity}">${icon(ic, '', 15)}</span>

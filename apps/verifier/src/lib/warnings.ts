@@ -48,7 +48,7 @@ const WARNING_RULES: readonly WarningRule[] = [
   },
   {
     match: /^(ANCHOR_PENDING|OTS_PENDING)/,
-    severity: 'warn',
+    severity: 'info',
     title: {
       en: 'Bitcoin anchor pending confirmation',
       'zh-CN': '比特币锚定正在等待出块确认',

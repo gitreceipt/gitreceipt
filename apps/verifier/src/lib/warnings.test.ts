@@ -5,6 +5,7 @@ import { deduplicateWarnings, translateWarning } from './warnings.js';
 describe('plain-language warning translation', () => {
   it('translates v0.2 anchor, receipt, and time-aware revocation warnings', () => {
     expect(translateWarning('NO_TEMPORAL_ANCHOR').severity).toBe('warn');
+    expect(translateWarning('ANCHOR_PENDING').severity).toBe('info');
     expect(translateWarning('ANCHOR_PENDING').title).toContain('pending');
     expect(translateWarning('ANCHOR_OFFLINE_POW_ONLY').explanation).toContain('Proof-of-Work');
     expect(translateWarning('TEMPORAL_ANCHOR_INVALID:bad_pow').severity).toBe('error');

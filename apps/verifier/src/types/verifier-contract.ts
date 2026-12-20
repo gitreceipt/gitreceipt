@@ -31,7 +31,7 @@ export type StepId =
   | 'receipts'
   | 'upstream';
 
-export type StepState = 'queued' | 'running' | 'pass' | 'warn' | 'fail' | 'info';
+export type StepState = 'queued' | 'running' | 'pass' | 'pending' | 'warn' | 'fail' | 'info';
 
 export interface StepDetailRow {
   readonly label: string;
