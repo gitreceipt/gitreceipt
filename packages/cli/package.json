@@ -1,10 +1,32 @@
 {
-  "name": "gitreceipt",
+  "name": "@gitreceipt/cli",
   "version": "0.2.0",
-  "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Developer CLI for GitReceipt (init, doctor, verify, archive, export, retract)",
+  "description": "Verifiable static SVG receipts for your merged external GitHub PRs — zero PAT, offline verifiable",
+  "homepage": "https://gitreceipt.github.io/gitreceipt/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gitreceipt/gitreceipt.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/gitreceipt/gitreceipt/issues"
+  },
+  "keywords": [
+    "github",
+    "profile",
+    "readme",
+    "pull-requests",
+    "open-source",
+    "svg",
+    "sigstore",
+    "opentimestamps",
+    "verifiable"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "gitreceipt": "./dist/bin.js"
   },
@@ -19,7 +41,8 @@
   },
   "files": [
     "dist/*.js",
-    "dist/types"
+    "dist/types",
+    "README.md"
   ],
   "engines": {
     "node": ">=22.22.2"

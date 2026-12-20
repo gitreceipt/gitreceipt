@@ -798,8 +798,8 @@ export function updatePolicyJsonContent(jsonContent, params) {
 const LLMS_VERSION_HEADER_REGEX = /^(>\s*\*\*Document-Version:\*\*\s*)`([^`]+)`(.*)$/m;
 const LLMS_TAG_HEADER_REGEX = /^(>\s*\*\*Release-Tag:\*\*\s*)`([^`]+)`(.*)$/m;
 const LLMS_SHA_HEADER_REGEX = /^(>\s*\*\*Document-SHA256:\*\*\s*)`([^`]+)`(.*)$/m;
-const NPX_GITRECEIPT_CMD_REGEX = /\bnpx\s+gitreceipt(?:@([^\s`'"\)\]]+))?(?=\s|$|[`'"\)\]])/g;
-const NPX_GITRECEIPT_INIT_REGEX = /\bnpx\s+gitreceipt@([^\s`'"\)\]]+)\s+init\b/;
+const NPX_GITRECEIPT_CMD_REGEX = /\bnpx\s+@gitreceipt\/cli(?:@([^\s`'"\)\]]+))?(?=\s|$|[`'"\)\]])/g;
+const NPX_GITRECEIPT_INIT_REGEX = /\bnpx\s+@gitreceipt\/cli@([^\s`'"\)\]]+)\s+init\b/;
 
 /**
  * Extract the canonical body of `docs/llms-install.md` strictly below the top metadata
@@ -837,8 +837,8 @@ export function extractLlmsCanonicalBody(content) {
 }
 
 /**
- * Verify that EVERY `npx gitreceipt` command in `docs/llms-install.md` uses the exact
- * pinned version `npx gitreceipt@<version>` and that at least one `init` command exists.
+ * Verify that EVERY `npx @gitreceipt/cli` command in `docs/llms-install.md` uses the exact
+ * pinned version `npx @gitreceipt/cli@<version>` and that at least one `init` command exists.
  *
  * @param {string} body
  * @param {string} version
@@ -846,19 +846,19 @@ export function extractLlmsCanonicalBody(content) {
 export function validateLlmsVersionCommands(body, version) {
   const matches = [...body.matchAll(NPX_GITRECEIPT_CMD_REGEX)];
   if (matches.length === 0) {
-    throw new Error(`No "npx gitreceipt@${version}" commands found in llms-install.md`);
+    throw new Error(`No "npx @gitreceipt/cli@${version}" commands found in llms-install.md`);
   }
 
   for (const match of matches) {
     const pinnedVersion = match[1];
     if (pinnedVersion === undefined) {
       throw new Error(
-        `Unpinned command "${match[0]}" found in llms-install.md (must be pinned to "npx gitreceipt@${version}")`,
+        `Unpinned command "${match[0]}" found in llms-install.md (must be pinned to "npx @gitreceipt/cli@${version}")`,
       );
     }
     if (pinnedVersion !== version) {
       throw new Error(
-        `Version mismatch in llms-install.md command "${match[0]}": expected "npx gitreceipt@${version}"`,
+        `Version mismatch in llms-install.md command "${match[0]}": expected "npx @gitreceipt/cli@${version}"`,
       );
     }
   }
@@ -866,7 +866,7 @@ export function validateLlmsVersionCommands(body, version) {
   const initMatch = NPX_GITRECEIPT_INIT_REGEX.exec(body);
   if (initMatch === null || initMatch[1] !== version) {
     throw new Error(
-      `Missing exact pinned installation command "npx gitreceipt@${version} init" in llms-install.md`,
+      `Missing exact pinned installation command "npx @gitreceipt/cli@${version} init" in llms-install.md`,
     );
   }
 }
@@ -982,8 +982,10 @@ export function assertStandaloneCliPackageJson(pkg, expectedVersion) {
   if (pkg === null || typeof pkg !== 'object' || Array.isArray(pkg)) {
     throw new Error('Invalid packed CLI package.json: expected JSON object');
   }
-  if (pkg.name !== 'gitreceipt') {
-    throw new Error(`Invalid packed CLI package name: expected "gitreceipt", got ${JSON.stringify(pkg.name)}`);
+  if (pkg.name !== '@gitreceipt/cli') {
+    throw new Error(
+      `Invalid packed CLI package name: expected "@gitreceipt/cli", got ${JSON.stringify(pkg.name)}`,
+    );
   }
   if (expectedVersion !== undefined) {
     const { version } = normalizeVersion(expectedVersion);

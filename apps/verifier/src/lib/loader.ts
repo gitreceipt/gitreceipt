@@ -16,6 +16,40 @@ import {
 import type { LoadedArtifact } from '../types/verifier-contract.js';
 import { buildRawSnapshotUrls, isValidGitHubLogin } from './format.js';
 
+const OWNER_CACHE_PREFIX = 'gitreceipt-owner-id-v1:';
+const OWNER_CACHE_TTL_MS = 15 * 60 * 1000;
+
+function readCachedOwnerUserId(login: string): number | null {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(`${OWNER_CACHE_PREFIX}${login.toLowerCase()}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { readonly userId?: unknown; readonly checkedAt?: unknown };
+    if (
+      typeof parsed.userId === 'number' &&
+      typeof parsed.checkedAt === 'number' &&
+      Date.now() - parsed.checkedAt < OWNER_CACHE_TTL_MS
+    ) {
+      return parsed.userId;
+    }
+  } catch {
+    // Ignore storage unavailability
+  }
+  return null;
+}
+
+function writeCachedOwnerUserId(login: string, userId: number): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.setItem(
+      `${OWNER_CACHE_PREFIX}${login.toLowerCase()}`,
+      JSON.stringify({ userId, checkedAt: Date.now() }),
+    );
+  } catch {
+    // Ignore storage unavailability
+  }
+}
+
 export class ArtifactLoadError extends Error {
   readonly code:
     | 'INVALID_LOGIN'
@@ -189,10 +223,18 @@ export async function fetchGitHubSnapshot(
   }
 
   const snap = artifact.raw;
-  const ownerCheck = await checkProfileOwnerStatus(login, snap.manifest.contributor, fetchImpl, {
-    allowRateLimitedLoginMatch: true,
-  });
-  const loadWarnings = ownerCheck.status === 'rate_limited_login_match' ? [ownerCheck.warning] : [];
+  const cachedOwnerId = fetchFn === fetch ? readCachedOwnerUserId(login) : null;
+  let loadWarnings: readonly string[] = [];
+  if (cachedOwnerId === null || cachedOwnerId !== snap.manifest.contributor.userId) {
+    const ownerCheck = await checkProfileOwnerStatus(login, snap.manifest.contributor, fetchImpl, {
+      allowRateLimitedLoginMatch: true,
+    });
+    if (ownerCheck.status === 'confirmed' && fetchFn === fetch) {
+      writeCachedOwnerUserId(login, snap.manifest.contributor.userId);
+    } else if (ownerCheck.status === 'rate_limited_login_match') {
+      loadWarnings = [ownerCheck.warning];
+    }
+  }
   const heads: HeadProofEntry[] = [...(snap.proofs?.heads ?? [])];
   const headers: BitcoinBlockHeaderRecord[] = [...(snap.proofs?.headers ?? [])];
   const receipts: OriginReceiptFile[] = [...(snap.receipts ?? [])];

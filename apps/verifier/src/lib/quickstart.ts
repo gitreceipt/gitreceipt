@@ -2,7 +2,7 @@ import type { CardLocale, ThemeName } from '@gitreceipt/protocol';
 
 export const LLMS_INSTALL_VERSION = '0.2.0' as const;
 export const LLMS_INSTALL_SHA256 =
-  '85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a' as const;
+  'c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717' as const;
 export const LLMS_INSTALL_RAW_URL =
   'https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md' as const;
 export const GITHUB_REPO_URL =
@@ -17,7 +17,7 @@ export const MANUAL_YAML_ZH_URL =
 export function cliQuickstartCommands(locale: CardLocale, theme: ThemeName = 'receipt'): string {
   const themeFlag = theme === 'receipt' ? '' : ` --theme=${theme}`;
   return `cd <login>/<login>
-npx gitreceipt@0.2.0 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''}
+npx @gitreceipt/cli@0.2.0 init${themeFlag}${locale === 'zh-CN' ? ' --locale=zh-CN' : ''}
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push`;
@@ -25,7 +25,7 @@ git push`;
 
 export const CLI_QUICKSTART_COMMANDS = cliQuickstartCommands('en');
 
-export const CLI_EXPORT_COMMAND = 'npx gitreceipt@0.2.0 export <recordId> --out proof.json';
+export const CLI_EXPORT_COMMAND = 'npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json';
 
 export const agentPromptEn = (theme: ThemeName) => `Set up GitReceipt in my GitHub profile repository (<login>/<login>) using the official guide:
 ${LLMS_INSTALL_RAW_URL}
@@ -40,8 +40,8 @@ export interface SecondaryCliCommand {
 }
 
 export const SECONDARY_CLI_COMMANDS: readonly SecondaryCliCommand[] = [
-  { cmd: 'npx gitreceipt@0.2.0 verify <login | file> [--offline]', desc: 'Verify ledger, OTS anchor & GPG receipts' },
-  { cmd: 'npx gitreceipt@0.2.0 doctor', desc: 'Audit workflow pin, OTS proofs & calendar health' },
+  { cmd: 'npx @gitreceipt/cli@0.2.0 verify <login | file> [--offline]', desc: 'Verify ledger, OTS anchor & GPG receipts' },
+  { cmd: 'npx @gitreceipt/cli@0.2.0 doctor', desc: 'Audit workflow pin, OTS proofs & calendar health' },
   { cmd: CLI_EXPORT_COMMAND, desc: 'Export an offline proof for one PR' },
 ];
 
@@ -99,7 +99,7 @@ export interface WorkflowComparisonRow {
 export const WORKFLOW_COMPARISON_ROWS: readonly WorkflowComparisonRow[] = [
   {
     aspect: 'How you start',
-    cli: 'Run npx gitreceipt@0.2.0 init in your terminal',
+    cli: 'Run npx @gitreceipt/cli@0.2.0 init in your terminal',
     agent: 'Paste the 3-line prompt into your AI assistant',
   },
   {

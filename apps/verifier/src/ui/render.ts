@@ -1033,7 +1033,14 @@ function renderWarningsBox(state: AppState, copy: UiCopy): string {
   const translated = deduplicateWarnings(report.warnings, state.locale);
   const hasRealWarning = translated.some((w) => w.severity === 'error' || w.severity === 'warn');
   const onlyPending = translated.every((w) => /^(ANCHOR_PENDING|OTS_PENDING)/.test(w.code));
-  const headerIcon = hasRealWarning ? 'warn-triangle' : onlyPending ? 'clock' : 'info';
+  const onlyRateLimited = translated.every((w) => w.code === 'ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT');
+  const headerIcon = hasRealWarning
+    ? 'warn-triangle'
+    : onlyPending
+      ? 'clock'
+      : onlyRateLimited
+        ? 'help-circle'
+        : 'info';
 
   return `
     <section class="gh-box" aria-labelledby="warnings-heading">
@@ -1055,7 +1062,9 @@ function renderWarningsBox(state: AppState, copy: UiCopy): string {
                   ? 'warn-triangle'
                   : /^(ANCHOR_PENDING|OTS_PENDING)/.test(w.code)
                     ? 'clock'
-                    : 'info';
+                    : w.code === 'ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT'
+                      ? 'help-circle'
+                      : 'info';
             return `
               <li class="warning-item">
                 <span class="warning-icon sev-${w.severity}">${icon(ic, '', 15)}</span>

@@ -8,7 +8,7 @@ Follow the canonical deterministic installation guide before making any edits to
 
 - Canonical install protocol (`v0.2.0`): https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 - Repository page: https://github.com/gitreceipt/gitreceipt/blob/main/docs/llms-install.md
-- Pinned `Document-SHA256` (canonical body below header block): `85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`
+- Pinned `Document-SHA256` (canonical body below header block): `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`
 
 ### Hard Guardrails (Never Violate)
 
@@ -16,25 +16,25 @@ Follow the canonical deterministic installation guide before making any edits to
 - **SHA-Pinned Official Workflow**: Never point `jobs.sync.uses` outside `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`.
 - **Zero Data Pollution on `main`**: Never commit `cards/`, `ledger/`, `proofs/`, `*.svg`, `*.ots`, or `snapshot-bundle.json` to `main` or `master`; all artifacts live strictly on orphan branch `gitreceipt-data`.
 - **Least Privilege**: Only `contents: write` and `id-token: write`. Never request `actions: write` or `write-all`.
-- **Idempotent Setup**: Prefer `npx gitreceipt@0.2.0 init --yes --theme=receipt`, followed by `npx gitreceipt@0.2.0 doctor`.
+- **Idempotent Setup**: Prefer `npx @gitreceipt/cli@0.2.0 init --yes --theme=receipt`, followed by `npx @gitreceipt/cli@0.2.0 doctor`.
 
-## CLI Reference (`gitreceipt@0.2.0`)
+## CLI Reference (`@gitreceipt/cli@0.2.0`)
 
 Quickstart in your `<login>/<login>` profile repository:
 ```bash
 cd <login>/<login>
-npx gitreceipt@0.2.0 init
+npx @gitreceipt/cli@0.2.0 init
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-- `npx gitreceipt@0.2.0 init [--yes] [--theme=receipt|github|emission|rail] [--locale=en|zh-CN] [--min-stars=N] [--top-repos=N] [--include-stats-only [--show-stats]] [--no-origin-receipt]`
-- `npx gitreceipt@0.2.0 doctor [--offline]`
-- `npx gitreceipt@0.2.0 verify <username | snapshot-bundle.json | export.json | dir> [--offline] [--json]`
-- `npx gitreceipt@0.2.0 export <recordId> --out file.json`
-- `npx gitreceipt@0.2.0 archive`
-- `npx gitreceipt@0.2.0 retract <recordId> --reason <user_request|privacy|upstream_takedown>` (run in a separate working copy of gitreceipt-data, review and push changes there, then sync. Historical commits remain.)
+- `npx @gitreceipt/cli@0.2.0 init [--yes] [--theme=receipt|github|emission|rail] [--locale=en|zh-CN] [--min-stars=N] [--top-repos=N] [--include-stats-only [--show-stats]] [--no-origin-receipt]`
+- `npx @gitreceipt/cli@0.2.0 doctor [--offline]`
+- `npx @gitreceipt/cli@0.2.0 verify <username | snapshot-bundle.json | export.json | dir> [--offline] [--json]`
+- `npx @gitreceipt/cli@0.2.0 export <recordId> --out file.json`
+- `npx @gitreceipt/cli@0.2.0 archive`
+- `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason <user_request|privacy|upstream_takedown>` (run in a separate working copy of gitreceipt-data, review and push changes there, then sync. Historical commits remain.)
 
 Default collection scope: public external `MERGED` PRs only (`include_stats_only: false`; unmerged PR merge-rate stats are opt-in).
 

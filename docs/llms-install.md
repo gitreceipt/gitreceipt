@@ -3,7 +3,7 @@
 > **Document-Version:** `0.2.0` (`v0.2-full-proof`, Stage 3 / P2)
 > **Canonical-Repository:** `https://github.com/gitreceipt/gitreceipt`
 > **Release-Tag:** `v0.2.0`
-> **Document-SHA256:** `85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`
+> **Document-SHA256:** `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`
 > **Integrity Note:** `Document-SHA256` is the SHA-256 hex digest of the canonical body below this metadata header block, stamped and verified via `node scripts/release.mjs stamp-llms --version v0.2.0 --check`. The copy hosted at `https://gitreceipt.dev/llms-install.md` MUST match the exact SHA-256 of `docs/llms-install.md` in signed git tag `v0.2.0`.
 
 This document is a deterministic, zero-ambiguity installation protocol for AI coding assistants (Claude Code, Cursor, Codex, etc.) configuring **GitReceipt** in a user's GitHub profile repository.
@@ -71,7 +71,7 @@ You MUST obey every guardrail below without exception:
 Run the exact version-pinned non-interactive CLI command:
 
 ```bash
-npx gitreceipt@0.2.0 init --yes --theme=receipt
+npx @gitreceipt/cli@0.2.0 init --yes --theme=receipt
 ```
 
 Optional user-requested flags (only include if requested by the user):
@@ -88,7 +88,7 @@ Optional user-requested flags (only include if requested by the user):
 - `--overwrite-workflow` (only to intentionally replace a customized workflow after reviewing it, with all desired options supplied)
 - `--dependabot` (explicitly opt into `.github/dependabot.yml` for weekly `github-actions` updates)
 
-> `npx gitreceipt@0.2.0 init` is idempotent: re-running updates `.github/workflows/gitreceipt.yml` and replaces only the `<!-- GITRECEIPT:START --> ... <!-- GITRECEIPT:END -->` block in `README.md` without duplicating markers.
+> `npx @gitreceipt/cli@0.2.0 init` is idempotent: re-running updates `.github/workflows/gitreceipt.yml` and replaces only the `<!-- GITRECEIPT:START --> ... <!-- GITRECEIPT:END -->` block in `README.md` without duplicating markers.
 
 ---
 
@@ -184,15 +184,15 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
      ```
    - If Node.js is installed, run the built-in health check and snapshot verification:
      ```bash
-     npx gitreceipt@0.2.0 doctor
-     npx gitreceipt@0.2.0 verify <owner>
+     npx @gitreceipt/cli@0.2.0 doctor
+     npx @gitreceipt/cli@0.2.0 verify <owner>
      ```
 
 4. **Optional offline retention & management commands (Node.js >= 22.22.2):**
-   - Download & triple-hash-verify local `.diff` archives outside GitHub: `npx gitreceipt@0.2.0 archive`
-   - Export a self-contained single-record offline proof JSON (including Head `.ots` proof and `web-flow` receipt when present): `npx gitreceipt@0.2.0 export <recordId> --out proof.json`
-   - Verify a downloaded `snapshot-bundle.json` or exported proof completely offline (no Bitcoin explorer lookups): `npx gitreceipt@0.2.0 verify snapshot-bundle.json --offline`
-   - Retract a record from the active ledger via pending tombstone (does NOT erase historical Git commits unless the orphan branch is rewritten): `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy --dir <data-branch-checkout>`. Run against a separate working copy of `gitreceipt-data`. Review the changes, then commit and push to that branch before the next sync.
+   - Download & triple-hash-verify local `.diff` archives outside GitHub: `npx @gitreceipt/cli@0.2.0 archive`
+   - Export a self-contained single-record offline proof JSON (including Head `.ots` proof and `web-flow` receipt when present): `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json`
+   - Verify a downloaded `snapshot-bundle.json` or exported proof completely offline (no Bitcoin explorer lookups): `npx @gitreceipt/cli@0.2.0 verify snapshot-bundle.json --offline`
+   - Retract a record from the active ledger via pending tombstone (does NOT erase historical Git commits unless the orphan branch is rewritten): `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy --dir <data-branch-checkout>`. Run against a separate working copy of `gitreceipt-data`. Review the changes, then commit and push to that branch before the next sync.
 
 ---
 
@@ -201,5 +201,5 @@ Replace `<owner>` and `<repo>` with the repository parsed from `origin`. If `<!-
 After setup completes, ALWAYS inform the user of these three operational realities:
 
 1. **Minute-level caching (not real-time):** `raw.githubusercontent.com` and GitHub's camo image proxy cache SVGs for several minutes. Do NOT claim the profile card updates in real time.
-2. **60-day schedule inactivity recovery:** GitHub may pause scheduled workflows (`state: disabled_inactivity`) on repositories with no activity for 60 days. Running `npx gitreceipt@0.2.0 doctor` detects this and prints `gh workflow enable gitreceipt.yml` to resume.
-3. **External backup reminder (single failure domain):** By default, `gitreceipt-data` lives inside the user's own GitHub repository — the same failure domain as their GitHub account. Do NOT describe GitHub-only storage or the downloadable snapshot link as "backed up." Remind the user to periodically save `ledger/snapshot-bundle.json` (and run `npx gitreceipt@0.2.0 archive` if retaining `.diff` files) outside GitHub for independent offline verification.
+2. **60-day schedule inactivity recovery:** GitHub may pause scheduled workflows (`state: disabled_inactivity`) on repositories with no activity for 60 days. Running `npx @gitreceipt/cli@0.2.0 doctor` detects this and prints `gh workflow enable gitreceipt.yml` to resume.
+3. **External backup reminder (single failure domain):** By default, `gitreceipt-data` lives inside the user's own GitHub repository — the same failure domain as their GitHub account. Do NOT describe GitHub-only storage or the downloadable snapshot link as "backed up." Remind the user to periodically save `ledger/snapshot-bundle.json` (and run `npx @gitreceipt/cli@0.2.0 archive` if retaining `.diff` files) outside GitHub for independent offline verification.

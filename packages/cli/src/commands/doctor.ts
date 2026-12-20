@@ -375,7 +375,7 @@ function inspectCollectorCheck(
       id: 'workflow-collector',
       status: 'fail',
       message: `No reusable workflow "uses:" reference found in ${WORKFLOW_PATH}.`,
-      remediation: 'Run "npx gitreceipt init" to restore the official reusable workflow reference.',
+      remediation: 'Run "npx @gitreceipt/cli init" to restore the official reusable workflow reference.',
     };
   }
 
@@ -433,7 +433,7 @@ function inspectCollectorCheck(
       id: 'workflow-collector',
       status: 'warn',
       message: `Pinned collector SHA ${shortSha} is deprecated (${evaluation.warnings.join(', ') || 'deprecated'}).`,
-      remediation: `Upgrade ${WORKFLOW_PATH} to the latest official release SHA via "npx gitreceipt init" or Dependabot.`,
+      remediation: `Upgrade ${WORKFLOW_PATH} to the latest official release SHA via "npx @gitreceipt/cli init" or Dependabot.`,
     };
   }
 
@@ -687,7 +687,7 @@ export async function runDoctorCommand(
         id: 'workflow-file',
         status: 'fail',
         message: `Missing ${WORKFLOW_PATH}.`,
-        remediation: 'Run "npx gitreceipt init" to generate .github/workflows/gitreceipt.yml.',
+        remediation: 'Run "npx @gitreceipt/cli init" to generate .github/workflows/gitreceipt.yml.',
       });
     }
   } else {

@@ -271,8 +271,8 @@ jobs:
           set -euo pipefail
           corepack pnpm build
           node scripts/build-cli.mjs --check
-          corepack pnpm --filter gitreceipt typecheck
-          corepack pnpm --filter gitreceipt test
+          corepack pnpm --filter @gitreceipt/cli typecheck
+          corepack pnpm --filter @gitreceipt/cli test
 
       - name: Verify compiled CLI embedded release SHA & package version
         env:
@@ -324,8 +324,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/npm-pack
-          corepack pnpm --filter gitreceipt pack --pack-destination /tmp/npm-pack
-          TARBALL="/tmp/npm-pack/gitreceipt-${RELEASE_VERSION}.tgz"
+          corepack pnpm --filter @gitreceipt/cli pack --pack-destination /tmp/npm-pack
+          TARBALL="/tmp/npm-pack/gitreceipt-cli-${RELEASE_VERSION}.tgz"
           if [ ! -f "$TARBALL" ]; then
             echo "::error::Expected CLI tarball at $TARBALL"
             exit 1
@@ -389,7 +389,7 @@ jobs:
             const llmsFileSha = process.env.LLMS_FILE_SHA;
             const llmsBodySha = process.env.LLMS_BODY_SHA;
             const tarballSha = process.env.TARBALL_SHA;
-            const tarballName = `gitreceipt-${version}.tgz`;
+            const tarballName = `gitreceipt-cli-${version}.tgz`;
 
             const checksums = [
               `${bundleDistSha}  .github/actions/runner/dist/index.js`,

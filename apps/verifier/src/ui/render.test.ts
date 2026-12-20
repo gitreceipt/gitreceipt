@@ -49,7 +49,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('Show the world where your pull requests landed.');
     expect(html).toContain('Manual (CLI)');
     expect(html).toContain('AI Install');
-    expect(html).toContain('npx gitreceipt@0.2.0 init');
+    expect(html).toContain('npx @gitreceipt/cli@0.2.0 init');
     expect(html).toContain('git add .github/workflows/gitreceipt.yml README.md');
     expect(html).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(html).toContain('README.md#no-nodejs-manual-yaml-setup');
@@ -197,7 +197,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     const pendingReport = {
       ...session.report,
       overallGrade: 'partial' as const,
-      warnings: ['ANCHOR_PENDING'],
+      warnings: ['ANCHOR_PENDING', 'ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT'],
       records: session.report.records.map((r) => ({
         ...r,
         dimensions: { ...r.dimensions, temporalAnchor: pendingAnchor },
@@ -220,6 +220,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('step-icon state-pending');
     expect(html).toContain('已通过 4 / 6 项 · 1 项等待中');
     expect(html).not.toContain('step-icon state-warn');
+    expect(html).not.toContain('sev-warn');
   });
 
   it('limits long result lists but searches every record before pagination', async () => {

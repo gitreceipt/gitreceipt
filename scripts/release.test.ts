@@ -479,7 +479,7 @@ describe('stamp-llms', () => {
     expect(second.fileSha256).toBe(stamped.fileSha256);
   });
 
-  it('detects body tampering and unpinned or mismatched npx gitreceipt versions', () => {
+  it('detects body tampering and unpinned or mismatched npx @gitreceipt/cli versions', () => {
     const stamped = stampLlmsContent(realLlmsMd, { version: activeTag });
 
     const tamperedBody = `${stamped.content}\n<!-- tampered -->\n`;
@@ -487,12 +487,12 @@ describe('stamp-llms', () => {
       /Document-SHA256 mismatch/,
     );
 
-    const unpinnedCmd = realLlmsMd.replace(`npx gitreceipt@${activeVersion} init`, 'npx gitreceipt init');
+    const unpinnedCmd = realLlmsMd.replace(`npx @gitreceipt/cli@${activeVersion} init`, 'npx @gitreceipt/cli init');
     expect(() => stampLlmsContent(unpinnedCmd, { version: activeTag })).toThrow(/Unpinned command/);
 
     const wrongVersionCmd = realLlmsMd.replace(
-      `npx gitreceipt@${activeVersion} doctor`,
-      `npx gitreceipt@${otherVersion} doctor`,
+      `npx @gitreceipt/cli@${activeVersion} doctor`,
+      `npx @gitreceipt/cli@${otherVersion} doctor`,
     );
     expect(() => stampLlmsContent(wrongVersionCmd, { version: activeTag })).toThrow(/Version mismatch/);
 
@@ -519,7 +519,7 @@ describe('stamp-llms', () => {
 describe('verify-cli-pack standalone manifest guard', () => {
   it('accepts clean standalone CLI package.json and rejects workspace:* or @gitreceipt/* runtime deps', () => {
     const cleanPkg = {
-      name: 'gitreceipt',
+      name: '@gitreceipt/cli',
       version: '0.2.0',
       bin: { gitreceipt: './dist/bin.js' },
       dependencies: {
@@ -530,7 +530,7 @@ describe('verify-cli-pack standalone manifest guard', () => {
     };
     expect(assertStandaloneCliPackageJson(cleanPkg, 'v0.2.0')).toEqual({
       ok: true,
-      name: 'gitreceipt',
+      name: '@gitreceipt/cli',
       version: '0.2.0',
       dependencyCount: 3,
     });

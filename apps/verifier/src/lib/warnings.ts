@@ -24,15 +24,15 @@ function extractDetail(raw: string): string {
 const WARNING_RULES: readonly WarningRule[] = [
   {
     match: 'ACCOUNT_ID_UNCONFIRMED_RATE_LIMIT',
-    severity: 'warn',
+    severity: 'info',
     title: {
-      en: 'GitHub API rate limit reached on this IP',
-      'zh-CN': '当前 IP 触发 GitHub API 限流，未能在线核对账号 ID',
+      en: 'Account ID check skipped (GitHub API rate limit)',
+      'zh-CN': '当前网络触发 GitHub 限流，暂未在线复核账号 ID',
     },
     explain: (_raw, locale) =>
       locale === 'zh-CN'
-        ? '本快照的 Sigstore 签名、Merkle 账本与提交回执均已按快照内声明的账号完成密码学验证，但当前出口 IP 触发了 GitHub 未登录 API（60 次/小时）限流，暂时无法在线二次核对当前账号的数字 ID（防改名抢注）。可稍后重试，或下载快照后离线核验。'
-        : 'Cryptographic signature, Merkle ledger, and commit receipts were verified for the contributor recorded in this snapshot, but this IP hit GitHub’s unauthenticated API rate limit (60 req/hr) before re-confirming the current numeric account ID. Retry later or verify the downloaded snapshot locally.',
+        ? '本快照的 Sigstore 签名、Merkle 账本与提交回执均已按快照内声明的账号完成密码学验证。因当前出口 IP 触发了 GitHub 未登录 API（60 次/小时）限流，暂时跳过账号数字 ID 的在线二次复核（防改名抢注），稍后刷新即可自动补验。'
+        : 'Cryptographic signature, Merkle ledger, and commit receipts were verified for the contributor recorded in this snapshot. This IP hit GitHub’s unauthenticated API rate limit (60 req/hr), so live numeric account-ID confirmation was skipped for now — refresh later to re-check.',
   },
   {
     match: 'NO_TEMPORAL_ANCHOR',

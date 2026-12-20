@@ -396,7 +396,7 @@ const EN_COPY: UiCopy = {
     rows: [
       {
         aspect: 'How you start',
-        cli: 'Run npx gitreceipt@0.2.0 init in your terminal',
+        cli: 'Run npx @gitreceipt/cli@0.2.0 init in your terminal',
         agent: 'Paste the 3-line prompt into your AI assistant',
       },
       {
@@ -698,7 +698,7 @@ const ZH_COPY: UiCopy = {
     rows: [
       {
         aspect: '启动方式',
-        cli: '在终端运行 npx gitreceipt@0.2.0 init',
+        cli: '在终端运行 npx @gitreceipt/cli@0.2.0 init',
         agent: '把 3 行提示词发给 AI 编程助手',
       },
       {

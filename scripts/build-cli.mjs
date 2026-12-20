@@ -153,7 +153,7 @@ async function main() {
     if (checkMode) {
       if (!existsSync(outAbs)) {
         process.stderr.write(
-          `[verify:cli] Missing built bundle at ${entry.outRel}. Run "corepack pnpm --filter gitreceipt build".\n`,
+          `[verify:cli] Missing built bundle at ${entry.outRel}. Run "corepack pnpm --filter @gitreceipt/cli build".\n`,
         );
         hasMismatch = true;
         continue;

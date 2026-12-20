@@ -12,6 +12,7 @@ export type IconName =
   | 'x-circle'
   | 'clock'
   | 'info'
+  | 'help-circle'
   | 'spinner'
   | 'shield'
   | 'key'
@@ -53,6 +54,8 @@ const ICON_PATHS: Readonly<Record<IconName, string>> = {
     '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.5v3.6l2.4 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
   info:
     '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.25v3.75" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="8" cy="5.1" r="0.8" fill="currentColor"/>',
+  'help-circle':
+    '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.35 6.15a1.75 1.75 0 0 1 3.35.65c0 1.05-1.1 1.3-1.5 1.8-.14.18-.2.4-.2.65" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.35" r="0.8" fill="currentColor"/>',
   spinner:
     '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.6"/><path d="M14 8a6 6 0 0 0-6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   shield:

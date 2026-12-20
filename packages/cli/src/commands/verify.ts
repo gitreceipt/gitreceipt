@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -686,7 +687,21 @@ export async function runVerifyCommand(
 
   const contributor = parsedBundle.success ? parsedBundle.data.manifest.contributor : null;
   if (contributor && !options.target.includes('/') && report.overallGrade !== 'invalid') {
-    const githubToken = process.env['GITHUB_TOKEN']?.trim() || process.env['GH_TOKEN']?.trim();
+    let githubToken = process.env['GITHUB_TOKEN']?.trim() || process.env['GH_TOKEN']?.trim();
+    if (!githubToken && deps.fetchFn === undefined) {
+      try {
+        const fromGh = execFileSync('gh', ['auth', 'token'], {
+          encoding: 'utf8',
+          timeout: 2_000,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        if (fromGh.length > 0) {
+          githubToken = fromGh;
+        }
+      } catch {
+        // Best-effort fallback when GitHub CLI is absent or unauthenticated
+      }
+    }
     const accountHeaders: Record<string, string> = {
       accept: 'application/vnd.github+json',
       'user-agent': 'gitreceipt-cli/0.2.0',

@@ -20,7 +20,7 @@
 
 </div>
 
-> **当前状态（`v0.2.0`）：** 官方仓库 [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt) 与零后端浏览器验真页（[`https://gitreceipt.github.io/gitreceipt/?lang=zh`](https://gitreceipt.github.io/gitreceipt/?lang=zh)）已正式公开上线。你可以直接通过下方「无 Node.js 纯网页手动配置」立即接入，npm CLI 正式发包后也可使用 `npx gitreceipt` 一键配置。
+> **当前状态（`v0.2.0`）：** 官方仓库 [`gitreceipt/gitreceipt`](https://github.com/gitreceipt/gitreceipt)、npm CLI [`@gitreceipt/cli@0.2.0`](https://www.npmjs.com/package/@gitreceipt/cli) 与零后端浏览器验真页（[`https://gitreceipt.github.io/gitreceipt/?lang=zh`](https://gitreceipt.github.io/gitreceipt/?lang=zh)）均已正式上线。
 
 GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓库的 Pull Requests，在完全隔离的孤儿分支 `gitreceipt-data` 上生成纯静态深浅双色 SVG 卡片——无需第三方在线画图服务（不会 502）、无需 Personal Access Token，也不会向 `main` 分支写入任何数据文件或污染绿格子。每次快照都带有密码学签名，可在浏览器或命令行中独立离线复验。
 
@@ -36,7 +36,7 @@ GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓�
 
 ```bash
 cd <login>/<login>
-npx gitreceipt@0.2.0 init --locale=zh-CN
+npx @gitreceipt/cli@0.2.0 init --locale=zh-CN
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -49,12 +49,12 @@ git push
 
 | 命令 | 说明 |
 |---|---|
-| `npx gitreceipt@0.2.0 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
-| `npx gitreceipt@0.2.0 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度、OTS 状态、公共日历连通性与 `include_origin_receipt`。 |
-| `npx gitreceipt@0.2.0 verify <target>` | 使用内置信任根核验本地目录、已下载的 `snapshot-bundle.json`、单条导出证明或 GitHub `<login>`（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
-| `npx gitreceipt@0.2.0 export <recordId> --out proof.json` | 导出自包含单条 `v0.2` 离线证明 JSON（包含 RFC 6962 `merklePath`、Head `.ots` 证明与 `web-flow` 提交收据）。 |
-| `npx gitreceipt@0.2.0 archive` | 将 PR `.diff` 下载至本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验异构三重哈希，全程不上传任何内容。 |
-| `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`）以防止后续重新采集（不会自动擦除历史 Git 提交，除非重写孤儿分支）。 |
+| `npx @gitreceipt/cli@0.2.0 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
+| `npx @gitreceipt/cli@0.2.0 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度、OTS 状态、公共日历连通性与 `include_origin_receipt`。 |
+| `npx @gitreceipt/cli@0.2.0 verify <target>` | 使用内置信任根核验本地目录、已下载的 `snapshot-bundle.json`、单条导出证明或 GitHub `<login>`（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
+| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | 导出自包含单条 `v0.2` 离线证明 JSON（包含 RFC 6962 `merklePath`、Head `.ots` 证明与 `web-flow` 提交收据）。 |
+| `npx @gitreceipt/cli@0.2.0 archive` | 将 PR `.diff` 下载至本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验异构三重哈希，全程不上传任何内容。 |
+| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`）以防止后续重新采集（不会自动擦除历史 Git 提交，除非重写孤儿分支）。 |
 
 - **安装与更新：** 展示未签名的合并统计时，同时传入 `--include-stats-only --show-stats`。如需替换自定义工作流，先核对原配置，再用 `--overwrite-workflow` 并带齐希望保留的选项。CLI 生成的卡片在视口宽度不超过 540px 时自动切换为紧凑小票，宽版主题也适用。
 - **验真：** 按用户名查询时会向 GitHub 核对当前账号 ID 与快照是否一致，显式指定 `owner/repo` 可读取镜像。离线验真请下载文件后运行 `verify --offline`；`doctor --offline` 只检查本地文件与 Git 引用。
@@ -123,7 +123,7 @@ jobs:
 请按官方安装文档为当前 GitHub 主页仓库配置 GitReceipt（使用 --locale=zh-CN）：
 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 
-请遵守文档中的步骤与安全规则，推送后运行 `npx gitreceipt@0.2.0 doctor` 确认正常。
+请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.0 doctor` 确认正常。
 ```
 
 完整的安装步骤、最小权限与安全边界均已写在 [docs/llms-install.md](docs/llms-install.md) 中，AI 读取后会自动遵守。
@@ -131,11 +131,11 @@ https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.m
 <details>
 <summary>展开查看安全规则与文档校验哈希（Document-SHA256）</summary>
 
-- **Document-SHA256（`v0.2.0`）：** `85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`
+- **Document-SHA256（`v0.2.0`）：** `c1085192661fbb5e01cb6144dcbfac918eef07de865ba6e2b793ed2172040717`
 - **零 Token / 零 Secrets：** 仅申请 `contents: write` 与 `id-token: write`（绝不索要 PAT、Secrets、`actions: write` 或 `write-all`）。
 - **主分支零污染：** 绝不在默认分支创建 `cards/`、`ledger/`、`proofs/` 或任何 `*.svg`。
 - **锁定官方工作流：** 严格锁定 `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`（不使用 `@main`）。
-- **幂等执行与自检：** 使用 `npx gitreceipt@0.2.0 init --yes --locale=zh-CN`，提交前检查 `git status`，推送后等待 `gitreceipt-data` 生成并运行 `npx gitreceipt@0.2.0 doctor`。
+- **幂等执行与自检：** 使用 `npx @gitreceipt/cli@0.2.0 init --yes --locale=zh-CN`，提交前检查 `git status`，推送后等待 `gitreceipt-data` 生成并运行 `npx @gitreceipt/cli@0.2.0 doctor`。
 
 </details>
 
@@ -200,7 +200,7 @@ jobs:
 
 签名、采集器策略和账本校验通过，且没有无效证据时，页面才会提供下载按钮。因比特币锚定待确认、缺失或仅完成离线校验而显示 **部分验证** 时，仍可导出快照成员证明。页面上的 **导出 JSON 报告** 仅保存校验结果。
 
-无论使用 `npx gitreceipt@0.2.0 verify` 离线命令行，还是访问零后端静态验真页 `apps/verifier`（公开后部署于 `https://gitreceipt.github.io/gitreceipt/?lang=zh`，支持 `?u=<login>` 一键拉取与本地拖放离线 `snapshot-bundle.json` / 单条导出文件），验证全程均在本地完成，严格采用验证器自带的独立 Sigstore Trusted Root、采集器策略表与 `web-flow` 公钥环：
+无论使用 `npx @gitreceipt/cli@0.2.0 verify` 离线命令行，还是访问零后端静态验真页 `apps/verifier`（公开后部署于 `https://gitreceipt.github.io/gitreceipt/?lang=zh`，支持 `?u=<login>` 一键拉取与本地拖放离线 `snapshot-bundle.json` / 单条导出文件），验证全程均在本地完成，严格采用验证器自带的独立 Sigstore Trusted Root、采集器策略表与 `web-flow` 公钥环：
 
 1. **Sigstore Bundle v0.3 与 Fulcio V2 五项 OIDC 声明：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 透明日志包含证明与/或 RFC 3161 TSA 时间戳，以及 5 项 Fulcio V2 OIDC 扩展（GitHub Actions 签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` 运行环境 `.11`、`repository_owner_id === contributor.userId` `.17`，以及 ±30 分钟可信时间窗）。
 2. **RFC 6962 §2.1 Merkle 树与链式 Ledger Head：** 从每条 PR Statement 实时重算 `leafDigest = sha256(JCS(statement))`（单条导出校验 RFC 6962 `merklePath`），比对已签 Head 中的 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
