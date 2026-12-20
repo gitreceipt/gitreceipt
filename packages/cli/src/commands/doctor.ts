@@ -6,6 +6,8 @@ import {
   DEFAULT_OTS_CALENDARS,
   ManifestSchema,
   OTS_PENDING_WARNING_HOURS,
+  README_MARKER_END,
+  README_MARKER_START,
   STALE_WARNING_DAYS,
   SnapshotBundleSchema,
   WORKFLOW_FILENAME,
@@ -498,6 +500,134 @@ function inspectOriginReceiptInputCheck(
   };
 }
 
+function inspectReadmeCardCheck(
+  readmeContent: string | null,
+  repo: GitHubRepoRef | null,
+): DoctorCheckResult {
+  if (readmeContent === null) {
+    return {
+      id: 'readme-card',
+      status: 'skipped',
+      message: 'Skipped README.md card URL check (README.md not found).',
+    };
+  }
+
+  const startIdx = readmeContent.indexOf(README_MARKER_START);
+  const endIdx = readmeContent.indexOf(README_MARKER_END);
+
+  if ((startIdx !== -1) !== (endIdx !== -1) || (startIdx !== -1 && endIdx < startIdx)) {
+    return {
+      id: 'readme-card',
+      status: 'fail',
+      message: `Malformed GitReceipt markers in README.md (missing or out-of-order ${README_MARKER_START} / ${README_MARKER_END}).`,
+      remediation: 'Run "npx @gitreceipt/cli init" to repair the README.md card block.',
+    };
+  }
+
+  const hasMarkers = startIdx !== -1 && endIdx !== -1;
+  const block = hasMarkers
+    ? readmeContent.slice(startIdx, endIdx + README_MARKER_END.length)
+    : readmeContent;
+
+  if (!hasMarkers && !block.includes(`/${DATA_BRANCH_NAME}/cards/`)) {
+    return {
+      id: 'readme-card',
+      status: 'skipped',
+      message: 'Skipped README.md card URL check (no GitReceipt card block found in README.md).',
+    };
+  }
+
+  if (/<login>/i.test(block)) {
+    return {
+      id: 'readme-card',
+      status: 'fail',
+      message: 'README.md GitReceipt card block still contains an unreplaced "<login>" placeholder.',
+      remediation: 'Replace "<login>" with your GitHub username or run "npx @gitreceipt/cli init".',
+    };
+  }
+
+  const rawUrlRegex = new RegExp(
+    `https://raw\\.githubusercontent\\.com/([^/\\s"']+)/([^/\\s"']+)/${DATA_BRANCH_NAME}/([^\\s"']+)`,
+    'gi',
+  );
+  const treeUrlRegex = new RegExp(
+    `https://github\\.com/([^/\\s"']+)/([^/\\s"']+)/tree/${DATA_BRANCH_NAME}`,
+    'gi',
+  );
+  const verifierUrlRegex = /https:\/\/gitreceipt\.org\/\?u=([^&"'\s<>]+)/gi;
+
+  const rawMatches = [...block.matchAll(rawUrlRegex)];
+  const treeMatches = [...block.matchAll(treeUrlRegex)];
+  const verifierMatches = [...block.matchAll(verifierUrlRegex)];
+
+  if (rawMatches.length === 0) {
+    return {
+      id: 'readme-card',
+      status: 'warn',
+      message: `No "${DATA_BRANCH_NAME}" card image URLs found inside the README.md GitReceipt block.`,
+      remediation: 'Run "npx @gitreceipt/cli init" to regenerate the README.md card block.',
+    };
+  }
+
+  if (repo === null) {
+    return {
+      id: 'readme-card',
+      status: 'skipped',
+      message: 'Skipped README.md repository URL match check (no GitHub origin remote detected).',
+    };
+  }
+
+  const expectedOwner = repo.owner.toLowerCase();
+  const expectedRepo = repo.repo.toLowerCase();
+  const mismatches: string[] = [];
+
+  for (const match of rawMatches) {
+    const owner = match[1] ?? '';
+    const repoName = match[2] ?? '';
+    const assetPath = match[3] ?? '';
+    if (owner.toLowerCase() !== expectedOwner || repoName.toLowerCase() !== expectedRepo) {
+      mismatches.push(`${owner}/${repoName} (${assetPath})`);
+    }
+  }
+
+  for (const match of treeMatches) {
+    const owner = match[1] ?? '';
+    const repoName = match[2] ?? '';
+    if (owner.toLowerCase() !== expectedOwner || repoName.toLowerCase() !== expectedRepo) {
+      mismatches.push(`${owner}/${repoName} (tree/${DATA_BRANCH_NAME})`);
+    }
+  }
+
+  for (const match of verifierMatches) {
+    const rawUser = match[1] ?? '';
+    let decodedUser = rawUser;
+    try {
+      decodedUser = decodeURIComponent(rawUser);
+    } catch {
+      // Keep raw string if malformed percent-encoding
+    }
+    if (decodedUser.toLowerCase() !== expectedOwner) {
+      mismatches.push(`gitreceipt.org/?u=${decodedUser}`);
+    }
+  }
+
+  if (mismatches.length > 0) {
+    const uniqueMismatches = [...new Set(mismatches)].slice(0, 4);
+    return {
+      id: 'readme-card',
+      status: 'fail',
+      message: `README.md GitReceipt card URL(s) do not match ${repo.owner}/${repo.repo}: ${uniqueMismatches.join(', ')}.`,
+      remediation: 'Fix the repository typo in README.md or run "npx @gitreceipt/cli init" to regenerate the card block.',
+    };
+  }
+
+  return {
+    id: 'readme-card',
+    status: 'ok',
+    message: `README.md GitReceipt card URLs match ${repo.owner}/${repo.repo} (${DATA_BRANCH_NAME}).`,
+  };
+}
+
 function evaluateOtsProofsCheck(params: {
   readonly branchExists: boolean;
   readonly manifest: Manifest | null;
@@ -748,6 +878,15 @@ export async function runDoctorCommand(
     // 4. Workflow include_origin_receipt input state
     checks.push(inspectOriginReceiptInputCheck(parsed.withInputs));
   }
+
+  // 4b. README.md card URL consistency check (catches typos & unreplaced <login> placeholders)
+  let readmeContent: string | null = null;
+  try {
+    readmeContent = await readFile(path.join(targetCwd, 'README.md'), 'utf8');
+  } catch {
+    readmeContent = null;
+  }
+  checks.push(inspectReadmeCardCheck(readmeContent, repo));
 
   // 5. Data branch (`gitreceipt-data`) presence
   const branchCheck =

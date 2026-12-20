@@ -22,6 +22,7 @@ import {
 import {
   EMBEDDED_RELEASE,
   defaultExecCommand,
+  generateReadmeSnippet,
   generateWorkflowYaml,
   getCliAlgorithmPolicy,
   runCli,
@@ -620,5 +621,42 @@ describe('gitreceipt doctor', () => {
     const calCheck = unreachableCalReport.checks.find((c) => c.id === 'ots-calendars');
     expect(calCheck?.status).toBe('warn');
     expect(calCheck?.message).toContain('unreachable');
+  });
+
+  it('validates README.md GitReceipt card URLs and catches username typos or unreplaced placeholders', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({ workflowRef: ACTIVE_SHA, cronMinute: 17 }),
+    );
+    const readmePath = path.join(dir, 'README.md');
+
+    // 1. Valid generated README snippet -> readme-card ok
+    const validSnippet = generateReadmeSnippet({ username: 'alice', repoName: 'alice' });
+    await writeFile(readmePath, `# Alice\n\n${validSnippet}\n`, 'utf8');
+    const okRes = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(okRes.exitCode).toBe(0);
+    const okReport = JSON.parse(okRes.stdout) as DoctorReport;
+    expect(okReport.checks.find((c) => c.id === 'readme-card')?.status).toBe('ok');
+
+    // 2. Typo in dark-mode card URL (e.g. aliiice instead of alice) -> readme-card fail
+    const typoSnippet = validSnippet.replace(
+      'https://raw.githubusercontent.com/alice/alice/gitreceipt-data/cards/summary-dark.svg',
+      'https://raw.githubusercontent.com/aliiice/alice/gitreceipt-data/cards/summary-dark.svg',
+    );
+    await writeFile(readmePath, `# Alice\n\n${typoSnippet}\n`, 'utf8');
+    const typoRes = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(typoRes.exitCode).toBe(1);
+    const typoReport = JSON.parse(typoRes.stdout) as DoctorReport;
+    const typoCheck = typoReport.checks.find((c) => c.id === 'readme-card');
+    expect(typoCheck?.status).toBe('fail');
+    expect(typoCheck?.message).toContain('aliiice/alice (cards/summary-dark.svg)');
+
+    // 3. Unreplaced <login> placeholder -> readme-card fail
+    const placeholderSnippet = validSnippet.replaceAll('/alice/', '/<login>/');
+    await writeFile(readmePath, `# Alice\n\n${placeholderSnippet}\n`, 'utf8');
+    const placeholderRes = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(placeholderRes.exitCode).toBe(1);
+    const placeholderReport = JSON.parse(placeholderRes.stdout) as DoctorReport;
+    expect(placeholderReport.checks.find((c) => c.id === 'readme-card')?.status).toBe('fail');
+    expect(placeholderReport.checks.find((c) => c.id === 'readme-card')?.message).toContain('<login>');
   });
 });
