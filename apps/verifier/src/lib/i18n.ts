@@ -294,7 +294,7 @@ const EN_COPY: UiCopy = {
     agentDetailsRules: [
       'Never asks for a personal token or repository secrets.',
       'Only adds the workflow file and README card block on main.',
-      'Workflow is pinned to the official v0.2.0 release commit.',
+      'Workflow is pinned to the official v0.2.1 release commit.',
     ],
     verifySnapshotBtn: 'Verify a snapshot',
     inspectSampleBtn: 'Inspect live sample',
@@ -397,7 +397,7 @@ const EN_COPY: UiCopy = {
     rows: [
       {
         aspect: 'How you start',
-        cli: 'Run npx @gitreceipt/cli@0.2.0 init in your terminal',
+        cli: 'Run npx @gitreceipt/cli@0.2.1 init in your terminal',
         agent: 'Paste the 3-line prompt into your AI assistant',
       },
       {
@@ -596,7 +596,7 @@ const ZH_COPY: UiCopy = {
     agentDetailsRules: [
       '无需配置个人 Token 或任何 Secrets，仅使用仓库内置权限。',
       '主分支只添加工作流与 README 卡片，数据保存在独立分支。',
-      '工作流锁定官方 v0.2.0 发布版本，推送后自动检查配置状态。',
+      '工作流锁定官方 v0.2.1 发布版本，推送后自动检查配置状态。',
     ],
     verifySnapshotBtn: '验证一份快照',
     inspectSampleBtn: '查看在线示例报告',
@@ -699,7 +699,7 @@ const ZH_COPY: UiCopy = {
     rows: [
       {
         aspect: '启动方式',
-        cli: '在终端运行 npx @gitreceipt/cli@0.2.0 init',
+        cli: '在终端运行 npx @gitreceipt/cli@0.2.1 init',
         agent: '把 3 行提示词发给 AI 编程助手',
       },
       {

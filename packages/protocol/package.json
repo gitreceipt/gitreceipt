@@ -1,6 +1,6 @@
 {
   "name": "@gitreceipt/protocol",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Isomorphic GitReceipt v0.1-lite protocol schemas, RFC 8785 canonicalization, multi-hash, and RFC 6962 Merkle primitives (zero Node-only dependencies)",

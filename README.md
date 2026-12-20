@@ -39,10 +39,10 @@ Paste this into your AI coding assistant inside your `<login>/<login>` profile r
 Set up GitReceipt in this GitHub profile repository using the official guide:
 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 
-Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.0 doctor` after pushing.
+Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.1 doctor` after pushing.
 ```
 
-All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `8da37266b3fc86739fb8c9d17454aba38ed5c1e68d526b212d46b7b902301eca`).
+All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `20d1551602c471f7cbbd3a708bb52cda5203e56f556d79652ded7275741b97f4`).
 
 </details>
 
@@ -53,7 +53,7 @@ All setup steps, minimal permissions (`contents: write`, `id-token: write`), and
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.0 init
+npx @gitreceipt/cli@0.2.1 init
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -63,12 +63,12 @@ Pushing triggers the first sync automatically and writes generated cards to the 
 
 | Command | Purpose |
 |---|---|
-| `npx @gitreceipt/cli@0.2.0 init` | Write `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (`--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
-| `npx @gitreceipt/cli@0.2.0 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, and OTS status (`--offline`). |
-| `npx @gitreceipt/cli@0.2.0 verify <target>` | Verify a GitHub `<login>`, local directory, `snapshot-bundle.json`, or single-record export (`--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
-| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | Export a self-contained single-record offline proof JSON. |
-| `npx @gitreceipt/cli@0.2.0 archive` | Download and verify `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`). |
-| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a tombstone (run in a checkout of `gitreceipt-data` or pass `--dir <path>`; historical Git commits remain unless rewritten). |
+| `npx @gitreceipt/cli@0.2.1 init` | Write `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (`--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
+| `npx @gitreceipt/cli@0.2.1 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, and OTS status (`--offline`). |
+| `npx @gitreceipt/cli@0.2.1 verify <target>` | Verify a GitHub `<login>`, local directory, `snapshot-bundle.json`, or single-record export (`--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
+| `npx @gitreceipt/cli@0.2.1 export <recordId> --out proof.json` | Export a self-contained single-record offline proof JSON. |
+| `npx @gitreceipt/cli@0.2.1 archive` | Download and verify `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`). |
+| `npx @gitreceipt/cli@0.2.1 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a tombstone (run in a checkout of `gitreceipt-data` or pass `--dir <path>`; historical Git commits remain unless rewritten). |
 
 </details>
 
@@ -166,7 +166,7 @@ All four themes ship paired light & dark static SVGs in English (`en`) and Simpl
 
 ## Verification
 
-Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.org/), or export a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.0 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
+Every card is backed by a public signed snapshot. Click any card to inspect and verify it locally in the [browser verifier](https://gitreceipt.org/), or export a snapshot / single-PR proof to verify offline with `npx @gitreceipt/cli@0.2.1 verify <file> --offline` — zero backend servers, using only the verifier's own bundled trust roots.
 
 - **No local spoofing** — Only accepts snapshots signed by the official workflow on a GitHub-hosted runner for the matching repo owner (`Actions OIDC` · `Fulcio`)
 - **Tamper-evident ledger** — Every sync is signed and recorded in a public transparency log; editing one byte fails verification (`Sigstore` · `Rekor`)
@@ -177,7 +177,7 @@ Every card is backed by a public signed snapshot. Click any card to inspect and 
 <details>
 <summary>Technical details &amp; sharing a single PR offline</summary>
 
-- **Share a single PR:** Open any verified snapshot in the browser verifier, expand a PR, and click **Download PR proof**. The exported JSON contains only that PR, the signed Ledger Head, its RFC 6962 Merkle path, and any matching `.ots` / block header / `web-flow` receipt — other PRs and local diffs stay out. Anyone can verify it offline by switching to **Local BTC check** and dropping the file into the verifier (or running `npx @gitreceipt/cli@0.2.0 verify <file> --offline`).
+- **Share a single PR:** Open any verified snapshot in the browser verifier, expand a PR, and click **Download PR proof**. The exported JSON contains only that PR, the signed Ledger Head, its RFC 6962 Merkle path, and any matching `.ots` / block header / `web-flow` receipt — other PRs and local diffs stay out. Anyone can verify it offline by switching to **Local BTC check** and dropping the file into the verifier (or running `npx @gitreceipt/cli@0.2.1 verify <file> --offline`).
 - **Sigstore & Fulcio OIDC:** Verifies the Fulcio certificate chain, ECDSA-P256 DSSE signature over `ledger/head.json`, Rekor v1/v2 inclusion or RFC 3161 TSA timestamp (±30 min window), and 5 Fulcio V2 OIDs (issuer `.8`, allowlisted `sync.yml` URI `.9` and commit SHA `.10`, `github-hosted` `.11`, `repository_owner_id === contributor.userId` `.17`).
 - **Merkle Ledger & Head Chain:** Recomputes `leafDigest = sha256(JCS(statement))`, checks `recordsMerkleRoot`, `manifestSha256`, `indexSha256`, and `tombstonesSha256`, and supports `--pin-head` shrink detection.
 - **OpenTimestamps & Bitcoin PoW:** Replays `.ots` operations from `headDigest = sha256(JCS(head.bundle))` to the 80-byte Bitcoin block header, verifies PoW (`dSHA256(header) <= target(nBits)`), and cross-checks `blockHash` across ≥ 2 explorers (`mempool.space`, `blockstream.info`) for `verified` (or `partial` in offline mode), upgrading without re-signing `head.json`.

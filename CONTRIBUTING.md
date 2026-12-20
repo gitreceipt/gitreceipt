@@ -38,7 +38,7 @@ corepack pnpm dev:verifier
 
 - **Bundled Action artifact:** If you change `packages/collector` or its dependencies, rebuild the committed action bundle with `corepack pnpm build:action` and verify with `corepack pnpm verify:action`. Never hand-edit `.github/actions/runner/dist/index.js`.
 - **Verifier parity:** Changes to verification logic must keep `@gitreceipt/verifier-web` and `@gitreceipt/verifier-node` in differential parity (covered by `pnpm test`).
-- **AI install protocol hash:** If you edit `docs/llms-install.md`, re-stamp its embedded `Document-SHA256` with `node scripts/release.mjs stamp-llms --version v0.2.0 --write` and verify with `--check`.
+- **AI install protocol hash:** If you edit `docs/llms-install.md`, re-stamp its embedded `Document-SHA256` with `node scripts/release.mjs stamp-llms --version v0.2.1` and verify with `--check`.
 - **Protocol & verification policy:** Never silently weaken cryptographic checks or remove still-valid historical verification roots without a documented migration plan.
 
 ## Pull Requests

@@ -10,7 +10,7 @@ Requires **Node.js >= 22.22.2**:
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.0 init
+npx @gitreceipt/cli@0.2.1 init
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -22,12 +22,12 @@ Use `--theme=receipt|github|emission|rail` and `--locale=zh-CN` as needed. Pushi
 
 | Command | Description |
 |---|---|
-| `npx @gitreceipt/cli@0.2.0 init` | Write the pinned `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md`. |
-| `npx @gitreceipt/cli@0.2.0 doctor` | Check workflow permissions, collector pin, `gitreceipt-data` branch health, and OpenTimestamps status. |
-| `npx @gitreceipt/cli@0.2.0 verify <login \| file>` | Independently verify a GitHub profile or local snapshot/export JSON (`--offline`, `--diff <file>`, `--json`). |
-| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | Export a self-contained offline proof JSON for a single pull request. |
-| `npx @gitreceipt/cli@0.2.0 archive` | Download and verify local `.diff` patches outside GitHub. |
-| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a retraction tombstone. |
+| `npx @gitreceipt/cli@0.2.1 init` | Write the pinned `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md`. |
+| `npx @gitreceipt/cli@0.2.1 doctor` | Check workflow permissions, collector pin, `gitreceipt-data` branch health, and OpenTimestamps status. |
+| `npx @gitreceipt/cli@0.2.1 verify <login \| file>` | Independently verify a GitHub profile or local snapshot/export JSON (`--offline`, `--diff <file>`, `--json`). |
+| `npx @gitreceipt/cli@0.2.1 export <recordId> --out proof.json` | Export a self-contained offline proof JSON for a single pull request. |
+| `npx @gitreceipt/cli@0.2.1 archive` | Download and verify local `.diff` patches outside GitHub. |
+| `npx @gitreceipt/cli@0.2.1 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a retraction tombstone. |
 
 ## Links
 

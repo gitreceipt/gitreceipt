@@ -39,10 +39,10 @@ GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓�
 请按官方安装文档为当前 GitHub 主页仓库配置 GitReceipt（使用 --locale=zh-CN）：
 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 
-请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.0 doctor` 确认正常。
+请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.1 doctor` 确认正常。
 ```
 
-完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`8da37266b3fc86739fb8c9d17454aba38ed5c1e68d526b212d46b7b902301eca`）。
+完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`20d1551602c471f7cbbd3a708bb52cda5203e56f556d79652ded7275741b97f4`）。
 
 </details>
 
@@ -53,7 +53,7 @@ https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.m
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.0 init --locale=zh-CN
+npx @gitreceipt/cli@0.2.1 init --locale=zh-CN
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -63,12 +63,12 @@ git push
 
 | 命令 | 说明 |
 |---|---|
-| `npx @gitreceipt/cli@0.2.0 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
-| `npx @gitreceipt/cli@0.2.0 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度与 OTS 状态（支持 `--offline`）。 |
-| `npx @gitreceipt/cli@0.2.0 verify <target>` | 核验 GitHub `<login>`、本地目录、`snapshot-bundle.json` 或单条导出证明（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
-| `npx @gitreceipt/cli@0.2.0 export <recordId> --out proof.json` | 导出自包含的单条 PR 离线证明 JSON。 |
-| `npx @gitreceipt/cli@0.2.0 archive` | 将 PR `.diff` 下载到本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验哈希。 |
-| `npx @gitreceipt/cli@0.2.0 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入墓碑（需在 `gitreceipt-data` 工作目录或通过 `--dir <路径>` 执行；历史提交不会被自动擦除）。 |
+| `npx @gitreceipt/cli@0.2.1 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
+| `npx @gitreceipt/cli@0.2.1 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度与 OTS 状态（支持 `--offline`）。 |
+| `npx @gitreceipt/cli@0.2.1 verify <target>` | 核验 GitHub `<login>`、本地目录、`snapshot-bundle.json` 或单条导出证明（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
+| `npx @gitreceipt/cli@0.2.1 export <recordId> --out proof.json` | 导出自包含的单条 PR 离线证明 JSON。 |
+| `npx @gitreceipt/cli@0.2.1 archive` | 将 PR `.diff` 下载到本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验哈希。 |
+| `npx @gitreceipt/cli@0.2.1 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入墓碑（需在 `gitreceipt-data` 工作目录或通过 `--dir <路径>` 执行；历史提交不会被自动擦除）。 |
 
 </details>
 
@@ -167,7 +167,7 @@ jobs:
 
 ## 如何验真
 
-每张小票背后都有一份公开签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.org/?lang=zh)纯本地核验，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 脱离 GitHub 离线复验。
+每张小票背后都有一份公开签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.org/?lang=zh)纯本地核验，或下载快照与单条 PR 证明，通过 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 脱离 GitHub 离线复验。
 
 - **防本地造假** — 仅接受官方工作流在 GitHub 托管环境中签发的快照（`Actions OIDC` · `Fulcio`）
 - **防事后篡改** — 每次同步签名并写入公开透明日志，改动任意字符即验签失败（`Sigstore` · `Rekor`）
@@ -178,7 +178,7 @@ jobs:
 <details>
 <summary>展开技术细节与单条 PR 离线分享说明</summary>
 
-- **单条 PR 离线分享：** 在浏览器验真页加载任意真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出文件仅含该条 PR、已签账本头、RFC 6962 Merkle 路径及对应 `.ots` / 区块头 / `web-flow` 回执，不含其他 PR 或本地补丁。收件人切换至「本地核对 BTC」拖入验真页，或运行 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 即可复验。
+- **单条 PR 离线分享：** 在浏览器验真页加载任意真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出文件仅含该条 PR、已签账本头、RFC 6962 Merkle 路径及对应 `.ots` / 区块头 / `web-flow` 回执，不含其他 PR 或本地补丁。收件人切换至「本地核对 BTC」拖入验真页，或运行 `npx @gitreceipt/cli@0.2.1 verify <文件> --offline` 即可复验。
 - **Sigstore 与 Fulcio V2 OIDC：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 包含证明或 RFC 3161 TSA 时间戳（±30 分钟可信窗），以及 5 项 OIDC 扩展（签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` `.11`、`repository_owner_id === contributor.userId` `.17`）。
 - **Merkle 账本与防缩水：** 重算 `leafDigest = sha256(JCS(statement))`，核对 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
 - **OpenTimestamps 与比特币 PoW：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头，校验难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对达成 `verified`（离线模式记 `partial`），升级证明绝不重签 `head.json`。

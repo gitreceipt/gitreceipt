@@ -1,6 +1,6 @@
 {
   "name": "@gitreceipt/verifier-app",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Zero-backend static browser verifier for GitReceipt cryptographic snapshots and single-record exports",

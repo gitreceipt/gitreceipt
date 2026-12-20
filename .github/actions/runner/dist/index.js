@@ -93790,7 +93790,7 @@ var GitHubGraphQLError = class extends GitHubApiError {
 var DEFAULT_MAX_RETRIES = 3;
 var DEFAULT_BASE_RETRY_DELAY_MS = 1e3;
 var DEFAULT_MAX_RETRY_DELAY_MS = 3e4;
-var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.0";
+var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.1";
 var GITHUB_API_VERSION = "2022-11-28";
 var ALLOWED_PARTIAL_NODE_ERROR_TYPES = /* @__PURE__ */ new Set(["NOT_FOUND", "FORBIDDEN"]);
 function defaultSleep(ms2) {
@@ -95550,7 +95550,7 @@ var OTS_CALENDAR_TIMEOUT_MS = 1e4;
 var OTS_EXPLORER_TIMEOUT_MS = 1e4;
 var OTS_MIN_STAMP_CALENDARS = 2;
 var OTS_MAX_PENDING_UPGRADE_QUERIES = 8;
-var OTS_USER_AGENT = "gitreceipt-collector/0.2.0";
+var OTS_USER_AGENT = "gitreceipt-collector/0.2.1";
 var SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
 var HEADER_HEX_REGEX = /^[0-9a-f]{160}$/;
 var COMMITMENT_HEX_REGEX = /^[0-9a-f]{2,128}$/;
