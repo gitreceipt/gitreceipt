@@ -68,6 +68,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('Drop JSON bundle anywhere on this page');
     expect(html).toContain('5-layer cryptographic proof chain');
     expect(html).toContain('One PR or the full snapshot · No file upload');
+    expect(html).toContain('href="https://github.com/gitreceipt/gitreceipt"');
     expect(html).not.toContain('fonts.googleapis.com');
     expect(html).not.toContain('★');
   });

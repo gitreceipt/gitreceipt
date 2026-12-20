@@ -250,6 +250,7 @@ button:disabled {
   color: var(--ink-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
+  text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
@@ -258,6 +259,7 @@ button:disabled {
 .toolbar-btn:hover {
   background: var(--btn-secondary-hover);
   color: var(--ink);
+  text-decoration: none;
 }
 
 .toolbar-btn[aria-pressed='true'] {
@@ -2363,6 +2365,14 @@ button:disabled {
     font-size: 0.75rem;
     gap: 4px;
     height: 28px;
+  }
+
+  .toolbar-github {
+    padding: 0 7px;
+  }
+
+  .toolbar-github-label {
+    display: none;
   }
 
   .brand-name {

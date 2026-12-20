@@ -23,6 +23,7 @@ import {
 } from '../lib/merkle-view.js';
 import {
   cliQuickstartCommands,
+  GITHUB_REPO_URL,
   LLMS_INSTALL_RAW_URL,
   LLMS_INSTALL_SHA256,
   MANUAL_YAML_EN_URL,
@@ -322,6 +323,17 @@ function renderMasthead(state: AppState, copy: UiCopy): string {
             ${icon(state.theme === 'dark' ? 'sun' : 'moon', '', 14)}
             <span>${escapeHtml(state.theme === 'dark' ? copy.nav.themeLight : copy.nav.themeDark)}</span>
           </button>
+          <a
+            class="toolbar-btn toolbar-github"
+            href="${GITHUB_REPO_URL}"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitReceipt on GitHub"
+            title="gitreceipt/gitreceipt"
+          >
+            ${icon('github', '', 14)}
+            <span class="toolbar-github-label">GitHub</span>
+          </a>
         </div>
       </div>
     </header>
@@ -1568,6 +1580,7 @@ export function renderApp(state: AppState): string {
     <footer class="page-footer">
       <div class="footer-links">
         <span>${escapeHtml(copy.footer.summary)}</span>
+        <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a class="mono" href="./llms.txt">llms.txt</a>
         <a class="mono" href="${PROTOCOL_V02_URL}" target="_blank" rel="noopener noreferrer">protocol-v0.2.md</a>
       </div>

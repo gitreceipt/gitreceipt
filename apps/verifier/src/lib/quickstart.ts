@@ -5,6 +5,8 @@ export const LLMS_INSTALL_SHA256 =
   '85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a' as const;
 export const LLMS_INSTALL_RAW_URL =
   'https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md' as const;
+export const GITHUB_REPO_URL =
+  'https://github.com/gitreceipt/gitreceipt' as const;
 export const PROTOCOL_V02_URL =
   'https://github.com/gitreceipt/gitreceipt/blob/main/docs/protocol-v0.2.md' as const;
 export const MANUAL_YAML_EN_URL =
