@@ -46,7 +46,7 @@ describe('live @gitreceipt/renderer 4-theme specimen & llms.txt', () => {
   it('keeps CLI quickstart, AI Agent prompt, and public/llms.txt aligned with pinned Document-SHA256', () => {
     expect(CLI_QUICKSTART_COMMANDS).toContain('npx gitreceipt@0.2.0 init');
     expect(AI_AGENT_PROMPT).toContain(LLMS_INSTALL_RAW_URL);
-    expect(AI_AGENT_PROMPT).toContain(LLMS_INSTALL_SHA256);
+    expect(AI_AGENT_PROMPT).toContain('--theme=receipt');
 
     const llmsTxt = readFileSync(resolve(import.meta.dirname, '../../public/llms.txt'), 'utf8');
     expect(llmsTxt).toContain(LLMS_INSTALL_SHA256);

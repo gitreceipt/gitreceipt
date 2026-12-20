@@ -457,30 +457,55 @@ button:disabled {
   word-break: break-word;
 }
 
-.secondary-cli-list {
+.install-details {
+  border-top: 1px dashed var(--divider);
+  padding-top: 10px;
+}
+
+.install-details-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.install-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.install-details-summary:hover {
+  color: var(--ink);
+}
+
+.install-details-chevron {
+  transition: transform 160ms ease;
+}
+
+.install-details[open] .install-details-chevron {
+  transform: rotate(180deg);
+}
+
+.install-details-body {
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 2px;
+  gap: 10px;
 }
 
-.secondary-cli-row {
+.install-rules-list {
+  margin: 0;
+  padding-left: 16px;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.76rem;
-  flex-wrap: wrap;
-}
-
-.secondary-cli-cmd {
-  font-family: var(--font-mono);
-  color: var(--ink);
-  font-size: 0.74rem;
-}
-
-.secondary-cli-desc {
-  color: var(--ink-muted);
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: var(--ink-secondary);
 }
 
 .sha-row {
@@ -521,9 +546,8 @@ button:disabled {
 .micro-trust-strip {
   padding-top: 10px;
   border-top: 1px dashed var(--divider);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   color: var(--ink-muted);
   display: flex;
   align-items: center;

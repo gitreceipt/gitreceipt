@@ -28,7 +28,7 @@ GitReceipt 通过定时 GitHub Actions 自动整理你合并到公开外部仓�
 
 ## 快速开始
 
-无论通过命令行还是交由 AI 编程助手配置，最终产物完全一致：`.github/workflows/gitreceipt.yml` 与 `README.md` 卡片片段，仅依赖仓库内置的 `GITHUB_TOKEN` 与 GitHub Actions OIDC（`id-token: write`）。
+任选一种方式即可——两者生成的配置与卡片完全一致，无需配置 Token，也不会往 `main` 分支写入数据文件。
 
 ### 方案 A — 手动安装（CLI）
 
@@ -42,20 +42,25 @@ git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-将 `.github/workflows/gitreceipt.yml` 推送至默认分支后，工作流会通过 `push.paths` 立即触发首次同步并生成卡片，无需手动运行，也无需配置 PAT 或任何 Secrets。默认仅采集公开外部仓库中已合并（`MERGED`）的 PR（`include_stats_only: false`，未合并 PR / 合并率统计默认关闭，按需显式开启）。
+推送后会自动触发首次同步，并在独立的 `gitreceipt-data` 分支生成卡片。默认只收集公开外部仓库中已合并的 PR。
+
+<details>
+<summary>更多 CLI 命令与进阶选项（verify / doctor / export / archive / retract）</summary>
 
 | 命令 | 说明 |
 |---|---|
-| `npx gitreceipt@0.2.0 init` | 幂等生成 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
-| `npx gitreceipt@0.2.0 doctor` | 检查工作流最小权限、官方采集器 SHA 固定版本、`gitreceipt-data` 分支、45 天新鲜度、60 天定时停摆、OTS 待确认超期（>24h）、公共日历连通性与 `include_origin_receipt` 状态。 |
-| `npx gitreceipt@0.2.0 verify <target>` | 使用独立内置信任根核验本地目录、已下载的 `snapshot-bundle.json`、单条导出证明或远端 GitHub `<login>`（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
-| `npx gitreceipt@0.2.0 export <recordId> --out proof.json` | 导出自包含单条 `v0.2` 离线证明 JSON（内嵌现算的 RFC 6962 `merklePath`、Head `.ots` 证明与 `web-flow` 提交收据）。 |
+| `npx gitreceipt@0.2.0 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
+| `npx gitreceipt@0.2.0 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度、OTS 状态、公共日历连通性与 `include_origin_receipt`。 |
+| `npx gitreceipt@0.2.0 verify <target>` | 使用内置信任根核验本地目录、已下载的 `snapshot-bundle.json`、单条导出证明或 GitHub `<login>`（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
+| `npx gitreceipt@0.2.0 export <recordId> --out proof.json` | 导出自包含单条 `v0.2` 离线证明 JSON（包含 RFC 6962 `merklePath`、Head `.ots` 证明与 `web-flow` 提交收据）。 |
 | `npx gitreceipt@0.2.0 archive` | 将 PR `.diff` 下载至本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验异构三重哈希，全程不上传任何内容。 |
-| `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | 从当前活跃账本移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`）以防止后续重新采集（不会自动擦除历史 Git 提交，除非重写孤儿分支）。 |
+| `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入待生效墓碑（`ledger/tombstones/<id>.json`）以防止后续重新采集（不会自动擦除历史 Git 提交，除非重写孤儿分支）。 |
 
-- **安装与更新**　展示未签名的合并统计时，同时传入 `--include-stats-only --show-stats`。如需替换自定义工作流，先核对原配置，再用 `--overwrite-workflow` 并带齐希望保留的选项。CLI 生成的卡片在视口宽度不超过 540px 时自动切换为紧凑小票，宽版主题也适用。
-- **验真**　按用户名查询时，会向 GitHub 核对当前账号 ID 与快照是否一致。CLI 显式指定 `owner/repo` 可读取镜像。离线验真请下载文件后运行 `verify --offline`。`doctor --offline` 只检查本地文件与 Git 引用。
-- **归档与撤回**　归档时，内容变化或无法核对的补丁会另存，保留原有已验证副本。在单独检出的 `gitreceipt-data` 工作目录中运行 `retract`，或用 `--dir <工作目录>` 指定路径。检查更改后，提交并推送到该分支，下一次同步会签署更新后的账本。历史提交和已下载副本仍然保留。
+- **安装与更新：** 展示未签名的合并统计时，同时传入 `--include-stats-only --show-stats`。如需替换自定义工作流，先核对原配置，再用 `--overwrite-workflow` 并带齐希望保留的选项。CLI 生成的卡片在视口宽度不超过 540px 时自动切换为紧凑小票，宽版主题也适用。
+- **验真：** 按用户名查询时会向 GitHub 核对当前账号 ID 与快照是否一致，显式指定 `owner/repo` 可读取镜像。离线验真请下载文件后运行 `verify --offline`；`doctor --offline` 只检查本地文件与 Git 引用。
+- **归档与撤回：** 归档时内容变化或无法核对的补丁会另存，保留原有已验证副本。在单独检出的 `gitreceipt-data` 工作目录中运行 `retract`（或用 `--dir <路径>`），检查提交并推送后，下一次同步会签署更新后的账本；历史提交和已下载副本仍然保留。
+
+</details>
 
 #### 无 Node.js 纯网页手动配置
 
@@ -112,22 +117,27 @@ jobs:
 
 ### 方案 B — AI 安装（Claude Code / Cursor / Codex / Antigravity）
 
-在你的 `<login>/<login>` 个人主页仓库目录中，将以下提示词直接发送给 AI 编程助手：
+在你的 `<login>/<login>` 个人主页仓库目录中，将以下提示词发给 AI 编程助手即可：
 
 ```text
-请严格按照 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
-（v0.2.0，Document-SHA256: 85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a）
-为当前 GitHub 个人主页仓库配置 GitReceipt，使用 --locale=zh-CN 生成简体中文卡片。编辑前先核对文档 SHA-256，严禁向我索要 PAT
-或添加 Secrets，严禁在 main 分支创建数据文件，保留 40 位 SHA 固定的官方工作流引用，推送后
-运行 `npx gitreceipt@0.2.0 doctor` 完成自检。
+请按官方安装文档为当前 GitHub 主页仓库配置 GitReceipt（使用 --locale=zh-CN）：
+https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
+
+请遵守文档中的步骤与安全规则，推送后运行 `npx gitreceipt@0.2.0 doctor` 确认正常。
 ```
 
-**内置 Agent 安全护栏（[docs/llms-install.md](docs/llms-install.md)）：**
-- **零 PAT / 零 Secrets：** 仅申请 `contents: write` 与 `id-token: write`（严禁 `actions: write` 或 `write-all`）。
-- **主分支零污染：** 绝不在 `main` / `master` 上创建 `cards/`、`ledger/`、`proofs/` 或任何 `*.svg`。
-- **固定 SHA 官方工作流：** 严格锁定 `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`（禁止 `@main`）。
-- **幂等非交互执行：** 使用 `npx gitreceipt@0.2.0 init --yes --locale=zh-CN`，并校验文档正文规范哈希 `Document-SHA256`（`85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`）。
-- **推送后闭环验证：** 提交前审计 `git status`，推送后确认 `gitreceipt-data` 分支生成并执行 `npx gitreceipt@0.2.0 doctor`。
+完整的安装步骤、最小权限与安全边界均已写在 [docs/llms-install.md](docs/llms-install.md) 中，AI 读取后会自动遵守。
+
+<details>
+<summary>展开查看安全规则与文档校验哈希（Document-SHA256）</summary>
+
+- **Document-SHA256（`v0.2.0`）：** `85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`
+- **零 Token / 零 Secrets：** 仅申请 `contents: write` 与 `id-token: write`（绝不索要 PAT、Secrets、`actions: write` 或 `write-all`）。
+- **主分支零污染：** 绝不在默认分支创建 `cards/`、`ledger/`、`proofs/` 或任何 `*.svg`。
+- **锁定官方工作流：** 严格锁定 `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0`（不使用 `@main`）。
+- **幂等执行与自检：** 使用 `npx gitreceipt@0.2.0 init --yes --locale=zh-CN`，提交前检查 `git status`，推送后等待 `gitreceipt-data` 生成并运行 `npx gitreceipt@0.2.0 doctor`。
+
+</details>
 
 ---
 

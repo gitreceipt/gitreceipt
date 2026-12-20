@@ -28,7 +28,7 @@ GitReceipt generates self-contained light/dark SVG cards for your GitHub Profile
 
 ## Quickstart
 
-Both paths produce the exact same `.github/workflows/gitreceipt.yml` and `README.md` card block, using only the built-in `GITHUB_TOKEN` and GitHub Actions OIDC (`id-token: write`).
+Pick whichever way you prefer — both generate the exact same workflow and profile card, with no token to configure and no data written to `main`.
 
 ### Option A — Manual Install (CLI)
 
@@ -42,20 +42,25 @@ git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-Pushing `.github/workflows/gitreceipt.yml` to the default branch immediately triggers the first `GitReceipt Sync` run via `push.paths`—no manual workflow dispatch or PAT required. By default, GitReceipt collects only public external `MERGED` pull requests (`include_stats_only: false`; unmerged merge-rate statistics are opt-in).
+Pushing starts the first sync automatically and saves your card on a separate `gitreceipt-data` branch. Only public external merged PRs are collected by default.
+
+<details>
+<summary>More CLI commands &amp; options (verify, doctor, export, archive, retract)</summary>
 
 | Command | Purpose |
 |---|---|
-| `npx gitreceipt@0.2.0 init` | Idempotently write `.github/workflows/gitreceipt.yml` and inject the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (add `--yes`, `--theme=receipt\|github\|emission\|rail`, `--include-stats-only`, `--no-origin-receipt`, or `--dependabot`). |
-| `npx gitreceipt@0.2.0 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, 45-day freshness, 60-day schedule inactivity, OTS pending age (>24h), calendar reachability, and `include_origin_receipt`. |
-| `npx gitreceipt@0.2.0 verify <target>` | Verify a local directory, downloaded `snapshot-bundle.json`, single-record export, or GitHub `<login>` against independent trust roots (add `--offline`, `--diff <file>`, `--pin-head <file>`, or `--json`). |
+| `npx gitreceipt@0.2.0 init` | Write `.github/workflows/gitreceipt.yml` and inject the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (supports `--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
+| `npx gitreceipt@0.2.0 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, OTS pending age, calendar reachability, and `include_origin_receipt`. |
+| `npx gitreceipt@0.2.0 verify <target>` | Verify a local directory, downloaded `snapshot-bundle.json`, single-record export, or GitHub `<login>` against independent trust roots (supports `--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
 | `npx gitreceipt@0.2.0 export <recordId> --out proof.json` | Export a self-contained single-record `v0.2` proof JSON with RFC 6962 `merklePath`, Head `.ots` proof, and `web-flow` receipt. |
 | `npx gitreceipt@0.2.0 archive` | Download `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`) and verify heterogeneous triple hashes without uploading anything. |
 | `npx gitreceipt@0.2.0 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a pending tombstone (`ledger/tombstones/<id>.json`) to prevent future re-collection (does not erase historical Git commits unless the orphan branch is rewritten). |
 
-- **Initialize or update.** Use `--include-stats-only --show-stats` together to show unsigned merge statistics. To intentionally replace a customized workflow, review it first and pass `--overwrite-workflow` with all desired settings. The CLI snippet selects a compact receipt at viewport widths up to 540px, including for wide themes.
-- **Verify.** Username lookup checks the current GitHub account ID against the snapshot. An explicit `owner/repo` in the CLI can point to a mirror. For offline checks, use a downloaded file with `verify --offline`. Run `doctor --offline` to inspect only local files and Git refs.
-- **Keep or retract.** Archive writes changed or unverified diffs separately to preserve verified copies. Run `retract` in a separate working copy of `gitreceipt-data` (or pass `--dir <path>`), then review, commit and push those changes to that branch. The next sync signs the updated ledger. Earlier Git commits and downloaded copies remain.
+- **Initialize or update:** Use `--include-stats-only --show-stats` together to include unsigned merge-rate statistics. To replace a customized workflow, review it first and pass `--overwrite-workflow` with all desired flags. The CLI snippet switches to a compact receipt on viewports up to 540px, including for wide themes.
+- **Verify:** Username lookup checks the current GitHub account ID against the snapshot; pass `owner/repo` to check a mirror. For offline checks, pass a downloaded file to `verify --offline`, or run `doctor --offline` to inspect local files only.
+- **Archive & retract:** `archive` saves changed or unverified diffs separately to preserve verified copies. Run `retract` in a separate working copy of `gitreceipt-data` (or pass `--dir <path>`), commit, and push; the next sync signs the updated ledger while earlier Git commits remain.
+
+</details>
 
 #### No Node.js? Manual YAML Setup
 
@@ -114,19 +119,24 @@ jobs:
 Paste this prompt into your AI coding assistant inside your `<login>/<login>` profile repository:
 
 ```text
-Follow https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
-(v0.2.0, Document-SHA256: 85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a)
-to set up GitReceipt in this GitHub profile repository. Verify the document hash before
-editing, never ask for a PAT or Secrets, never write data files to main, keep the SHA-pinned
-official workflow reference, and run `npx gitreceipt@0.2.0 doctor` after pushing.
+Set up GitReceipt in this GitHub profile repository using the official guide:
+https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
+
+Follow the steps and safety rules in the guide, then run `npx gitreceipt@0.2.0 doctor` after pushing.
 ```
 
-**Built-in Agent Guardrails ([docs/llms-install.md](docs/llms-install.md)):**
-- **Zero PAT / Zero Secrets:** Strictly `contents: write` and `id-token: write` (never `actions: write` or `write-all`).
-- **No `main` data files:** Never creates `cards/`, `ledger/`, `proofs/`, or `*.svg` on the default branch.
-- **SHA-pinned official workflow:** Locks `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0` (never `@main`).
-- **Idempotent non-interactive setup:** Uses `npx gitreceipt@0.2.0 init --yes` and verifies the canonical body `Document-SHA256` (`85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`).
-- **Post-push health check:** Audits `git status`, waits for `gitreceipt-data`, and runs `npx gitreceipt@0.2.0 doctor`.
+All setup steps, permission limits, and verification checks are defined in [docs/llms-install.md](docs/llms-install.md) for the assistant to follow automatically.
+
+<details>
+<summary>Safety rules &amp; Document-SHA256</summary>
+
+- **Document-SHA256 (`v0.2.0`):** `85e6b123cabe1fa3d962aac4b3bd0f3bdf81d7326b703d398123db72f16fd17a`
+- **No tokens or secrets:** Uses only `contents: write` and `id-token: write` (never asks for a PAT, Secrets, `actions: write`, or `write-all`).
+- **Clean `main` branch:** Never writes `cards/`, `ledger/`, `proofs/`, or `*.svg` to your default branch.
+- **Pinned official workflow:** Locks `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.0` (never `@main`).
+- **Idempotent & verified:** Runs `npx gitreceipt@0.2.0 init --yes`, checks `git status`, waits for `gitreceipt-data`, and verifies with `npx gitreceipt@0.2.0 doctor`.
+
+</details>
 
 ---
 

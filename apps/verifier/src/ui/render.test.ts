@@ -43,9 +43,9 @@ function baseState(overrides?: Partial<AppState>): AppState {
 }
 
 describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
-  it('renders dual-audience overview with CLI quickstart, live 4-theme specimen, 5-layer proof chain, and embedded verifier', () => {
+  it('renders dual-audience overview with concise CLI quickstart, live 4-theme specimen, 5-layer proof chain, and embedded verifier', () => {
     const html = renderApp(baseState());
-    expect(html).toContain('STATIC · ZERO-PAT · OFFLINE VERIFIABLE');
+    expect(html).toContain('STATIC SVG · NO TOKEN · OFFLINE VERIFIABLE');
     expect(html).toContain('Show the world where your pull requests landed.');
     expect(html).toContain('Manual (CLI)');
     expect(html).toContain('AI Install');
@@ -53,6 +53,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('git add .github/workflows/gitreceipt.yml README.md');
     expect(html).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(html).toContain('README.md#no-nodejs-manual-yaml-setup');
+    expect(html).not.toContain('secondary-cli-list');
     expect(html).toContain('include_stats_only: false');
     expect(html).toContain('does not erase historical Git commits');
     expect(html).toContain(
@@ -71,13 +72,19 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).not.toContain('★');
   });
 
-  it('switches to AI Agent track with copyable prompt, pinned Document-SHA256, and guardrails', () => {
+  it('switches to AI Install track with a concise prompt and collapsed safety rules + Document-SHA256', () => {
     const html = renderApp(baseState({ activeTrack: 'agent', specimenTheme: 'github', theme: 'dark' }));
+    expect(html).toContain('<details class="install-details">');
+    expect(html).toContain('Safety rules &amp; verification hash');
     expect(html).toContain(LLMS_INSTALL_SHA256);
-    expect(html).toContain('ZERO PAT · SHA-PINNED WORKFLOW · IDEMPOTENT --yes · 12 JSON SCHEMAS');
     expect(html).toContain('data-copy-key="agent-prompt"');
     expect(html).toContain('theme: github · BTC #928,412 · 3/4 GPG');
-    expect(AI_AGENT_PROMPT).toContain(LLMS_INSTALL_SHA256);
+    expect(AI_AGENT_PROMPT).not.toContain(LLMS_INSTALL_SHA256);
+
+    const expanded = renderApp(
+      baseState({ activeTrack: 'agent', agentDetailsOpen: true, specimenTheme: 'github', theme: 'dark' }),
+    );
+    expect(expanded).toContain('<details class="install-details" open>');
   });
 
   it('jumps straight to verification report without homepage marketing clutter when an artifact is active', async () => {

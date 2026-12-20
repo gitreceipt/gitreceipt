@@ -70,9 +70,9 @@ describe('i18n (EN / 简体中文)', () => {
     ).toBe('en');
   });
 
-  it('renders idiomatic zh-CN homepage overview with exact CLI commands, pinned SHA-256, and zero Unicode stars', () => {
+  it('renders idiomatic zh-CN homepage overview with concise CLI commands, collapsed safety hash, and zero Unicode stars', () => {
     const cliHtml = renderApp(zhBaseState({ activeTrack: 'cli' }));
-    expect(cliHtml).toContain('纯静态 · 零 PAT · 离线可核验');
+    expect(cliHtml).toContain('纯静态 SVG · 无需 Token · 离线可验');
     expect(cliHtml).toContain('让每一次被合并的开源贡献，都有一张小票。');
     expect(cliHtml).toContain('手动安装 (CLI)');
     expect(cliHtml).toContain('AI 安装');
@@ -80,6 +80,7 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).toContain('开源贡献凭条');
     expect(cliHtml).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(cliHtml).toContain('README.zh-CN.md#无-nodejs-纯网页手动配置');
+    expect(cliHtml).not.toContain('secondary-cli-list');
     expect(cliHtml).toContain('include_stats_only: false');
     expect(cliHtml).toContain('不会擦除孤儿分支的既有 Git 历史提交');
     expect(cliHtml).toContain('五层密码学证明链');
@@ -90,8 +91,9 @@ describe('i18n (EN / 简体中文)', () => {
     const agentHtml = renderApp(zhBaseState({ activeTrack: 'agent' }));
     expect(agentHtml).toContain(LLMS_INSTALL_RAW_URL);
     expect(agentHtml).toContain('--locale=zh-CN');
+    expect(agentHtml).toContain('<details class="install-details">');
+    expect(agentHtml).toContain('安全规则与文档校验哈希');
     expect(agentHtml).toContain(LLMS_INSTALL_SHA256);
-    expect(agentHtml).toContain('零 PAT · SHA 锁定工作流 · 幂等 --yes · 12 份 JSON Schema');
     expect(getCopy('zh-CN').pageTitle).toContain('GitReceipt');
   });
 

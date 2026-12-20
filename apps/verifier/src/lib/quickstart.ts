@@ -25,13 +25,10 @@ export const CLI_QUICKSTART_COMMANDS = cliQuickstartCommands('en');
 
 export const CLI_EXPORT_COMMAND = 'npx gitreceipt@0.2.0 export <recordId> --out proof.json';
 
-export const agentPromptEn = (theme: ThemeName) => `Install GitReceipt v0.2.0 in my GitHub profile repository (<login>/<login>) by following the canonical protocol at:
+export const agentPromptEn = (theme: ThemeName) => `Set up GitReceipt in my GitHub profile repository (<login>/<login>) using the official guide:
 ${LLMS_INSTALL_RAW_URL}
 
-Before editing any file:
-1. Verify the canonical body SHA-256 matches: ${LLMS_INSTALL_SHA256}
-2. Obey all hard guardrails: ZERO Personal Access Tokens or Secrets, SHA-pinned official workflow only, zero data/SVG/proof files on main (everything goes to orphan branch gitreceipt-data), and only contents:write + id-token:write permissions.
-3. Run \`npx gitreceipt@0.2.0 init --yes --theme=${theme}\` and confirm with \`npx gitreceipt@0.2.0 doctor\`.`;
+Use \`--theme=${theme}\` and follow the steps and safety rules in the guide.`;
 
 export const AI_AGENT_PROMPT = agentPromptEn('receipt');
 
@@ -99,28 +96,18 @@ export interface WorkflowComparisonRow {
 
 export const WORKFLOW_COMPARISON_ROWS: readonly WorkflowComparisonRow[] = [
   {
-    aspect: 'Entry point',
-    cli: 'Interactive terminal (npx gitreceipt@0.2.0 init)',
-    agent: 'Deterministic spec (llms-install.md + /llms.txt)',
+    aspect: 'How you start',
+    cli: 'Run npx gitreceipt@0.2.0 init in your terminal',
+    agent: 'Paste the 3-line prompt into your AI assistant',
   },
   {
-    aspect: 'Integrity check',
-    cli: 'Exact npm version pin + SHA-pinned workflow',
-    agent: `SHA-256 verified document body (${LLMS_INSTALL_SHA256.slice(0, 8)}…${LLMS_INSTALL_SHA256.slice(-7)})`,
+    aspect: 'Files changed',
+    cli: 'Workflow file + README card block only',
+    agent: 'Same workflow file + README card block',
   },
   {
-    aspect: 'Idempotency',
-    cli: 'Re-runnable marker block (GITRECEIPT:START/END)',
-    agent: 'Non-interactive --yes flag + preflight dirty-tree guard',
-  },
-  {
-    aspect: 'Credentials & branch',
-    cli: 'Zero PAT · built-in OIDC · orphan gitreceipt-data',
-    agent: 'Zero PAT · built-in OIDC · orphan gitreceipt-data',
-  },
-  {
-    aspect: 'Post-setup verification',
-    cli: 'gitreceipt doctor & browser ?u=<login>',
-    agent: 'gitreceipt doctor + 12 JSON Schemas + browser ?u=<login>',
+    aspect: 'After pushing',
+    cli: 'Actions syncs daily on a separate branch — no token needed',
+    agent: 'Same daily sync + built-in health check',
   },
 ];

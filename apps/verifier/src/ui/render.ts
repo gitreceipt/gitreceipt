@@ -55,6 +55,7 @@ export interface AppState {
   readonly theme: ThemeMode;
   readonly offline: boolean;
   readonly activeTrack: QuickstartTrack;
+  readonly agentDetailsOpen?: boolean;
   readonly specimenTheme: ThemeName;
   readonly loginInput: string;
   readonly status: 'idle' | 'loading' | 'verifying' | 'ready';
@@ -271,7 +272,7 @@ function renderMasthead(state: AppState, copy: UiCopy): string {
                   <a class="nav-link" href="#overview-hero">${escapeHtml(copy.nav.overview)}</a>
                   <a class="nav-link" href="#verify-workbench" data-action="scroll-verify">${escapeHtml(copy.nav.verify)}</a>
                   <a class="nav-link" href="#protocol-chain">${escapeHtml(copy.nav.protocol)}</a>
-                  <button type="button" class="nav-link is-mono" data-action="jump-agent-spec">${escapeHtml(copy.nav.llmsInstall)}</button>
+                  <button type="button" class="nav-link" data-action="jump-agent-spec">${escapeHtml(copy.nav.llmsInstall)}</button>
                 </nav>`
           }
         </div>
@@ -403,18 +404,6 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
                 </div>
                 <pre class="code-block"><code>${escapeHtml(commands)}</code></pre>
               </div>
-              <div class="secondary-cli-list" aria-label="Secondary CLI commands">
-                ${copy.hero.secondaryCli
-                  .map(
-                    (row) => `
-                  <div class="secondary-cli-row">
-                    <code class="secondary-cli-cmd">${escapeHtml(row.cmd)}</code>
-                    <span class="secondary-cli-desc">${escapeHtml(row.desc)}</span>
-                  </div>
-                `,
-                  )
-                  .join('')}
-              </div>
               <div class="micro-trust-strip">
                 <span>${escapeHtml(copy.hero.cliMicroTrust)}</span>
                 <a
@@ -432,20 +421,31 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
                 </div>
                 <pre class="prompt-block">${escapeHtml(agentPrompt)}</pre>
               </div>
-              <div class="sha-row">
-                <div class="sha-row-main">
-                  <span class="sha-label">Document-SHA256</span>
-                  <code class="sha-value">${LLMS_INSTALL_SHA256}</code>
-                </div>
-                ${copyBtn('llms-sha256', 'Copy Document-SHA256', LLMS_INSTALL_SHA256)}
-              </div>
               <div class="micro-trust-strip">
-                <span>${escapeHtml(copy.hero.agentMicroTrust)}</span>
                 <span>
-                  <a href="./llms.txt">llms.txt</a> ·
-                  <a href="${LLMS_INSTALL_RAW_URL}" target="_blank" rel="noopener noreferrer">llms-install.md ${icon('external', '', 11)}</a>
+                  ${escapeHtml(copy.hero.agentMicroTrust)}
+                  <a href="${LLMS_INSTALL_RAW_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.hero.agentSpecLinkLabel)} ${icon('external', '', 11)}</a>
                 </span>
+                <a href="./llms.txt">llms.txt</a>
               </div>
+              <details class="install-details"${state.agentDetailsOpen ? ' open' : ''}>
+                <summary class="install-details-summary" data-action="toggle-agent-details">
+                  <span>${escapeHtml(copy.hero.agentDetailsSummary)}</span>
+                  ${icon('chevron-down', 'install-details-chevron', 13)}
+                </summary>
+                <div class="install-details-body">
+                  <ul class="install-rules-list">
+                    ${copy.hero.agentDetailsRules.map((rule) => `<li>${escapeHtml(rule)}</li>`).join('')}
+                  </ul>
+                  <div class="sha-row">
+                    <div class="sha-row-main">
+                      <span class="sha-label">Document-SHA256</span>
+                      <code class="sha-value">${LLMS_INSTALL_SHA256}</code>
+                    </div>
+                    ${copyBtn('llms-sha256', 'Copy Document-SHA256', LLMS_INSTALL_SHA256)}
+                  </div>
+                </div>
+              </details>
             </div>`
       }
     </div>

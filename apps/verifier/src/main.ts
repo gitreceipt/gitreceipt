@@ -427,6 +427,11 @@ appRoot.addEventListener('click', (event) => {
       setState({ activeTrack: track }, `tab-track-${track}`);
       break;
     }
+    case 'toggle-agent-details': {
+      event.preventDefault();
+      setState({ agentDetailsOpen: !state.agentDetailsOpen });
+      break;
+    }
     case 'set-specimen-theme': {
       const themeName = target.dataset['themeName'] as ThemeName | undefined;
       if (!themeName || themeName === state.specimenTheme) return;
