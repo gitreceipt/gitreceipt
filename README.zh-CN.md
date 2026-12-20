@@ -8,7 +8,7 @@
 
 为你的 GitHub 个人主页 README 自动生成深浅双色静态外部 PR 展示卡片——零 PAT、零 `main` 分支污染、支持浏览器与命令行离线独立验真。
 
-[快速开始](#快速开始) · [四套主题](#四套主题) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md) · [信任假设与非目标](#信任假设与非目标)
+[快速开始](#快速开始) · [四套主题](#四套主题) · [为什么可信](#为什么可信在线与离线验真) · [诚实边界](#诚实边界) · [在线验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh) · [协议规范 v0.2](docs/protocol-v0.2.md)
 
 <br />
 
@@ -165,30 +165,42 @@ jobs:
 
 ---
 
-## 零后端浏览器验真页与五层证据链
+## 为什么可信（在线与离线验真）
 
-如果只想**分享一条 PR**，加载真实快照后，展开目标 PR，点击 **下载单条 PR 证明**。浏览器会在本地生成 JSON，包含该条记录、已签账本头、Merkle 路径，以及已有的对应时间戳证明、区块头和 GitHub 回执。其他 PR 明细和本地补丁不会写入文件。收件人可以切换至“本地核对 BTC”，把文件拖回验真页复验，或在已安装 CLI 的环境中运行 `gitreceipt verify <文件名> --offline`。
+每张小票背后都有一份公开的签名快照。点击小票即可在[浏览器验真页](https://gitreceipt.github.io/gitreceipt/?lang=zh)纯本地核验，也可以下载整份快照或单条 PR 证明，用 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 脱离 GitHub 离线复验——全程零后端，只信赖验证器自带的内置信任根。
 
-签名、采集器策略和账本校验通过，且没有无效证据时，页面才会提供下载按钮。因比特币锚定待确认、缺失或仅完成离线校验而显示 **部分验证** 时，仍可导出快照成员证明。页面上的 **导出 JSON 报告** 仅保存校验结果。
+| 验证环节 | 它防什么 | 底层机制 |
+|---|---|---|
+| **1. 谁生成的** | 防止本人在本地跑脚本伪造假数据 | GitHub Actions OIDC + Fulcio 短期证书（仅认官方工作流与 GitHub 托管环境，强制归属一致） |
+| **2. 有没改过** | 防止生成后被人偷偷修改账本 | Sigstore 签名 + Rekor 公开透明日志 |
+| **3. 每条 PR 核对** | 防止塞入假 PR 或篡改明细，支持单独分享一条 | RFC 6962 Merkle 树 + 规范化摘要与三重 Diff 哈希 |
+| **4. 存在时间** | 防止事后倒填时间或回溯伪造历史 | OpenTimestamps 比特币区块锚定（自动升级，绝不重签） |
+| **5. 合并源头佐证** | 交叉印证合并提交确由 GitHub 官方签发 | 可选 GitHub `web-flow` GPG 提交回执 |
 
-无论使用 `npx @gitreceipt/cli@0.2.0 verify` 离线命令行，还是访问零后端静态验真页（[`https://gitreceipt.github.io/gitreceipt/?lang=zh`](https://gitreceipt.github.io/gitreceipt/?lang=zh)，支持 `?u=<login>` 一键拉取与本地拖放离线 `snapshot-bundle.json` / 单条导出文件），验证全程均在本地完成，严格采用验证器自带的独立 Sigstore Trusted Root、采集器策略表与 `web-flow` 公钥环：
+<details>
+<summary>展开密码学实现细节与单条 PR 离线分享说明</summary>
 
-1. **Sigstore Bundle v0.3 与 Fulcio V2 五项 OIDC 声明：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 透明日志包含证明与/或 RFC 3161 TSA 时间戳，以及 5 项 Fulcio V2 OIDC 扩展（GitHub Actions 签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` 运行环境 `.11`、`repository_owner_id === contributor.userId` `.17`，以及 ±30 分钟可信时间窗）。
-2. **RFC 6962 §2.1 Merkle 树与链式 Ledger Head：** 从每条 PR Statement 实时重算 `leafDigest = sha256(JCS(statement))`（单条导出校验 RFC 6962 `merklePath`），比对已签 Head 中的 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
-3. **OpenTimestamps 比特币时间锚定（`proofs/head-<seq>.ots` + `proofs/headers/<height>.json`）：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头 Merkle Root，校验证明难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对 `blockHash` 达成 `confirmed`（评级 `verified`），离线 `--offline` 仅 PoW 通过记 `confirmed_offline`（评级 `partial`）。证明升级绝不重签 `head.json`（`signatureCalls === 0`）。
-4. **GitHub `web-flow` GPG 原生提交收据（`ledger/receipts/<recordId>.json`）：** 存在收据时，将 `gpgsig` 还原回原始 Git commit 对象校验 SHA-1 与 `statement.mergeCommitSha` 一致，并用内置 `web-flow` 公钥环离线完成 OpenPGP 验签（现役 `RSA-4096`，历史 `RSA-2048` 仅限 `2024-01-16` 过期前提交）。本地命令行合入无收据记 `absent`，不影响凭证有效性。
-5. **浏览器与 Node 双端差分一致性：** `@gitreceipt/verifier-web`（纯 WebCrypto，Web Worker 内运行，零 Node 依赖）与 `@gitreceipt/verifier-node` 对相同输入输出完全一致的验证报告。
+- **只分享单条 PR：** 在浏览器验真页加载任意已通过校验的真实快照，展开目标 PR 后点击 **下载单条 PR 证明**。导出的 JSON 仅包含该条 PR、已签账本头、RFC 6962 Merkle 路径，以及对应的 `.ots` / 区块头 / `web-flow` 回执（不包含其他 PR 明细或本地补丁）。收件人切换至「本地核对 BTC」拖入验真页，或执行 `npx @gitreceipt/cli@0.2.0 verify <文件> --offline` 即可离线复验。
+- **Sigstore 与 Fulcio V2 OIDC：** 校验 Fulcio 证书链、ECDSA-P256 DSSE 签名、Rekor v1/v2 包含证明或 RFC 3161 TSA 时间戳（±30 分钟可信窗），以及 5 项 OIDC 扩展（签发者 `.8`、官方白名单 `sync.yml` 引用 `.9` 与提交 SHA `.10`、`github-hosted` `.11`、`repository_owner_id === contributor.userId` `.17`）。
+- **Merkle 账本与防缩水：** 重算 `leafDigest = sha256(JCS(statement))`，比对 `recordsMerkleRoot`、`manifestSha256`、`indexSha256`、`tombstonesSha256`，并支持 `--pin-head` 链式防缩水检查。
+- **OpenTimestamps 与比特币 PoW：** 从 `headDigest = sha256(JCS(head.bundle))` 重放 `.ots` 运算至 80 字节比特币区块头，校验难度 PoW（`dSHA256(header) <= target(nBits)`），在线经 ≥ 2 个区块浏览器（`mempool.space`、`blockstream.info`）交叉核对区块哈希达成 `verified`（离线模式记 `partial`）。
+- **GitHub `web-flow` GPG：** 将 `gpgsig` 还原回原始 Git commit 对象校验 SHA-1 与 `mergeCommitSha` 一致，并用内置公钥环离线完成 OpenPGP 验签（现役 `RSA-4096`，历史 `RSA-2048` 仅限 `2024-01-16` 前提交）；无回执不影响凭证有效性。
+- **浏览器与 Node 双端一致：** `@gitreceipt/verifier-web`（Web Worker 纯 WebCrypto）与 `@gitreceipt/verifier-node` 对相同输入产出完全一致的验证报告。
+
+</details>
 
 ---
 
-## 信任假设与非目标
+## 诚实边界
 
-- **GitReceipt 证明什么：** 在 `capturedAt`（与 Sigstore `trustedTime` 偏差 ≤ 30 分钟），白名单内的官方采集器运行在 `github-hosted` Runner 中，从 `https://api.github.com` 观测到了绑定于不可变 `userId === repository_owner_id` 的 PR 事实，并通过 Sigstore 签发了 `ledger/head.json`（获得比特币锚定后，同时证明该快照存在于对应区块时间之前）。
-- **GitReceipt 不证明什么：** 不证明 GitHub API 返回事实本身的绝对真实性；不评估代码质量或贡献含金量；不证明账号背后自然人身份唯一；不证明历史回溯 PR 的原始合并时间（回溯记录标记 `BACKFILLED_RECORD`）；也不保证跨时间的账本完整性或持续更新。
-- **默认采集范围与撤回边界：** 默认严格仅采集公开外部仓库中已合并（`MERGED`）的 Pull Requests（`include_stats_only: false`，未合并 PR / 合并率统计默认关闭，需显式开启）。执行 `gitreceipt retract` 会将该记录从当前活跃账本移除并写入墓碑以防止后续重新采集，但**不会**自动擦除孤儿分支 `gitreceipt-data` 的历史 Git 提交，除非手动重写该分支历史。
-- **离线核验声明边界：** 离线验证严格仅声明 **“本记录属于指定的已签快照”**，不宣称其为最新版或覆盖全部历史贡献。由于 `gitreceipt-data` 默认存于你自己的 GitHub 仓库（与账号属同一故障域），请定期将 `ledger/snapshot-bundle.json` 与 `gitreceipt archive` 留存至 GitHub 之外。
+| 这份小票证明 | 这份小票不保证 |
+|---|---|
+| 展示的 PR 确由官方工作流在 GitHub 托管环境中采集并绑定到不可变 `userId` 签发 | 不评价代码质量、含金量，也不证明账号背后自然人身份唯一 |
+| 每条记录都归属于这份未经篡改的已签快照（`snapshot_membership`） | 不宣称“包含该账号的全部历史 PR”（仅证明已收录项属实） |
+| 比特币出块确认后，该快照的存在时间严格早于对应区块时间 | 安装前已合并的历史回填 PR 只证明采集时间，不证明原始合并时间（标记 `BACKFILLED_RECORD`） |
+| 默认仅采集公开外部已合并 PR（`include_stats_only: false`），可用 `retract` 移出活跃账本 | `retract` 不自动擦除旧 Git 提交（除非重写孤儿分支）；完整离线留存请备份到 GitHub 之外 |
 
-完整威胁模型与规范条款见 [docs/protocol-v0.1.md §3](docs/protocol-v0.1.md#3-trust-assumptions--non-goals) 与 [docs/protocol-v0.2.md](docs/protocol-v0.2.md)。
+完整威胁模型与规范条款见 [docs/protocol-v0.1.md §3](docs/protocol-v0.1.md#3-trust-assumptions--non-goals) · [docs/protocol-v0.2.md](docs/protocol-v0.2.md)。
 
 ---
 

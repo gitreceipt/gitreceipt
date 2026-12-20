@@ -83,7 +83,7 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).not.toContain('secondary-cli-list');
     expect(cliHtml).toContain('include_stats_only: false');
     expect(cliHtml).toContain('不会擦除孤儿分支的既有 Git 历史提交');
-    expect(cliHtml).toContain('五层密码学证明链');
+    expect(cliHtml).toContain('为什么这张小票可信');
     expect(cliHtml).toContain('单条 PR 或完整快照 · 无需上传文件');
     expect(cliHtml).toContain('data-action="toggle-lang"');
     expect(cliHtml).not.toContain('★');
