@@ -148,7 +148,7 @@ git push
 
 ## Themes
 
-All **six themes** ship paired light & dark static SVGs in English (`en`) and Simplified Chinese (`zh-CN`), with custom accent colors (`--accent`), featured & pinned PR spotlights (`--featured` / `--pin-prs` / `--with-featured-links`), and year/org/language slices (`--year`, `--org`, `--lang`). Defaults to the `receipt` card shown above. [Preview in Chinese](./README.zh-CN.md#六套主题) · [Live Card Studio & Theme Gallery](https://gitreceipt.org/) · [Contribute a Theme PR](docs/THEMES.md).
+All **six themes** ship paired light & dark static SVGs in English (`en`) and Simplified Chinese (`zh-CN`), with custom accent colors (`--accent`), featured & pinned PR spotlights (`--featured` / `--pin-prs` / `--with-featured-links`), and year/org/language slices (`--year`, `--org`, `--lang`). Defaults to the `receipt` card shown above. [Preview in Chinese](./README.zh-CN.md#六套主题) · [Live Card Studio](https://gitreceipt.org/) · [Contribute a Theme PR](docs/THEMES.md).
 
 ### `portfolio`
 

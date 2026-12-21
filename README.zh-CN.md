@@ -149,7 +149,7 @@ git push
 
 ## 六套主题
 
-六套主题均自动适配深浅双色，支持简体中文（`zh-CN`）与英文（`en`），并支持自定义强调色（`--accent`）、精选与置顶代表作 PR（`--featured` / `--pin-prs` / `--with-featured-links`）以及按年份、组织或语言切片（`--year`、`--org`、`--lang`）。默认使用上方展示的 `receipt` 热敏小票样式。[查看英文预览](./README.md#themes) · [在线自定义工坊与主题画廊](https://gitreceipt.org/?lang=zh) · [提交你的主题 PR](docs/THEMES.md)。
+六套主题均自动适配深浅双色，支持简体中文（`zh-CN`）与英文（`en`），并支持自定义强调色（`--accent`）、精选与置顶代表作 PR（`--featured` / `--pin-prs` / `--with-featured-links`）以及按年份、组织或语言切片（`--year`、`--org`、`--lang`）。默认使用上方展示的 `receipt` 热敏小票样式。[查看英文预览](./README.md#themes) · [在线自定义工坊](https://gitreceipt.org/?lang=zh) · [提交你的主题 PR](docs/THEMES.md)。
 
 ### `portfolio`（代表作履历卡）
 

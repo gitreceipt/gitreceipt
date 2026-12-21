@@ -1,5 +1,5 @@
 import { ACCENT_PRESETS, type ThemeName } from '@gitreceipt/protocol';
-import { ACCENT_SWATCHES, formatFeaturedPrsMarkdown, getTheme } from '@gitreceipt/renderer';
+import { ACCENT_SWATCHES, formatFeaturedPrsMarkdown } from '@gitreceipt/renderer';
 
 import {
   ANNUAL_RECEIPT_YEAR,
@@ -82,7 +82,6 @@ export interface AppState {
   readonly cliUpgradeDetailsOpen?: boolean;
   readonly specimenTheme: ThemeName;
   readonly specimenZoomMode?: ThemeMode | null;
-  readonly themeGalleryOpen?: boolean | undefined;
   readonly specimenCustomizeOpen?: boolean | undefined;
   readonly specimenAccent?: string | null | undefined;
   readonly specimenFeaturedPrs?: number | undefined;
@@ -318,7 +317,6 @@ function renderMasthead(state: AppState, copy: UiCopy): string {
                 </button>`
               : `<nav class="masthead-nav" aria-label="Primary navigation">
                   <a class="nav-link" href="#overview-hero">${escapeHtml(copy.nav.overview)}</a>
-                  <button type="button" class="nav-link" data-action="open-theme-gallery">${isZh ? '主题画廊' : 'Themes'}</button>
                   <a class="nav-link" href="#verify-workbench" data-action="scroll-verify">${escapeHtml(copy.nav.verify)}</a>
                   <a class="nav-link" href="#protocol-chain">${escapeHtml(copy.nav.protocol)}</a>
                   <button type="button" class="nav-link" data-action="jump-agent-spec">${escapeHtml(copy.nav.llmsInstall)}</button>
@@ -1246,122 +1244,11 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
         <div class="specimen-footer-right">
           <button
             type="button"
-            class="studio-toggle-btn"
-            data-action="open-theme-gallery"
-          >${isZh ? `主题画廊 (${String(THEME_SPECIMENS.length)})` : `Theme gallery (${String(THEME_SPECIMENS.length)})`}</button>
-          <button
-            type="button"
             class="studio-toggle-btn${studioOpen ? ' is-open' : ''}${isCustomized ? ' is-customized' : ''}"
             aria-expanded="${studioOpen ? 'true' : 'false'}"
             data-action="toggle-specimen-customize"
           >${isZh ? (studioOpen ? '收起自定义' : '自定义配色 & 代表作') : studioOpen ? 'Hide studio' : 'Customize'}</button>
           <span>${escapeHtml(copy.hero.specimenCaptions[activeMeta.theme])}</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function renderThemeGalleryModal(state: AppState, copy: UiCopy): string {
-  if (!state.themeGalleryOpen) return '';
-  const isZh = state.locale === 'zh-CN';
-  const custom = getActiveCardCustomOptions(state);
-  const activeUser = state.previewData?.login ?? null;
-
-  const orderedThemes = [
-    ...THEME_SPECIMENS.filter((item) => item.widthHint !== 'wide'),
-    ...THEME_SPECIMENS.filter((item) => item.widthHint === 'wide'),
-  ];
-
-  const cardsHtml = orderedThemes.map((item) => {
-    const def = getTheme(item.theme);
-    const rendered = state.previewData
-      ? renderLivePreviewCards(state.previewData, item.theme, state.locale, custom)
-      : renderLiveThemeSpecimen(item.theme, state.locale, custom);
-    const svg = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
-    const isActive = item.theme === state.specimenTheme;
-    const layoutTag = def.layout === 'wide' ? `${String(def.width)}px · ${isZh ? '宽卡' : 'wide'}` : `${String(def.width)}px · ${isZh ? '紧凑' : 'compact'}`;
-
-    return `
-      <article class="theme-gallery-card${def.layout === 'wide' ? ' is-wide' : ''}${isActive ? ' is-active' : ''}">
-        <div class="theme-gallery-card-head">
-          <div class="theme-gallery-card-meta">
-            <span class="theme-gallery-name">${escapeHtml(copy.hero.specimenNames[item.theme])}</span>
-            <code class="theme-gallery-slug">${escapeHtml(item.theme)}</code>
-            <span class="theme-gallery-dim">${escapeHtml(layoutTag)}</span>
-          </div>
-          <span class="theme-gallery-author">by @${escapeHtml(def.author)}</span>
-        </div>
-        <p class="theme-gallery-desc">${escapeHtml(def.description[state.locale])}</p>
-        <div class="theme-gallery-stage is-${state.theme}">
-          ${svg}
-        </div>
-        <div class="theme-gallery-card-foot">
-          <span class="theme-gallery-caps">
-            ${def.supportsAccent ? (isZh ? '支持自定义配色' : 'Custom accent') : ''}
-            ${def.supportsAccent && def.supportsFeatured ? ' · ' : ''}
-            ${def.supportsFeatured ? (isZh ? '支持代表作 PR' : 'Featured PRs') : ''}
-          </span>
-          <button
-            type="button"
-            class="${isActive ? 'btn-secondary' : 'btn-primary'} theme-gallery-pick-btn"
-            data-action="pick-gallery-theme"
-            data-theme-name="${item.theme}"
-          >${escapeHtml(isActive ? (isZh ? '当前使用中' : 'Active theme') : isZh ? '选用此主题' : 'Use theme')}</button>
-        </div>
-      </article>
-    `;
-  }).join('');
-
-  return `
-    <div
-      class="specimen-lightbox-backdrop theme-gallery-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="${escapeHtml(isZh ? 'GitReceipt 主题画廊' : 'GitReceipt Theme Gallery')}"
-      data-action="close-theme-gallery"
-    >
-      <div class="theme-gallery-panel" data-stop-close="true">
-        <div class="theme-gallery-header">
-          <div>
-            <h2 class="theme-gallery-title">${escapeHtml(isZh ? `主题画廊 · ${String(THEME_SPECIMENS.length)} 套纯矢量主题` : `Theme Gallery · ${String(THEME_SPECIMENS.length)} Static SVG Themes`)}</h2>
-            <p class="theme-gallery-sub">${escapeHtml(
-              activeUser
-                ? isZh
-                  ? `正使用 @${activeUser} 的实时数据预览全部主题，选中后自动同步左侧安装命令。`
-                  : `Live previewing all themes with @${activeUser}'s data. Picking a theme syncs your install command.`
-                : isZh
-                  ? '每套主题均自动适配 GitHub 深浅双色与中英文，零外链、纯静态 SVG。'
-                  : 'Every theme renders paired light/dark static SVGs with zero external resources.',
-            )}</p>
-          </div>
-          <div class="theme-gallery-actions">
-            <button
-              type="button"
-              class="toolbar-btn"
-              data-action="toggle-theme"
-            >${icon(state.theme === 'dark' ? 'sun' : 'moon', '', 14)} <span>${escapeHtml(state.theme === 'dark' ? copy.nav.themeLight : copy.nav.themeDark)}</span></button>
-            <button
-              type="button"
-              class="toolbar-btn"
-              data-action="close-theme-gallery"
-            >${isZh ? '关闭' : 'Close'}</button>
-          </div>
-        </div>
-        <div class="theme-gallery-grid">
-          ${cardsHtml}
-        </div>
-        <div class="theme-gallery-cta">
-          <div>
-            <p class="theme-gallery-cta-title">${escapeHtml(isZh ? '有更好看的排版或矢量艺术创意？欢迎给 GitReceipt 提主题 PR！' : 'Have a fresh layout or vector art idea? Submit a community theme PR!')}</p>
-            <p class="theme-gallery-cta-sub">${escapeHtml(isZh ? '只需新增一个纯函数 SVG 渲染器并署名你的 GitHub ID，通过安全护栏测试即可登上官方主题画廊。' : 'Add one pure SVG renderer module credited with your GitHub handle — automatic safety checks included.')}</p>
-          </div>
-          <a
-            class="btn-primary"
-            href="${GITHUB_THEMES_GUIDE_URL}"
-            target="_blank"
-            rel="noopener noreferrer"
-          >${escapeHtml(isZh ? '查看主题投稿指南 →' : 'Read Theme PR Guide →')}</a>
         </div>
       </div>
     </div>
@@ -2566,7 +2453,6 @@ export function renderApp(state: AppState): string {
       <span class="mono">${escapeHtml(state.session?.engineMode === 'mock-local' ? copy.footer.engineDemo : copy.footer.engineReal)}</span>
     </footer>
     ${renderSpecimenLightbox(state)}
-    ${renderThemeGalleryModal(state, copy)}
     ${
       state.isDraggingFile
         ? `<div class="drag-overlay" role="dialog" aria-modal="true" aria-label="${escapeHtml(copy.workbench.dragOverlayTitle)}">

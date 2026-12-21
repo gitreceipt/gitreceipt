@@ -552,17 +552,8 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(studioHtml).toContain('--org=vercel');
     expect(studioHtml).toContain('--lang=TypeScript');
     expect(studioHtml).toContain('--with-featured-links');
-
-    const galleryHtml = renderApp(
-      baseState({
-        locale: 'zh-CN',
-        themeGalleryOpen: true,
-      }),
-    );
-    expect(galleryHtml).toContain('主题画廊 · 6 套纯矢量主题');
-    expect(galleryHtml).toContain('by @gitreceipt');
-    expect(galleryHtml).toContain('data-action="pick-gallery-theme"');
-    expect(galleryHtml).toContain('docs/THEMES.md');
+    expect(studioHtml).toContain('docs/THEMES.md');
+    expect(studioHtml).not.toContain('open-theme-gallery');
 
     // Red-team regressions H1, H3, M2, M5:
     // H1 + H3 + M5: prototype accent, escaped English README <details> button, and accurate filtered GPG count

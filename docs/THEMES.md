@@ -20,7 +20,7 @@ All 6 themes support:
 - **Featured PR spotlights** (`--featured=3`, `--pin-prs=owner/repo#123`, `--with-featured-links`)
 - **Thematic slices** by year (`--year=2026`), organization (`--org=vercel,rust-lang`), or language (`--lang=Rust,TypeScript`)
 - **Custom subtitles** (`--title="..."`)
-- Automatic inclusion & `by @<author>` attribution in the interactive **Theme Gallery** on `https://gitreceipt.org/`
+- Automatic inclusion in the interactive theme previewer on `https://gitreceipt.org/` (with `author` attribution in theme metadata)
 
 ---
 

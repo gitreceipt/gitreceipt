@@ -789,32 +789,6 @@ appRoot.addEventListener('click', (event) => {
       });
       break;
     }
-    case 'open-theme-gallery': {
-      setState({
-        previewMode: 'external',
-        specimenZoomMode: null,
-        themeGalleryOpen: true,
-      });
-      break;
-    }
-    case 'close-theme-gallery': {
-      if (target.classList.contains('theme-gallery-backdrop') && event.target !== target) {
-        return;
-      }
-      setState({ themeGalleryOpen: false });
-      break;
-    }
-    case 'pick-gallery-theme': {
-      const themeName = target.dataset['themeName'] as ThemeName | undefined;
-      if (!themeName) return;
-      setState({
-        previewMode: 'external',
-        specimenTheme: themeName,
-        themeGalleryOpen: false,
-        copiedKey: null,
-      });
-      break;
-    }
     case 'set-annual-year': {
       const rawYear = Number(target.dataset['year']);
       const nextYear = normalizeAnnualYear(rawYear);
@@ -881,7 +855,6 @@ appRoot.addEventListener('click', (event) => {
         previewLoading: false,
         annualLoading: false,
         specimenZoomMode: null,
-        themeGalleryOpen: false,
       });
       if (nextMode === 'annual' && window.innerWidth <= 960) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -907,7 +880,7 @@ appRoot.addEventListener('click', (event) => {
       const login = target.dataset['login'] ?? state.previewData?.login;
       const year = normalizeAnnualYear(state.annualYear ?? ANNUAL_RECEIPT_YEAR);
       updateUrlParam('wrapped', String(year));
-      setState({ previewMode: 'annual', specimenZoomMode: null, themeGalleryOpen: false });
+      setState({ previewMode: 'annual', specimenZoomMode: null });
       if (window.innerWidth <= 960) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -1094,12 +1067,8 @@ appRoot.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    if (state.specimenZoomMode) {
-      setState({ specimenZoomMode: null });
-    } else if (state.themeGalleryOpen) {
-      setState({ themeGalleryOpen: false });
-    }
+  if (event.key === 'Escape' && state.specimenZoomMode) {
+    setState({ specimenZoomMode: null });
   }
 });
 
