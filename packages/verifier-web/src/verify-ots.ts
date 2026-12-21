@@ -34,7 +34,7 @@ export interface VerifyTemporalAnchorOptions {
   readonly fetch?: ExplorerFetchFn;
   /** Bitcoin explorer Esplora API bases. Defaults to `DEFAULT_BITCOIN_EXPLORERS`. */
   readonly explorers?: readonly string[];
-  /** Timeout per explorer HTTP request in milliseconds. Defaults to `10_000`. */
+  /** Timeout per explorer HTTP request in milliseconds. Defaults to `4_000`. */
   readonly explorerTimeoutMs?: number;
   /** Minimum independent agreeing explorers required for `confirmed` status. Defaults to `2`. */
   readonly minExplorerConfirmations?: number;
@@ -69,7 +69,7 @@ export interface TemporalAnchorVerificationResult {
   readonly confirmedBitcoinHeight: number | null;
 }
 
-const DEFAULT_EXPLORER_TIMEOUT_MS = 10_000;
+const DEFAULT_EXPLORER_TIMEOUT_MS = 4_000;
 const DEFAULT_MIN_EXPLORER_CONFIRMATIONS = 2;
 const SHA256_LOWERCASE_HEX_REGEX = /^[0-9a-f]{64}$/;
 const STRICT_BASE64_REGEX = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -116,6 +116,7 @@ function makeInvalidAnchor(): TemporalAnchorVerificationResult {
 interface ExplorerQueryResult {
   readonly explorer: string;
   readonly status: 'match' | 'conflict' | 'unavailable';
+  readonly networkError?: boolean;
 }
 
 async function queryExplorerBlockHash(params: {
@@ -149,7 +150,7 @@ async function queryExplorerBlockHash(params: {
     }
     return { explorer: base, status: 'conflict' };
   } catch {
-    return { explorer: base, status: 'unavailable' };
+    return { explorer: base, status: 'unavailable', networkError: true };
   } finally {
     clearTimeout(timer);
   }
@@ -273,27 +274,58 @@ export async function verifyTemporalAnchor(
         ? (input, init) => globalThis.fetch(input, init)
         : undefined);
 
-    let bestOfflineResult: TemporalAnchorVerificationResult | null = null;
-
+    // Deduplicate identical (height, merkleRoot) pairs across OTS calendars so we never
+    // repeat identical explorer queries for the same block height.
+    const dedupedBitcoin: OtsBitcoinCommitment[] = [];
+    const seenAttestations = new Set<string>();
     for (const att of sortedBitcoin) {
+      const key = `${att.height}:${att.merkleRootInternalHex}`;
+      if (seenAttestations.has(key)) {
+        continue;
+      }
+      seenAttestations.add(key);
+      dedupedBitcoin.push(att);
+    }
+
+    // Validate local Bitcoin header PoW for every matched height up front (fail closed).
+    const verifiedAttestations: {
+      readonly att: OtsBitcoinCommitment;
+      readonly verifiedHeader: NonNullable<ReturnType<typeof verifyBitcoinHeaderPow>['header']>;
+    }[] = [];
+    for (const att of dedupedBitcoin) {
       const headerRecord = headersByHeight.get(att.height);
       if (headerRecord === undefined) {
         continue;
       }
-
       const powResult = verifyBitcoinHeaderPow({
         header: headerRecord.headerHex,
         expectedBlockHash: headerRecord.blockHash,
         expectedMerkleRootInternalHex: att.merkleRootInternalHex,
       });
-
       if (!powResult.valid || powResult.header === null) {
         return makeInvalidAnchor();
       }
+      verifiedAttestations.push({ att, verifiedHeader: powResult.header });
+    }
 
-      const verifiedHeader = powResult.header;
+    const uniqueExplorers = [
+      ...new Set(
+        explorers.map((e) => {
+          try {
+            const u = new URL(e);
+            return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
+          } catch {
+            return e.replace(/\/+$/, '');
+          }
+        }),
+      ),
+    ];
 
-      if (offline || fetchFn === undefined || explorers.length === 0) {
+    const unreachableExplorers = new Set<string>();
+    let bestOfflineResult: TemporalAnchorVerificationResult | null = null;
+
+    for (const { att, verifiedHeader } of verifiedAttestations) {
+      if (offline || fetchFn === undefined || uniqueExplorers.length === 0) {
         bestOfflineResult ??= {
           dimension: {
             status: 'confirmed_offline',
@@ -306,24 +338,16 @@ export async function verifyTemporalAnchor(
           warnings: ['ANCHOR_OFFLINE_POW_ONLY'],
           confirmedBitcoinHeight: null,
         };
-        continue;
+        break;
       }
 
-      const uniqueExplorers = [
-        ...new Set(
-          explorers.map((e) => {
-            try {
-              const u = new URL(e);
-              return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
-            } catch {
-              return e.replace(/\/+$/, '');
-            }
-          }),
-        ),
-      ];
+      const activeExplorers = uniqueExplorers.filter((e) => !unreachableExplorers.has(e));
+      if (bestOfflineResult !== null && activeExplorers.length < minConfirmations) {
+        break;
+      }
 
       const results = await Promise.all(
-        uniqueExplorers.map((explorerBaseUrl) =>
+        activeExplorers.map((explorerBaseUrl) =>
           queryExplorerBlockHash({
             explorerBaseUrl,
             height: att.height,
@@ -333,6 +357,12 @@ export async function verifyTemporalAnchor(
           }),
         ),
       );
+
+      for (const r of results) {
+        if (r.networkError) {
+          unreachableExplorers.add(r.explorer);
+        }
+      }
 
       if (results.some((r) => r.status === 'conflict')) {
         return makeInvalidAnchor();
@@ -372,6 +402,10 @@ export async function verifyTemporalAnchor(
         warnings: ['ANCHOR_OFFLINE_POW_ONLY'],
         confirmedBitcoinHeight: null,
       };
+
+      if (uniqueExplorers.length - unreachableExplorers.size < minConfirmations) {
+        break;
+      }
     }
 
     if (bestOfflineResult !== null) {

@@ -1,6 +1,7 @@
 import { repositoryCounts } from './upstream.js';
 import {
   computeHeadBundleDigest,
+  DEFAULT_BITCOIN_EXPLORERS,
   GITHUB_WEB_FLOW_CURRENT_FINGERPRINT,
   type ProofIndexEntry,
   type RecordEnvelope,
@@ -29,6 +30,20 @@ import {
   shortHex,
 } from './format.js';
 import { runLocalVerification, type StepEmitter } from './mock-engine.js';
+
+/**
+ * Browser-safe CORS-enabled Bitcoin Esplora endpoints used for online OTS cross-checks.
+ * Includes additional independent public mirrors beyond the 2 canonical endpoints so
+ * users behind regional blocks (e.g. mempool.space unreachable) still reach >=2 independent
+ * confirmations quickly without waiting on repeated timeouts.
+ */
+const BROWSER_BITCOIN_EXPLORERS = [
+  ...DEFAULT_BITCOIN_EXPLORERS,
+  'https://btcscan.org/api',
+  'https://mempool.emzy.de/api',
+] as const;
+
+const BROWSER_EXPLORER_TIMEOUT_MS = 3_500;
 
 function extractRecordMeta(
   record: RecordEnvelope,
@@ -412,9 +427,48 @@ export async function runWebVerification(params: {
   const verifyOptions: VerifyLedgerOptions = {
     ...options,
     offline,
+    explorers: options?.explorers ?? BROWSER_BITCOIN_EXPLORERS,
+    explorerTimeoutMs: options?.explorerTimeoutMs ?? BROWSER_EXPLORER_TIMEOUT_MS,
     ...(expectedContributorUserId !== undefined ? { expectedContributorUserId } : {}),
+    onLocalVerified({ head, ledgerConsistent, verifiedRecordCount }) {
+      const localMs = Math.max(1, Math.round(performance.now() - tVerifyStart));
+      headMs = localMs;
+      const collectorPass = head.collectorIntegrity.status === 'pass';
+      onStep({
+        id: 'collector',
+        title: 'Collector identity',
+        state: collectorPass ? 'pass' : 'fail',
+        summary: collectorPass
+          ? `Policy ${head.collectorIntegrity.collectorStatus} · ${head.collectorIntegrity.runnerEnvironment ?? 'github-hosted'} · owner matches contributor`
+          : `Collector check failed${head.collectorIntegrity.reason ? ` (${head.collectorIntegrity.reason})` : ''}`,
+        durationMs: localMs,
+      });
+      const sigPass =
+        head.cryptographicSignature.status === 'pass' ||
+        head.cryptographicSignature.status === 'historical_valid';
+      onStep({
+        id: 'sigstore',
+        title: 'Sigstore signature & transparency log',
+        state: sigPass ? 'pass' : 'fail',
+        summary: sigPass
+          ? `${head.cryptographicSignature.algorithms.join(', ') || 'Verified'} · ${head.cryptographicSignature.trustedTimeSource ?? 'timestamped'}${head.cryptographicSignature.rekorLogIndex ? ` · Rekor #${head.cryptographicSignature.rekorLogIndex}` : ''}`
+          : head.failureReason ?? 'Sigstore Fulcio/DSSE/transparency log verification failed',
+        durationMs: localMs,
+      });
+      onStep({
+        id: 'ledger',
+        title: 'Ledger & Merkle tree integrity',
+        state: ledgerConsistent ? 'pass' : 'fail',
+        summary: ledgerConsistent
+          ? `Head #${head.headStatement?.predicate.headSeq ?? '?'} consistent · ${verifiedRecordCount} ${verifiedRecordCount === 1 ? 'record' : 'records'} match RFC 6962 Merkle root`
+          : 'Ledger integrity check failed',
+        durationMs: localMs,
+      });
+    },
     onHeadVerified(head, anchor) {
-      headMs = Math.max(1, Math.round(performance.now() - tVerifyStart));
+      if (headMs === 0) {
+        headMs = Math.max(1, Math.round(performance.now() - tVerifyStart));
+      }
       details.head = head;
       details.anchor = anchor;
     },

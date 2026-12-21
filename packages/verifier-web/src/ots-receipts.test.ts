@@ -5,7 +5,9 @@ import {
   computeHeadBundleDigest,
   GITHUB_WEB_FLOW_CURRENT_FINGERPRINT,
   GITHUB_WEB_FLOW_LEGACY_FINGERPRINT,
+  parseOtsFile,
   SCHEMA_URIS,
+  serializeOtsFile,
   type AlgorithmPolicy,
   type BitcoinBlockHeaderRecord,
   type GitHubPrStatement,
@@ -16,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { bytesToBase64, sha256Hex } from './bytes.js';
 import { verifySnapshotBundle } from './verify-ledger.js';
-import { verifyTemporalAnchor, type ExplorerFetchFn } from './verify-ots.js';
+import { decodeBase64Strict, verifyTemporalAnchor, type ExplorerFetchFn } from './verify-ots.js';
 import { verifyOriginReceipt } from './verify-receipt.js';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../..');
@@ -125,6 +127,39 @@ describe('OpenTimestamps temporal anchor verification (D1)', () => {
     expect(res.dimension.status).toBe('confirmed_offline');
     expect(res.dimension.confirmedExplorers).toEqual(['https://mempool.space/api']);
     expect(res.warnings).toEqual(['ANCHOR_OFFLINE_POW_ONLY']);
+  });
+
+  it('deduplicates repeated Bitcoin attestations and skips dead explorers instead of hanging serially', async () => {
+    const parsedHello = parseOtsFile(decodeBase64Strict(helloOtsB64));
+    const dupOtsBytes = serializeOtsFile({
+      ...parsedHello,
+      timestamp: {
+        attestations: [],
+        ops: [...parsedHello.timestamp.ops, ...parsedHello.timestamp.ops],
+      },
+    });
+    const fetchSpy = vi.fn<ExplorerFetchFn>(async (url) => {
+      if (url.startsWith('https://mempool.space/')) {
+        throw new Error('ETIMEDOUT');
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => header358391.blockHash,
+      };
+    });
+
+    const res = await verifyTemporalAnchor({
+      headDigest: helloDigest,
+      expectedHeadSeq: 1,
+      otsBytes: dupOtsBytes,
+      blockHeaders: [header358391],
+      options: { fetch: fetchSpy },
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(res.dimension.status).toBe('confirmed_offline');
+    expect(res.dimension.confirmedExplorers).toEqual(['https://blockstream.info/api']);
   });
 
   it('returns invalid when an online explorer reports a conflicting blockHash', async () => {

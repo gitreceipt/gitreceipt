@@ -67968,7 +67968,7 @@ function verifyLedgerHeadBundle(rawHeadEnvelope, options = {}) {
 }
 
 // packages/verifier-node/src/verify-ots.ts
-var DEFAULT_EXPLORER_TIMEOUT_MS = 1e4;
+var DEFAULT_EXPLORER_TIMEOUT_MS = 4e3;
 var DEFAULT_MIN_EXPLORER_CONFIRMATIONS = 2;
 var SHA256_LOWERCASE_HEX_REGEX = /^[0-9a-f]{64}$/;
 var STRICT_BASE64_REGEX = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -68030,7 +68030,7 @@ async function queryExplorerBlockHash(params) {
     }
     return { explorer: base, status: "conflict", observedHash: body };
   } catch {
-    return { explorer: base, status: "unavailable" };
+    return { explorer: base, status: "unavailable", networkError: true };
   }
 }
 async function verifyTemporalAnchor(params) {
@@ -68098,8 +68098,18 @@ async function verifyTemporalAnchor(params) {
       options?.minExplorerConfirmations ?? DEFAULT_MIN_EXPLORER_CONFIRMATIONS
     );
     const fetchFn = options?.fetch ?? globalThis.fetch?.bind(globalThis);
-    let bestOfflineResult = null;
+    const dedupedBitcoin = [];
+    const seenAttestations = /* @__PURE__ */ new Set();
     for (const att of sortedBitcoin) {
+      const key = `${att.height}:${att.merkleRootInternalHex}`;
+      if (seenAttestations.has(key)) {
+        continue;
+      }
+      seenAttestations.add(key);
+      dedupedBitcoin.push(att);
+    }
+    const verifiedAttestations = [];
+    for (const att of dedupedBitcoin) {
       const headerRecord = headersByHeight.get(att.height);
       if (headerRecord === void 0) {
         continue;
@@ -68112,8 +68122,24 @@ async function verifyTemporalAnchor(params) {
       if (!powResult.valid || powResult.header === null) {
         return makeInvalidAnchorResult();
       }
-      const verifiedHeader = powResult.header;
-      if (offline || fetchFn === void 0 || explorers.length === 0) {
+      verifiedAttestations.push({ att, verifiedHeader: powResult.header });
+    }
+    const uniqueExplorers = [
+      ...new Set(
+        explorers.map((e) => {
+          try {
+            const u = new URL(e);
+            return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`;
+          } catch {
+            return e.replace(/\/+$/, "");
+          }
+        })
+      )
+    ];
+    const unreachableExplorers = /* @__PURE__ */ new Set();
+    let bestOfflineResult = null;
+    for (const { att, verifiedHeader } of verifiedAttestations) {
+      if (offline || fetchFn === void 0 || uniqueExplorers.length === 0) {
         bestOfflineResult ??= {
           dimension: {
             status: "confirmed_offline",
@@ -68126,22 +68152,14 @@ async function verifyTemporalAnchor(params) {
           warnings: ["ANCHOR_OFFLINE_POW_ONLY"],
           confirmedBitcoinHeight: null
         };
-        continue;
+        break;
       }
-      const uniqueExplorers = [
-        ...new Set(
-          explorers.map((e) => {
-            try {
-              const u = new URL(e);
-              return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, "")}`;
-            } catch {
-              return e.replace(/\/+$/, "");
-            }
-          })
-        )
-      ];
+      const activeExplorers = uniqueExplorers.filter((e) => !unreachableExplorers.has(e));
+      if (bestOfflineResult !== null && activeExplorers.length < minConfirmations) {
+        break;
+      }
       const results = await Promise.all(
-        uniqueExplorers.map(
+        activeExplorers.map(
           (explorerBaseUrl) => queryExplorerBlockHash({
             explorerBaseUrl,
             height: att.height,
@@ -68151,6 +68169,11 @@ async function verifyTemporalAnchor(params) {
           })
         )
       );
+      for (const r7 of results) {
+        if (r7.networkError) {
+          unreachableExplorers.add(r7.explorer);
+        }
+      }
       const conflict = results.find((r7) => r7.status === "conflict");
       if (conflict !== void 0) {
         return makeInvalidAnchorResult();
@@ -68184,6 +68207,9 @@ async function verifyTemporalAnchor(params) {
         warnings: ["ANCHOR_OFFLINE_POW_ONLY"],
         confirmedBitcoinHeight: null
       };
+      if (uniqueExplorers.length - unreachableExplorers.size < minConfirmations) {
+        break;
+      }
     }
     if (bestOfflineResult !== null) {
       return bestOfflineResult;

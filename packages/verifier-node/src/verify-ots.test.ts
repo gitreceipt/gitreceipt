@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createDetachedOtsFile,
   decodeHexStrict,
+  parseOtsFile,
   serializeOtsFile,
   sha256Hex,
   type BitcoinBlockHeaderRecord,
@@ -313,5 +314,41 @@ describe('verifyTemporalAnchor (OpenTimestamps + Bitcoin PoW + multi-explorer cr
       options: { offline: true },
     });
     expect(sha1Res.dimension.status).toBe('invalid');
+  });
+
+  it('deduplicates repeated Bitcoin attestations and short-circuits dead explorers across multiple heights', async () => {
+    // Build a synthetic .ots containing duplicate height-358391 attestations (mirrors multi-calendar OTS proofs)
+    const parsedHello = parseOtsFile(helloWorldOts);
+    const dupOts = serializeOtsFile({
+      ...parsedHello,
+      timestamp: {
+        attestations: [],
+        ops: [
+          ...parsedHello.timestamp.ops,
+          ...parsedHello.timestamp.ops,
+        ],
+      },
+    });
+    const fetchMock = vi.fn<FetchLike>(
+      makeExplorerFetch({
+        'https://mempool.space/api/block-height/358391': 'throw',
+        'https://blockstream.info/api/block-height/358391': {
+          status: 200,
+          body: header358391.blockHash,
+        },
+      }),
+    );
+
+    const res = await verifyTemporalAnchor({
+      headDigest: helloWorldDigest,
+      otsBytes: dupOts,
+      headers: [header358391],
+      options: { fetch: fetchMock },
+    });
+
+    // Deduplicated: only 1 round (2 explorer calls total), never 4!
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(res.dimension.status).toBe('confirmed_offline');
+    expect(res.dimension.confirmedExplorers).toEqual(['https://blockstream.info/api']);
   });
 });

@@ -72,6 +72,12 @@ export interface VerifyLedgerOptions
     VerifyTemporalAnchorOptions {
   /** Optional locally pinned earlier Ledger Head envelope for rollback/shrinkage detection. */
   readonly pinnedHead?: LedgerHeadEnvelope;
+  /** Optional progressive callback invoked immediately after Phase 1 local Sigstore + Merkle checks (before online explorer I/O). */
+  readonly onLocalVerified?: (info: {
+    readonly head: LedgerHeadVerificationResult;
+    readonly ledgerConsistent: boolean;
+    readonly verifiedRecordCount: number;
+  }) => void;
   /** Final head evidence, including any policy re-evaluation after online confirmation. */
   readonly onHeadVerified?: (
     head: LedgerHeadVerificationResult,
@@ -530,42 +536,6 @@ async function verifyParsedProofDomain(
     anchorConfirmed: false,
   });
 
-  // Phase 2: Verify OpenTimestamps temporal anchor (if present) for the decoded head
-  let temporalAnchorResult: TemporalAnchorVerificationResult = makeDefaultMissingAnchorResult();
-  if (headVerification.headStatement !== null && headVerification.headDigest !== null) {
-    const anchorInput = domain.resolveAnchorInput({
-      headSeq: headVerification.headStatement.predicate.headSeq,
-      headDigest: headVerification.headDigest,
-    });
-    if (anchorInput.preError !== undefined) {
-      temporalAnchorResult = makeInvalidAnchorHelperResult();
-    } else {
-      temporalAnchorResult = await verifyTemporalAnchor({
-        headDigest: headVerification.headDigest,
-        otsBytes: anchorInput.otsBytes,
-        headers: anchorInput.headers,
-        expectedHeadSeq: headVerification.headStatement.predicate.headSeq,
-        ...(anchorInput.headProofMeta !== undefined
-          ? { headProofMeta: anchorInput.headProofMeta }
-          : {}),
-        options,
-      });
-    }
-
-    // Phase 3: Activate time-aware collector revocation & algorithm sunset ONLY on online-confirmed anchor
-    if (
-      temporalAnchorResult.dimension.status === 'confirmed' &&
-      temporalAnchorResult.confirmedBitcoinHeight !== null
-    ) {
-      headVerification = await verifyLedgerHeadBundle(domain.head, {
-        ...options,
-        bitcoinBlockHeight: temporalAnchorResult.confirmedBitcoinHeight,
-        anchorConfirmed: true,
-      });
-    }
-  }
-
-  options.onHeadVerified?.(headVerification, temporalAnchorResult.dimension);
   const headStatement = headVerification.headStatement;
   const headDigest = headVerification.headDigest;
   const integrityWarnings: string[] = [];
@@ -690,6 +660,55 @@ async function verifyParsedProofDomain(
       );
     }
   }
+
+  options.onLocalVerified?.({
+    head: headVerification,
+    ledgerConsistent:
+      headVerification.ok &&
+      pinnedCheck.status === 'consistent' &&
+      manifestOk &&
+      indexOk &&
+      tombstonesOk &&
+      merkleOk,
+    verifiedRecordCount: merkleOk ? domain.records.length : 0,
+  });
+
+  // Phase 2: Verify OpenTimestamps temporal anchor (if present) for the decoded head
+  let temporalAnchorResult: TemporalAnchorVerificationResult = makeDefaultMissingAnchorResult();
+  if (headStatement !== null && headDigest !== null) {
+    const anchorInput = domain.resolveAnchorInput({
+      headSeq: headStatement.predicate.headSeq,
+      headDigest,
+    });
+    if (anchorInput.preError !== undefined) {
+      temporalAnchorResult = makeInvalidAnchorHelperResult();
+    } else {
+      temporalAnchorResult = await verifyTemporalAnchor({
+        headDigest,
+        otsBytes: anchorInput.otsBytes,
+        headers: anchorInput.headers,
+        expectedHeadSeq: headStatement.predicate.headSeq,
+        ...(anchorInput.headProofMeta !== undefined
+          ? { headProofMeta: anchorInput.headProofMeta }
+          : {}),
+        options,
+      });
+    }
+
+    // Phase 3: Activate time-aware collector revocation & algorithm sunset ONLY on online-confirmed anchor
+    if (
+      temporalAnchorResult.dimension.status === 'confirmed' &&
+      temporalAnchorResult.confirmedBitcoinHeight !== null
+    ) {
+      headVerification = await verifyLedgerHeadBundle(domain.head, {
+        ...options,
+        bitcoinBlockHeight: temporalAnchorResult.confirmedBitcoinHeight,
+        anchorConfirmed: true,
+      });
+    }
+  }
+
+  options.onHeadVerified?.(headVerification, temporalAnchorResult.dimension);
 
   let headStatus: LedgerHeadStatus;
   if (!headVerification.ok) {
