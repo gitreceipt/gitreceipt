@@ -6,6 +6,8 @@ import {
   DEFAULT_OTS_CALENDARS,
   ManifestSchema,
   OTS_PENDING_WARNING_HOURS,
+  README_FEATURED_MARKER_END,
+  README_FEATURED_MARKER_START,
   README_MARKER_END,
   README_MARKER_START,
   STALE_WARNING_DAYS,
@@ -628,6 +630,72 @@ function inspectReadmeCardCheck(
   };
 }
 
+function inspectReadmeFeaturedMarkersCheck(
+  readmeContent: string | null,
+  syncReadmeFeatured: boolean,
+): DoctorCheckResult | null {
+  if (readmeContent === null) {
+    if (!syncReadmeFeatured) {
+      return null;
+    }
+    return {
+      id: 'readme-featured-markers',
+      status: 'warn',
+      message: `Workflow enables "sync_readme_featured: true", but README.md was not found.`,
+      remediation:
+        'Create README.md or run "npx @gitreceipt/cli init --with-featured-links" to insert the featured PRs marker block.',
+    };
+  }
+
+  const firstStart = readmeContent.indexOf(README_FEATURED_MARKER_START);
+  const lastStart = readmeContent.lastIndexOf(README_FEATURED_MARKER_START);
+  const firstEnd = readmeContent.indexOf(README_FEATURED_MARKER_END);
+  const lastEnd = readmeContent.lastIndexOf(README_FEATURED_MARKER_END);
+
+  const hasAny = firstStart !== -1 || firstEnd !== -1;
+  if (!syncReadmeFeatured && !hasAny) {
+    return null;
+  }
+
+  if (firstStart === -1 || firstEnd === -1) {
+    return {
+      id: 'readme-featured-markers',
+      status: 'warn',
+      message: syncReadmeFeatured
+        ? `Workflow enables "sync_readme_featured: true", but README.md is missing ${README_FEATURED_MARKER_START} / ${README_FEATURED_MARKER_END} markers.`
+        : `Malformed GitReceipt featured PRs markers in README.md (missing matching ${README_FEATURED_MARKER_START} / ${README_FEATURED_MARKER_END}).`,
+      remediation:
+        'Run "npx @gitreceipt/cli init --with-featured-links" to insert or repair the featured PRs marker block.',
+    };
+  }
+
+  if (firstStart !== lastStart || firstEnd !== lastEnd) {
+    return {
+      id: 'readme-featured-markers',
+      status: 'warn',
+      message: `Duplicate ${README_FEATURED_MARKER_START} / ${README_FEATURED_MARKER_END} markers found in README.md; auto-sync will skip updating.`,
+      remediation:
+        'Remove duplicate GitReceipt featured marker comments from README.md so only one START/END pair remains.',
+    };
+  }
+
+  if (firstEnd < firstStart) {
+    return {
+      id: 'readme-featured-markers',
+      status: 'warn',
+      message: `Out-of-order ${README_FEATURED_MARKER_START} / ${README_FEATURED_MARKER_END} markers in README.md.`,
+      remediation:
+        'Ensure <!-- GITRECEIPT:FEATURED:START --> appears before <!-- GITRECEIPT:FEATURED:END --> in README.md.',
+    };
+  }
+
+  return {
+    id: 'readme-featured-markers',
+    status: 'ok',
+    message: 'README.md contains a valid GitReceipt featured PRs marker block.',
+  };
+}
+
 function evaluateOtsProofsCheck(params: {
   readonly branchExists: boolean;
   readonly manifest: Manifest | null;
@@ -811,6 +879,7 @@ export async function runDoctorCommand(
     }
   }
 
+  let syncReadmeFeatured = false;
   if (workflowContent === null) {
     if (checks.length === 0) {
       checks.push({
@@ -877,6 +946,7 @@ export async function runDoctorCommand(
 
     // 4. Workflow include_origin_receipt input state
     checks.push(inspectOriginReceiptInputCheck(parsed.withInputs));
+    syncReadmeFeatured = parsed.withInputs['sync_readme_featured']?.trim().toLowerCase() === 'true';
   }
 
   // 4b. README.md card URL consistency check (catches typos & unreplaced <login> placeholders)
@@ -887,6 +957,10 @@ export async function runDoctorCommand(
     readmeContent = null;
   }
   checks.push(inspectReadmeCardCheck(readmeContent, repo));
+  const featuredMarkersCheck = inspectReadmeFeaturedMarkersCheck(readmeContent, syncReadmeFeatured);
+  if (featuredMarkersCheck !== null) {
+    checks.push(featuredMarkersCheck);
+  }
 
   // 5. Data branch (`gitreceipt-data`) presence
   const branchCheck =

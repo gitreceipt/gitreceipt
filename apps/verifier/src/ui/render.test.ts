@@ -49,7 +49,7 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     expect(html).toContain('Show the world where your pull requests landed.');
     expect(html).toContain('Manual (CLI)');
     expect(html).toContain('AI Install');
-    expect(html).toContain('npx @gitreceipt/cli@0.2.3 init');
+    expect(html).toContain('npx @gitreceipt/cli@0.3.0 init');
     expect(html).toContain('git add .github/workflows/gitreceipt.yml README.md');
     expect(html).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(html).toContain('README.md#quickstart');
@@ -520,5 +520,90 @@ describe('UI renderer (Dual-Audience Homepage + Live Verifier)', () => {
     );
     expect(zeroExternalHtml).toContain('data-action="switch-to-annual"');
     expect(zeroExternalHtml).toContain('生成 @solo-dev 的 2026 年度小票 →');
+  });
+
+  it('renders multi-year annual switcher, YoY comparison, thematic slice chips, and theme gallery modal', () => {
+    const annual2025Html = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        previewMode: 'annual',
+        annualYear: 2025,
+      }),
+    );
+    expect(annual2025Html).toContain('data-action="set-annual-year"');
+    expect(annual2025Html).toContain('2025 年度 GITHUB 开发凭条');
+    expect(annual2025Html).toContain('跨年对比 · 2025 vs 2024');
+    expect(annual2025Html).toContain('mode: 2025-wrapped');
+
+    const studioHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        activeTrack: 'cli',
+        specimenTheme: 'portfolio',
+        specimenCustomizeOpen: true,
+        specimenOrgs: ['vercel'],
+        specimenLanguages: ['TypeScript'],
+        specimenWithFeaturedLinks: true,
+      }),
+    );
+    expect(studioHtml).toContain('data-action="toggle-specimen-lang"');
+    expect(studioHtml).toContain('data-action="toggle-specimen-org"');
+    expect(studioHtml).toContain('data-action="toggle-specimen-featured-links"');
+    expect(studioHtml).toContain('--org=vercel');
+    expect(studioHtml).toContain('--lang=TypeScript');
+    expect(studioHtml).toContain('--with-featured-links');
+
+    const galleryHtml = renderApp(
+      baseState({
+        locale: 'zh-CN',
+        themeGalleryOpen: true,
+      }),
+    );
+    expect(galleryHtml).toContain('主题画廊 · 6 套纯矢量主题');
+    expect(galleryHtml).toContain('by @gitreceipt');
+    expect(galleryHtml).toContain('data-action="pick-gallery-theme"');
+    expect(galleryHtml).toContain('docs/THEMES.md');
+
+    // Red-team regressions H1, H3, M2, M5:
+    // H1 + H3 + M5: prototype accent, escaped English README <details> button, and accurate filtered GPG count
+    const enStudioHtml = renderApp(
+      baseState({
+        locale: 'en',
+        activeTrack: 'cli',
+        specimenTheme: 'portfolio',
+        specimenCustomizeOpen: true,
+        specimenAccent: 'constructor', // H1: prototype-chain key must not crash
+        specimenOrgs: ['vercel'], // M5: 1 matched PR -> must show 1/1 GPG, never 3 GPG
+      }),
+    );
+    expect(enStudioHtml).toContain('README &lt;details&gt;</button>');
+    expect(enStudioHtml).not.toContain('README <details></button>');
+    expect(enStudioHtml).not.toContain('3 GPG');
+    expect(enStudioHtml).not.toContain('function Object');
+
+    // M2: single-quoted shell flags & backtick-safe AI prompt
+    const shellQuoteHtml = renderApp(
+      baseState({
+        locale: 'en',
+        activeTrack: 'cli',
+        specimenTheme: 'portfolio',
+        specimenLanguages: ['F*'],
+        specimenTitle: 'Shipped!! `echo hi`',
+      }),
+    );
+    expect(shellQuoteHtml).toContain('--lang=&#39;F*&#39;');
+    expect(shellQuoteHtml).toContain('--title=&#39;Shipped!! `echo hi`&#39;');
+
+    const agentQuoteHtml = renderApp(
+      baseState({
+        locale: 'en',
+        activeTrack: 'agent',
+        specimenTheme: 'portfolio',
+        specimenTitle: 'Shipped `echo hi`',
+      }),
+    );
+    expect(agentQuoteHtml).toContain(
+      '``--theme=portfolio --title=&#39;Shipped `echo hi`&#39;``',
+    );
   });
 });

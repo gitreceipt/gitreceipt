@@ -5,10 +5,12 @@ import type {
   AppliedFilterResult,
   CardAnchorStatus,
   ColorMode,
+  FeaturedPrItem,
   RepoAggregate,
   RepoHealthSummary,
   UnsignedStatsMetrics,
 } from '../types.js';
+import type { ResolvedAccent } from './accents.js';
 
 export const SYSTEM_SANS =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif";
@@ -38,6 +40,12 @@ export interface PreparedRenderContext {
   readonly appliedFilters: AppliedFilterResult;
   readonly health: RepoHealthSummary;
   readonly topRepos: readonly RepoAggregate[];
+  readonly featuredPrs: readonly FeaturedPrItem[];
+  readonly accent: ResolvedAccent | null;
+  readonly customTitle: string | null;
+  readonly totalAdditions: number;
+  readonly totalDeletions: number;
+  readonly topLanguages: readonly string[];
   readonly unsignedStats: UnsignedStatsMetrics | null;
   readonly titleText: string;
   readonly descText: string;
@@ -48,5 +56,10 @@ export type ThemeRenderer = (ctx: PreparedRenderContext) => string;
 export interface ThemeDefinition {
   readonly name: ThemeName;
   readonly width: number;
+  readonly layout: 'narrow' | 'wide';
+  readonly author: string;
+  readonly description: Readonly<Record<CardLocale, string>>;
+  readonly supportsAccent: boolean;
+  readonly supportsFeatured: boolean;
   readonly render: ThemeRenderer;
 }

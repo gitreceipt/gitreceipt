@@ -27,7 +27,7 @@ export const OTS_CALENDAR_TIMEOUT_MS = 10_000 as const;
 export const OTS_EXPLORER_TIMEOUT_MS = 10_000 as const;
 export const OTS_MIN_STAMP_CALENDARS = 2 as const;
 export const OTS_MAX_PENDING_UPGRADE_QUERIES = 8 as const;
-export const OTS_USER_AGENT = 'gitreceipt-collector/0.2.3' as const;
+export const OTS_USER_AGENT = 'gitreceipt-collector/0.3.0' as const;
 
 const SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
 const HEADER_HEX_REGEX = /^[0-9a-f]{160}$/;

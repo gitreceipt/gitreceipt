@@ -83,7 +83,7 @@ export interface GitHubClientOptions {
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_BASE_RETRY_DELAY_MS = 1_000;
 const DEFAULT_MAX_RETRY_DELAY_MS = 30_000;
-const DEFAULT_USER_AGENT = 'gitreceipt-collector/0.2.3';
+const DEFAULT_USER_AGENT = 'gitreceipt-collector/0.3.0';
 const GITHUB_API_VERSION = '2022-11-28';
 
 const ALLOWED_PARTIAL_NODE_ERROR_TYPES = new Set(['NOT_FOUND', 'FORBIDDEN']);
@@ -263,7 +263,7 @@ export class GitHubClient {
   async requestRaw(
     path: string,
     options?: {
-      readonly method?: 'GET' | 'POST';
+      readonly method?: 'GET' | 'POST' | 'PUT';
       readonly accept?: string;
       readonly body?: string;
       readonly contentType?: string;
@@ -478,5 +478,104 @@ export class GitHubClient {
       createdAt: payload.created_at,
       accountType: 'User',
     };
+  }
+
+  /**
+   * Read the default-branch README via GitHub's case-insensitive `/readme` endpoint.
+   * Returns `null` when no README exists (HTTP 404).
+   */
+  async getRepositoryReadme(
+    owner: string,
+    repo: string,
+  ): Promise<{ readonly path: string; readonly sha: string; readonly content: string } | null> {
+    const endpoint = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`;
+    const response = await this.requestRaw(endpoint, {
+      method: 'GET',
+      accept: 'application/vnd.github+json',
+    });
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new GitHubApiError(`Failed to read README (HTTP ${response.status})`, {
+        status: response.status,
+        endpoint,
+        retryable: isRetryableStatus(response.status),
+      });
+    }
+    const payload = (await response.json()) as {
+      readonly path?: unknown;
+      readonly sha?: unknown;
+      readonly content?: unknown;
+      readonly encoding?: unknown;
+    };
+    if (
+      typeof payload.sha !== 'string' ||
+      typeof payload.content !== 'string' ||
+      payload.encoding !== 'base64'
+    ) {
+      throw new GitHubApiError('Unexpected README Contents API payload', {
+        status: response.status,
+        endpoint,
+      });
+    }
+    const decoded = Buffer.from(payload.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+    const resolvedPath =
+      typeof payload.path === 'string' &&
+      /^[A-Za-z0-9._-]+$/.test(payload.path)
+        ? payload.path
+        : 'README.md';
+    return {
+      path: resolvedPath,
+      sha: payload.sha,
+      content: decoded,
+    };
+  }
+
+  /**
+   * Update README on the repository default branch via GitHub Contents API (opt-in only).
+   */
+  async updateRepositoryReadme(params: {
+    readonly owner: string;
+    readonly repo: string;
+    readonly path?: string;
+    readonly sha: string;
+    readonly content: string;
+    readonly message: string;
+  }): Promise<void> {
+    const filePath = params.path ?? 'README.md';
+    if (!/^[A-Za-z0-9._-]+$/.test(filePath)) {
+      throw new GitHubApiError(`Refusing unsafe README path: "${filePath}"`, {
+        status: 400,
+        endpoint: '/repos/.../contents',
+      });
+    }
+    const endpoint = `/repos/${encodeURIComponent(params.owner)}/${encodeURIComponent(params.repo)}/contents/${encodeURIComponent(filePath)}`;
+    const response = await this.requestRaw(endpoint, {
+      method: 'PUT',
+      accept: 'application/vnd.github+json',
+      contentType: 'application/json',
+      body: JSON.stringify({
+        message: params.message,
+        content: Buffer.from(params.content, 'utf8').toString('base64'),
+        sha: params.sha,
+      }),
+    });
+    if (!response.ok) {
+      let detail = '';
+      try {
+        detail = (await response.text()).slice(0, 200);
+      } catch {
+        // Ignore
+      }
+      throw new GitHubApiError(
+        `Failed to update ${filePath} (HTTP ${response.status})${detail ? `: ${detail}` : ''}`,
+        {
+          status: response.status,
+          endpoint,
+          retryable: isRetryableStatus(response.status),
+        },
+      );
+    }
   }
 }

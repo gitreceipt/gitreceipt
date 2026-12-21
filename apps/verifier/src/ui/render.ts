@@ -1,8 +1,12 @@
-import type { ThemeName } from '@gitreceipt/protocol';
+import { ACCENT_PRESETS, type ThemeName } from '@gitreceipt/protocol';
+import { ACCENT_SWATCHES, formatFeaturedPrsMarkdown, getTheme } from '@gitreceipt/renderer';
 
 import {
+  ANNUAL_RECEIPT_YEAR,
+  ANNUAL_SUPPORTED_YEARS,
+  getSampleAnnualReceipt,
+  normalizeAnnualYear,
   renderAnnualReceiptSvg,
-  SAMPLE_ANNUAL_RECEIPT,
   type AnnualReceiptData,
 } from '../lib/annual-receipt.js';
 import { renderBarcodeSvg, renderSawtoothEdgeSvg, formatSnapshotCode } from '../lib/barcode.js';
@@ -35,6 +39,7 @@ import {
   cliUpgradeCommand,
   GITHUB_RELEASES_LATEST_URL,
   GITHUB_REPO_URL,
+  GITHUB_THEMES_GUIDE_URL,
   LLMS_INSTALL_RAW_URL,
   LLMS_INSTALL_SHA256,
   MANUAL_YAML_EN_URL,
@@ -46,7 +51,12 @@ import {
   extractRecordFilterOptions,
   filterVerificationRecords,
 } from '../lib/record-filters.js';
-import { renderLiveThemeSpecimen, THEME_SPECIMENS } from '../lib/specimen.js';
+import {
+  getSampleIndexEntries,
+  renderLiveThemeSpecimen,
+  THEME_SPECIMENS,
+  type CardCustomOptions,
+} from '../lib/specimen.js';
 import { deduplicateWarnings } from '../lib/warnings.js';
 import type {
   LoadedArtifact,
@@ -72,7 +82,18 @@ export interface AppState {
   readonly cliUpgradeDetailsOpen?: boolean;
   readonly specimenTheme: ThemeName;
   readonly specimenZoomMode?: ThemeMode | null;
+  readonly themeGalleryOpen?: boolean | undefined;
+  readonly specimenCustomizeOpen?: boolean | undefined;
+  readonly specimenAccent?: string | null | undefined;
+  readonly specimenFeaturedPrs?: number | undefined;
+  readonly specimenPinnedPrs?: readonly string[] | undefined;
+  readonly specimenYear?: number | null | undefined;
+  readonly specimenOrgs?: readonly string[] | undefined;
+  readonly specimenLanguages?: readonly string[] | undefined;
+  readonly specimenTitle?: string | undefined;
+  readonly specimenWithFeaturedLinks?: boolean | undefined;
   readonly previewMode?: PreviewMode | undefined;
+  readonly annualYear?: number | undefined;
   readonly previewLoginInput?: string | undefined;
   readonly previewLoading?: boolean | undefined;
   readonly previewError?: string | null | undefined;
@@ -297,6 +318,7 @@ function renderMasthead(state: AppState, copy: UiCopy): string {
                 </button>`
               : `<nav class="masthead-nav" aria-label="Primary navigation">
                   <a class="nav-link" href="#overview-hero">${escapeHtml(copy.nav.overview)}</a>
+                  <button type="button" class="nav-link" data-action="open-theme-gallery">${isZh ? '主题画廊' : 'Themes'}</button>
                   <a class="nav-link" href="#verify-workbench" data-action="scroll-verify">${escapeHtml(copy.nav.verify)}</a>
                   <a class="nav-link" href="#protocol-chain">${escapeHtml(copy.nav.protocol)}</a>
                   <button type="button" class="nav-link" data-action="jump-agent-spec">${escapeHtml(copy.nav.llmsInstall)}</button>
@@ -392,6 +414,65 @@ function renderErrorBanner(
   `;
 }
 
+export function getActiveCardCustomOptions(state: AppState): CardCustomOptions {
+  return {
+    ...(state.specimenAccent ? { accent: state.specimenAccent } : {}),
+    ...(state.specimenFeaturedPrs !== undefined ? { featuredPrs: state.specimenFeaturedPrs } : {}),
+    ...(state.specimenPinnedPrs && state.specimenPinnedPrs.length > 0
+      ? { pinnedPrs: state.specimenPinnedPrs }
+      : {}),
+    ...(state.specimenYear !== null && state.specimenYear !== undefined
+      ? { year: state.specimenYear }
+      : {}),
+    ...(state.specimenOrgs && state.specimenOrgs.length > 0
+      ? { orgs: state.specimenOrgs }
+      : {}),
+    ...(state.specimenLanguages && state.specimenLanguages.length > 0
+      ? { languages: state.specimenLanguages }
+      : {}),
+    ...(state.specimenTitle && state.specimenTitle.trim().length > 0
+      ? { customTitle: state.specimenTitle.trim() }
+      : {}),
+    ...(state.specimenWithFeaturedLinks ? { withFeaturedLinks: true } : {}),
+  };
+}
+
+function hasAnyCardCustomization(state: AppState): boolean {
+  const defaultFeatured = state.specimenTheme === 'portfolio' ? 3 : 0;
+  const featuredCustomized =
+    state.specimenFeaturedPrs !== undefined && state.specimenFeaturedPrs !== defaultFeatured;
+  return Boolean(
+    state.specimenAccent ||
+      featuredCustomized ||
+      (state.specimenPinnedPrs && state.specimenPinnedPrs.length > 0) ||
+      (state.specimenYear !== null && state.specimenYear !== undefined) ||
+      (state.specimenOrgs && state.specimenOrgs.length > 0) ||
+      (state.specimenLanguages && state.specimenLanguages.length > 0) ||
+      (state.specimenTitle && state.specimenTitle.trim().length > 0) ||
+      state.specimenWithFeaturedLinks,
+  );
+}
+
+function formatYoyDelta(
+  current: number | null,
+  previous: number | null,
+): { readonly text: string; readonly tone: 'up' | 'down' | 'flat' } | null {
+  if (current === null || previous === null) return null;
+  const diff = current - previous;
+  if (diff === 0) return { text: '±0', tone: 'flat' };
+  if (previous === 0) {
+    return { text: `+${formatInt(diff)}`, tone: 'up' };
+  }
+  const pct = Math.round((diff / previous) * 100);
+  if (pct === 0) {
+    return { text: diff > 0 ? `+${formatInt(diff)}` : formatInt(diff), tone: diff > 0 ? 'up' : 'down' };
+  }
+  return {
+    text: `${pct > 0 ? '+' : ''}${String(pct)}%`,
+    tone: diff > 0 ? 'up' : 'down',
+  };
+}
+
 function renderQuickstartBox(state: AppState, copy: UiCopy): string {
   const activeLogin =
     state.previewMode === 'annual'
@@ -399,10 +480,22 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
         ? state.annualData.login
         : null
       : state.previewData?.login ?? null;
-  const commands = cliQuickstartCommands(state.locale, state.specimenTheme, activeLogin);
-  const upgradeCmd = cliUpgradeCommand(state.locale, state.specimenTheme);
+  const custom = getActiveCardCustomOptions(state);
+  const installCustom: CardCustomOptions = {
+    ...custom,
+    // Never emit synthetic sample PR refs (from octocat-demo) into real user install commands
+    ...(state.previewData ? {} : { pinnedPrs: undefined }),
+  };
+  const commands = cliQuickstartCommands(state.locale, state.specimenTheme, activeLogin, installCustom);
+  const upgradeCmd = cliUpgradeCommand(state.locale, state.specimenTheme, installCustom);
   const isCli = state.activeTrack === 'cli';
-  const agentPrompt = copy.hero.agentPrompt(state.specimenTheme, activeLogin);
+  const isZh = state.locale === 'zh-CN';
+  const styleSynced =
+    state.specimenTheme !== 'receipt' || hasAnyCardCustomization(state);
+  const syncedPill = styleSynced
+    ? `<span class="code-synced-pill">${escapeHtml(isZh ? '已同步右侧样式' : 'Synced with preview')}</span>`
+    : '';
+  const agentPrompt = copy.hero.agentPrompt(state.specimenTheme, activeLogin, installCustom);
   const copyBtn = (key: string, label: string, value: string): string => `
     <button
       type="button"
@@ -455,7 +548,7 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
           ? `<div id="panel-track-cli" class="tab-panel" role="tabpanel" aria-labelledby="tab-track-cli">
               <div class="code-frame">
                 <div class="code-frame-bar">
-                  <span>${escapeHtml(copy.hero.cliBarLabel)}</span>
+                  <span class="code-frame-label">${escapeHtml(copy.hero.cliBarLabel)}${syncedPill}</span>
                   ${copyBtn('cli-install', copy.hero.copyLabel, commands)}
                 </div>
                 <pre class="code-block"><code>${escapeHtml(commands)}</code></pre>
@@ -494,7 +587,7 @@ function renderQuickstartBox(state: AppState, copy: UiCopy): string {
           : `<div id="panel-track-agent" class="tab-panel" role="tabpanel" aria-labelledby="tab-track-agent">
               <div class="code-frame">
                 <div class="code-frame-bar">
-                  <span>${escapeHtml(copy.hero.agentBarLabel)}</span>
+                  <span class="code-frame-label">${escapeHtml(copy.hero.agentBarLabel)}${syncedPill}</span>
                   ${copyBtn('agent-prompt', copy.hero.copyLabel, agentPrompt)}
                 </div>
                 <pre class="prompt-block">${escapeHtml(agentPrompt)}</pre>
@@ -536,6 +629,7 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
   const isZh = state.locale === 'zh-CN';
   const isBusy = isAnnual ? state.annualLoading === true : state.previewLoading === true;
   const activeError = isAnnual ? state.annualError : state.previewError;
+  const selectedAnnualYear = normalizeAnnualYear(state.annualYear ?? ANNUAL_RECEIPT_YEAR);
 
   const modeBar = `
     <div class="specimen-mode-bar" role="group" aria-label="${isZh ? '小票类型切换' : 'Receipt preview mode'}">
@@ -555,16 +649,29 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
         data-mode="annual"
         aria-pressed="${isAnnual ? 'true' : 'false'}"
       >
-        <span>${escapeHtml(copy.hero.modeAnnual)}</span>
+        <span>${escapeHtml(
+          isAnnual
+            ? isZh
+              ? `${String(selectedAnnualYear)} 年度小票`
+              : `${String(selectedAnnualYear)} Wrapped`
+            : copy.hero.modeAnnual,
+        )}</span>
         <span class="specimen-mode-badge">${escapeHtml(copy.hero.modeAnnualBadge)}</span>
       </button>
     </div>
   `;
 
+  const annualInputPlaceholder = isZh
+    ? `输入 GitHub 用户名，3 秒打 ${String(selectedAnnualYear)} 年度小票…`
+    : `GitHub username for ${String(selectedAnnualYear)} receipt…`;
+  const annualSubmitLabel = isZh
+    ? `生成 ${String(selectedAnnualYear)}`
+    : `Print ${String(selectedAnnualYear)}`;
+
   const previewFormBar = `
     <div class="specimen-preview-bar">
       <form class="specimen-preview-form" data-form="live-preview">
-        <label class="sr-only" for="preview-login-input">${escapeHtml(isAnnual ? copy.hero.annualPlaceholder : copy.hero.previewPlaceholder)}</label>
+        <label class="sr-only" for="preview-login-input">${escapeHtml(isAnnual ? annualInputPlaceholder : copy.hero.previewPlaceholder)}</label>
         <div class="specimen-preview-field">
           <span class="handle-prefix" aria-hidden="true">@</span>
           <input
@@ -573,7 +680,7 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
             type="text"
             name="login"
             value="${escapeHtml(state.previewLoginInput ?? '')}"
-            placeholder="${escapeHtml(isAnnual ? copy.hero.annualPlaceholder : copy.hero.previewPlaceholder)}"
+            placeholder="${escapeHtml(isAnnual ? annualInputPlaceholder : copy.hero.previewPlaceholder)}"
             autocomplete="username"
             spellcheck="false"
             ${isBusy ? 'disabled' : ''}
@@ -583,7 +690,7 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
           ${
             isBusy
               ? `${icon('spinner', '', 13)} ${escapeHtml(copy.hero.previewLoadingBtn)}`
-              : escapeHtml(isAnnual ? copy.hero.annualBtn : copy.hero.previewBtn)
+              : escapeHtml(isAnnual ? annualSubmitLabel : copy.hero.previewBtn)
           }
         </button>
       </form>
@@ -596,26 +703,127 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
   `;
 
   if (isAnnual) {
-    const annual = state.annualData ?? SAMPLE_ANNUAL_RECEIPT;
+    const selectedYear = normalizeAnnualYear(state.annualYear ?? ANNUAL_RECEIPT_YEAR);
+    const annual =
+      state.annualData && state.annualData.year === selectedYear
+        ? state.annualData
+        : getSampleAnnualReceipt(selectedYear);
     const isSample = annual.isSample === true;
     const annualSvg = renderAnnualReceiptSvg(annual, state.theme, state.locale);
     const copiedShare = state.copiedKey === 'annual-share';
+    const yearOptions: readonly number[] = ANNUAL_SUPPORTED_YEARS.includes(
+      selectedYear as (typeof ANNUAL_SUPPORTED_YEARS)[number],
+    )
+      ? ANNUAL_SUPPORTED_YEARS
+      : [selectedYear, ...ANNUAL_SUPPORTED_YEARS];
+
+    const cmp = annual.comparison ?? null;
+    const yoyMetrics: {
+      readonly label: string;
+      readonly value: string;
+      readonly prevValue: string;
+      readonly delta: ReturnType<typeof formatYoyDelta>;
+    }[] = [];
+    if (cmp) {
+      if (annual.commitsCount !== null && cmp.prevCommitsCount !== null) {
+        yoyMetrics.push({
+          label: isZh ? '公开提交' : 'Commits',
+          value: formatInt(annual.commitsCount),
+          prevValue: formatInt(cmp.prevCommitsCount),
+          delta: formatYoyDelta(annual.commitsCount, cmp.prevCommitsCount),
+        });
+      }
+      if (annual.mergedPrsCount !== null && cmp.prevMergedPrsCount !== null) {
+        yoyMetrics.push({
+          label: isZh ? '合并 PR' : 'Merged PRs',
+          value: formatInt(annual.mergedPrsCount),
+          prevValue: formatInt(cmp.prevMergedPrsCount),
+          delta: formatYoyDelta(annual.mergedPrsCount, cmp.prevMergedPrsCount),
+        });
+      }
+      if (annual.externalMergedPrsCount !== null && cmp.prevExternalMergedPrsCount !== null) {
+        yoyMetrics.push({
+          label: isZh ? '外部开源 PR' : 'External PRs',
+          value: formatInt(annual.externalMergedPrsCount),
+          prevValue: formatInt(cmp.prevExternalMergedPrsCount),
+          delta: formatYoyDelta(annual.externalMergedPrsCount, cmp.prevExternalMergedPrsCount),
+        });
+      }
+      yoyMetrics.push({
+        label: isZh ? '活跃仓库' : 'Active repos',
+        value: formatInt(annual.activeReposCount),
+        prevValue: formatInt(cmp.prevActiveReposCount),
+        delta: formatYoyDelta(annual.activeReposCount, cmp.prevActiveReposCount),
+      });
+    }
 
     return `
-      <div class="specimen-box" aria-label="${isZh ? '2026 年度 GitHub 小票预览' : '2026 GitHub Year-in-Review receipt preview'}">
+      <div class="specimen-box" aria-label="${escapeHtml(isZh ? `${selectedYear} 年度 GitHub 小票预览` : `${selectedYear} GitHub Year-in-Review receipt preview`)}">
         ${modeBar}
         ${previewFormBar}
         <div class="specimen-bar specimen-bar-annual">
-          <span class="specimen-annual-label">${escapeHtml(isZh ? '2026 年度热敏凭条' : '2026 Annual Thermal Receipt')}</span>
-          <span class="specimen-live-tag${isSample ? '' : ' is-preview'}">${escapeHtml(copy.hero.annualTag(annual.login, isSample))}</span>
+          <div class="annual-year-pills" role="group" aria-label="${isZh ? '选择年度' : 'Select year'}">
+            ${yearOptions
+              .map(
+                (y) => `<button
+                  type="button"
+                  class="annual-year-pill${y === selectedYear ? ' is-active' : ''}"
+                  data-action="set-annual-year"
+                  data-year="${String(y)}"
+                  aria-pressed="${y === selectedYear ? 'true' : 'false'}"
+                >${String(y)}</button>`,
+              )
+              .join('')}
+          </div>
+          <span class="specimen-live-tag${isSample ? '' : ' is-preview'}">${escapeHtml(
+            isSample
+              ? isZh
+                ? `${selectedYear} 年度示例 · 实时 SVG`
+                : `${selectedYear} Sample · Live SVG`
+              : isZh
+                ? `${selectedYear} 年度小票 · @${annual.login}`
+                : `${selectedYear} Preview · @${annual.login}`,
+          )}</span>
         </div>
         <div id="specimen-panel" class="specimen-stage">
           <div class="specimen-svg-host">
             ${annualSvg}
           </div>
         </div>
+        ${
+          cmp && yoyMetrics.length > 0
+            ? `<div class="annual-yoy-strip" aria-label="${escapeHtml(isZh ? `${annual.year} vs ${cmp.prevYear} 跨年对比` : `${annual.year} vs ${cmp.prevYear} year-over-year comparison`)}">
+                <div class="annual-yoy-head">
+                  <span class="annual-yoy-title">${escapeHtml(isZh ? `跨年对比 · ${annual.year} vs ${cmp.prevYear}` : `Year-over-year · ${annual.year} vs ${cmp.prevYear}`)}</span>
+                  <span class="annual-yoy-sub">${escapeHtml(isSample ? (isZh ? '示例数据' : 'Sample') : `@${annual.login}`)}</span>
+                </div>
+                <div class="annual-yoy-grid">
+                  ${yoyMetrics
+                    .map(
+                      (m) => `<div class="annual-yoy-cell">
+                        <span class="annual-yoy-label">${escapeHtml(m.label)}</span>
+                        <span class="annual-yoy-val-row">
+                          <strong>${escapeHtml(m.value)}</strong>
+                          ${m.delta ? `<span class="annual-yoy-delta is-${m.delta.tone}">${escapeHtml(m.delta.text)}</span>` : ''}
+                        </span>
+                        <span class="annual-yoy-prev">${cmp.prevYear}: ${escapeHtml(m.prevValue)}</span>
+                      </div>`,
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
         <div class="specimen-preview-actions">
-          <p class="specimen-preview-note">${escapeHtml(isSample ? copy.hero.annualSampleNote : copy.hero.annualHintNote)}</p>
+          <p class="specimen-preview-note">${escapeHtml(
+            isSample
+              ? isZh
+                ? `上方可切换任意年份（2023–2026），输入 GitHub 用户名即可生成 ${selectedYear} 年度小票与跨年对比。`
+                : `Switch any year (2023–2026) and enter a GitHub username to print a ${selectedYear} receipt with year-over-year comparison.`
+              : isZh
+                ? `基于 ${selectedYear} 年公开 GitHub 数据实时生成 · 有外部开源 PR 可按左侧安装正式防伪版。`
+                : `Based on public ${selectedYear} GitHub activity · Have external PRs? Install the signed badge on the left.`,
+          )}</p>
           <div class="specimen-preview-btns">
             <button type="button" class="btn-secondary specimen-action-btn" data-action="download-annual-png">
               ${icon('download', '', 13)}
@@ -650,7 +858,7 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
           </div>
         </div>
         <div class="specimen-footer">
-          <span>${escapeHtml(copy.hero.annualFooterLeft)}</span>
+          <span>mode: ${String(selectedYear)}-wrapped</span>
           <span>${escapeHtml(copy.hero.annualFooterCaption)}</span>
         </div>
       </div>
@@ -658,9 +866,10 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
   }
 
   const preview = state.previewData ?? null;
+  const custom = getActiveCardCustomOptions(state);
   const rendered = preview
-    ? renderLivePreviewCards(preview, state.specimenTheme, state.locale)
-    : renderLiveThemeSpecimen(state.specimenTheme, state.locale);
+    ? renderLivePreviewCards(preview, state.specimenTheme, state.locale, custom)
+    : renderLiveThemeSpecimen(state.specimenTheme, state.locale, custom);
   const svgMarkup = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
   const activeMeta =
     THEME_SPECIMENS.find((m) => m.theme === state.specimenTheme) ?? THEME_SPECIMENS[0]!;
@@ -668,6 +877,252 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
   const pairedModes: readonly ThemeMode[] = state.theme === 'dark' ? ['dark', 'light'] : ['light', 'dark'];
   const modeLabel = (m: ThemeMode): string =>
     isZh ? (m === 'dark' ? '深色' : '浅色') : m === 'dark' ? 'Dark' : 'Light';
+
+  const sourceEntries = preview ? preview.index : getSampleIndexEntries();
+  const availableYears = [...new Set(sourceEntries.map((e) => Number(e.mergedAt.slice(0, 4))).filter((y) => Number.isFinite(y) && y >= 2007))].sort((a, b) => b - a);
+  const langCountMap = new Map<string, number>();
+  const orgCountMap = new Map<string, number>();
+  for (const entry of sourceEntries) {
+    if (entry.primaryLanguage) {
+      langCountMap.set(entry.primaryLanguage, (langCountMap.get(entry.primaryLanguage) ?? 0) + 1);
+    }
+    const owner = (entry.repoFullName.split('/')[0] ?? '').toLowerCase();
+    if (owner) {
+      orgCountMap.set(owner, (orgCountMap.get(owner) ?? 0) + 1);
+    }
+  }
+  const availableLangs = [...langCountMap.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([lang]) => lang)
+    .slice(0, 6);
+  const availableOrgs = [...orgCountMap.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([org]) => org)
+    .slice(0, 6);
+  const activeLangSet = new Set((state.specimenLanguages ?? []).map((l) => l.toLowerCase()));
+  const activeOrgSet = new Set((state.specimenOrgs ?? []).map((o) => o.toLowerCase()));
+  const effectiveFeaturedCount =
+    state.specimenFeaturedPrs !== undefined
+      ? state.specimenFeaturedPrs
+      : (state.specimenPinnedPrs?.length ?? 0) > 0
+        ? (state.specimenPinnedPrs?.length ?? 0)
+        : state.specimenTheme === 'portfolio'
+          ? 3
+          : 0;
+  const pinnedSet = new Set((state.specimenPinnedPrs ?? []).map((p) => p.toLowerCase()));
+  const featuredMd = formatFeaturedPrsMarkdown(rendered.featuredPrs, state.locale);
+  const isCustomized = hasAnyCardCustomization(state);
+  const studioOpen = Boolean(state.specimenCustomizeOpen);
+  const activeHexColor =
+    state.specimenAccent && state.specimenAccent.startsWith('#')
+      ? state.specimenAccent
+      : state.specimenAccent && Object.hasOwn(ACCENT_SWATCHES, state.specimenAccent)
+        ? ACCENT_SWATCHES[state.specimenAccent as keyof typeof ACCENT_SWATCHES][state.theme].ink
+        : state.theme === 'dark'
+          ? '#f07167'
+          : '#b42318';
+
+  const studioDrawerHtml = studioOpen
+    ? `<div class="studio-drawer" aria-label="${isZh ? '卡片自定义工坊' : 'Card customization studio'}">
+        <div class="studio-row">
+          <span class="studio-label">${isZh ? '强调色' : 'Accent'}</span>
+          <div class="studio-controls">
+            <button
+              type="button"
+              class="studio-pill${!state.specimenAccent ? ' is-active' : ''}"
+              data-action="set-specimen-accent"
+              data-accent=""
+            >${isZh ? '默认' : 'Default'}</button>
+            ${ACCENT_PRESETS.map((preset) => {
+              const color = ACCENT_SWATCHES[preset][state.theme].ink;
+              const active = state.specimenAccent === preset;
+              return `<button
+                type="button"
+                class="studio-swatch${active ? ' is-active' : ''}"
+                style="--swatch:${color}"
+                title="${preset}"
+                aria-label="${escapeHtml(preset)}"
+                aria-pressed="${active ? 'true' : 'false'}"
+                data-action="set-specimen-accent"
+                data-accent="${preset}"
+              ></button>`;
+            }).join('')}
+            <label class="studio-color-picker" title="${isZh ? '自定义色值' : 'Custom hex color'}">
+              <input
+                type="color"
+                value="${escapeHtml(activeHexColor)}"
+                data-input="specimen-accent-hex"
+                aria-label="${isZh ? '自定义十六进制颜色' : 'Custom hex accent color'}"
+              />
+              <span>HEX</span>
+            </label>
+          </div>
+        </div>
+        <div class="studio-row">
+          <span class="studio-label">${isZh ? '代表作' : 'Featured PRs'}</span>
+          <div class="studio-controls">
+            ${([0, 2, 3, 5] as const)
+              .map((n) => {
+                const active = effectiveFeaturedCount === n;
+                const label = n === 0 ? (isZh ? '关闭' : 'Off') : isZh ? `${n} 条` : `${n} PRs`;
+                return `<button
+                  type="button"
+                  class="studio-pill${active ? ' is-active' : ''}"
+                  data-action="set-specimen-featured"
+                  data-count="${String(n)}"
+                >${label}</button>`;
+              })
+              .join('')}
+            ${
+              featuredMd.length > 0
+                ? `<button
+                    type="button"
+                    class="studio-pill is-copy"
+                    data-action="copy-text"
+                    data-copy-key="featured-md"
+                    data-copy-value="${escapeHtml(featuredMd)}"
+                  >${icon(state.copiedKey === 'featured-md' ? 'check' : 'copy', '', 11)} ${escapeHtml(state.copiedKey === 'featured-md' ? (isZh ? '已复制链接' : 'Copied MD') : isZh ? '复制 PR 链接' : 'Copy PR links')}</button>
+                  <button
+                    type="button"
+                    class="studio-pill${state.specimenWithFeaturedLinks ? ' is-active' : ''}"
+                    aria-pressed="${state.specimenWithFeaturedLinks ? 'true' : 'false'}"
+                    title="${escapeHtml(isZh ? '在 README 卡片下方自动维护可折叠直达 PR 列表（--with-featured-links）' : 'Auto-sync a collapsible <details> PR list below your README card (--with-featured-links)')}"
+                    data-action="toggle-specimen-featured-links"
+                  >${state.specimenWithFeaturedLinks ? '✓ ' : ''}${isZh ? 'README 折叠块' : 'README &lt;details&gt;'}</button>`
+                : ''
+            }
+          </div>
+        </div>
+        ${
+          availableYears.length > 1
+            ? `<div class="studio-row">
+                <span class="studio-label">${isZh ? '年份' : 'Year'}</span>
+                <div class="studio-controls">
+                  <button
+                    type="button"
+                    class="studio-pill${state.specimenYear == null ? ' is-active' : ''}"
+                    data-action="set-specimen-year"
+                    data-year=""
+                  >${isZh ? '全部' : 'All'}</button>
+                  ${availableYears
+                    .slice(0, 5)
+                    .map(
+                      (y) => `<button
+                        type="button"
+                        class="studio-pill${state.specimenYear === y ? ' is-active' : ''}"
+                        data-action="set-specimen-year"
+                        data-year="${String(y)}"
+                      >${String(y)}</button>`,
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+        ${
+          availableLangs.length > 1
+            ? `<div class="studio-row">
+                <span class="studio-label">${isZh ? '语言切片' : 'Language'}</span>
+                <div class="studio-controls">
+                  <button
+                    type="button"
+                    class="studio-pill${activeLangSet.size === 0 ? ' is-active' : ''}"
+                    data-action="clear-specimen-langs"
+                  >${isZh ? '全部' : 'All'}</button>
+                  ${availableLangs
+                    .map((lang) => {
+                      const active = activeLangSet.has(lang.toLowerCase());
+                      return `<button
+                        type="button"
+                        class="studio-pill${active ? ' is-active' : ''}"
+                        aria-pressed="${active ? 'true' : 'false'}"
+                        data-action="toggle-specimen-lang"
+                        data-lang="${escapeHtml(lang)}"
+                      >${escapeHtml(lang)}</button>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+        ${
+          availableOrgs.length > 1
+            ? `<div class="studio-row">
+                <span class="studio-label">${isZh ? '组织切片' : 'Org slice'}</span>
+                <div class="studio-controls">
+                  <button
+                    type="button"
+                    class="studio-pill${activeOrgSet.size === 0 ? ' is-active' : ''}"
+                    data-action="clear-specimen-orgs"
+                  >${isZh ? '全部' : 'All'}</button>
+                  ${availableOrgs
+                    .map((org) => {
+                      const active = activeOrgSet.has(org.toLowerCase());
+                      return `<button
+                        type="button"
+                        class="studio-pill${active ? ' is-active' : ''}"
+                        aria-pressed="${active ? 'true' : 'false'}"
+                        data-action="toggle-specimen-org"
+                        data-org="${escapeHtml(org)}"
+                      >${escapeHtml(org)}</button>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+        <div class="studio-row">
+          <span class="studio-label">${isZh ? '副标题' : 'Subtitle'}</span>
+          <input
+            type="text"
+            class="studio-title-input"
+            maxlength="48"
+            value="${escapeHtml(state.specimenTitle ?? '')}"
+            placeholder="${isZh ? '自定义卡片副标题（选填，同步到安装命令）' : 'Optional custom card tagline (syncs to install command)'}"
+            data-input="specimen-title"
+          />
+        </div>
+        ${
+          sourceEntries.length > 0 && (effectiveFeaturedCount > 0 || state.specimenTheme === 'portfolio')
+            ? `<div class="studio-row is-stack">
+                <span class="studio-label">${escapeHtml(
+                  preview
+                    ? isZh
+                      ? '点击置顶 PR（最多 5 条，自动同步到安装命令）'
+                      : 'Pin specific PRs (up to 5, syncs to install command)'
+                    : isZh
+                      ? '点击体验置顶效果（上方输入你的用户名后即可置顶真实 PR）'
+                      : 'Try pinning on sample (enter your username above to pin real PRs)',
+                )}</span>
+                <div class="studio-pin-list">
+                  ${sourceEntries
+                    .slice(0, 8)
+                    .map((entry) => {
+                      const ref = `${entry.repoFullName}#${String(entry.prNumber)}`;
+                      const isPinned = pinnedSet.has(ref.toLowerCase());
+                      return `<button
+                        type="button"
+                        class="studio-pin-chip${isPinned ? ' is-active' : ''}"
+                        title="${escapeHtml(entry.title)}"
+                        data-action="toggle-specimen-pin"
+                        data-pr-ref="${escapeHtml(ref)}"
+                      >${isPinned ? '★ ' : ''}${escapeHtml(ref)}</button>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+        <div class="studio-foot">
+          <a href="${GITHUB_THEMES_GUIDE_URL}" target="_blank" rel="noopener noreferrer" class="studio-theme-link">${isZh ? '想自己设计艺术主题？查看 PR 投稿指南 →' : 'Want to contribute art or a new theme? Read Theme Kit →'}</a>
+          ${
+            isCustomized
+              ? `<button type="button" class="specimen-reset-link" data-action="reset-specimen-custom">${isZh ? '重置样式' : 'Reset'}</button>`
+              : ''
+          }
+        </div>
+      </div>`
+    : '';
 
   const previewNote = preview
     ? preview.sampledCount === 0
@@ -751,9 +1206,6 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
               </div>`
         }
       </div>
-      ${isWide ? `<p class="wide-hint">${isZh
-        ? '点击卡片可看 1:1 原尺寸；窄屏主页会自动切换为紧凑小票。'
-        : 'Tap to inspect at 1:1; narrow screens automatically show the compact receipt.'}</p>` : ''}
       ${
         preview
           ? `<div class="specimen-preview-actions">
@@ -788,9 +1240,129 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
             </div>`
           : ''
       }
+      ${studioDrawerHtml}
       <div class="specimen-footer">
         <span>theme: ${escapeHtml(activeMeta.theme)}</span>
-        <span>${escapeHtml(copy.hero.specimenCaptions[activeMeta.theme])}</span>
+        <div class="specimen-footer-right">
+          <button
+            type="button"
+            class="studio-toggle-btn"
+            data-action="open-theme-gallery"
+          >${isZh ? `主题画廊 (${String(THEME_SPECIMENS.length)})` : `Theme gallery (${String(THEME_SPECIMENS.length)})`}</button>
+          <button
+            type="button"
+            class="studio-toggle-btn${studioOpen ? ' is-open' : ''}${isCustomized ? ' is-customized' : ''}"
+            aria-expanded="${studioOpen ? 'true' : 'false'}"
+            data-action="toggle-specimen-customize"
+          >${isZh ? (studioOpen ? '收起自定义' : '自定义配色 & 代表作') : studioOpen ? 'Hide studio' : 'Customize'}</button>
+          <span>${escapeHtml(copy.hero.specimenCaptions[activeMeta.theme])}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderThemeGalleryModal(state: AppState, copy: UiCopy): string {
+  if (!state.themeGalleryOpen) return '';
+  const isZh = state.locale === 'zh-CN';
+  const custom = getActiveCardCustomOptions(state);
+  const activeUser = state.previewData?.login ?? null;
+
+  const orderedThemes = [
+    ...THEME_SPECIMENS.filter((item) => item.widthHint !== 'wide'),
+    ...THEME_SPECIMENS.filter((item) => item.widthHint === 'wide'),
+  ];
+
+  const cardsHtml = orderedThemes.map((item) => {
+    const def = getTheme(item.theme);
+    const rendered = state.previewData
+      ? renderLivePreviewCards(state.previewData, item.theme, state.locale, custom)
+      : renderLiveThemeSpecimen(item.theme, state.locale, custom);
+    const svg = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
+    const isActive = item.theme === state.specimenTheme;
+    const layoutTag = def.layout === 'wide' ? `${String(def.width)}px · ${isZh ? '宽卡' : 'wide'}` : `${String(def.width)}px · ${isZh ? '紧凑' : 'compact'}`;
+
+    return `
+      <article class="theme-gallery-card${def.layout === 'wide' ? ' is-wide' : ''}${isActive ? ' is-active' : ''}">
+        <div class="theme-gallery-card-head">
+          <div class="theme-gallery-card-meta">
+            <span class="theme-gallery-name">${escapeHtml(copy.hero.specimenNames[item.theme])}</span>
+            <code class="theme-gallery-slug">${escapeHtml(item.theme)}</code>
+            <span class="theme-gallery-dim">${escapeHtml(layoutTag)}</span>
+          </div>
+          <span class="theme-gallery-author">by @${escapeHtml(def.author)}</span>
+        </div>
+        <p class="theme-gallery-desc">${escapeHtml(def.description[state.locale])}</p>
+        <div class="theme-gallery-stage is-${state.theme}">
+          ${svg}
+        </div>
+        <div class="theme-gallery-card-foot">
+          <span class="theme-gallery-caps">
+            ${def.supportsAccent ? (isZh ? '支持自定义配色' : 'Custom accent') : ''}
+            ${def.supportsAccent && def.supportsFeatured ? ' · ' : ''}
+            ${def.supportsFeatured ? (isZh ? '支持代表作 PR' : 'Featured PRs') : ''}
+          </span>
+          <button
+            type="button"
+            class="${isActive ? 'btn-secondary' : 'btn-primary'} theme-gallery-pick-btn"
+            data-action="pick-gallery-theme"
+            data-theme-name="${item.theme}"
+          >${escapeHtml(isActive ? (isZh ? '当前使用中' : 'Active theme') : isZh ? '选用此主题' : 'Use theme')}</button>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  return `
+    <div
+      class="specimen-lightbox-backdrop theme-gallery-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="${escapeHtml(isZh ? 'GitReceipt 主题画廊' : 'GitReceipt Theme Gallery')}"
+      data-action="close-theme-gallery"
+    >
+      <div class="theme-gallery-panel" data-stop-close="true">
+        <div class="theme-gallery-header">
+          <div>
+            <h2 class="theme-gallery-title">${escapeHtml(isZh ? `主题画廊 · ${String(THEME_SPECIMENS.length)} 套纯矢量主题` : `Theme Gallery · ${String(THEME_SPECIMENS.length)} Static SVG Themes`)}</h2>
+            <p class="theme-gallery-sub">${escapeHtml(
+              activeUser
+                ? isZh
+                  ? `正使用 @${activeUser} 的实时数据预览全部主题，选中后自动同步左侧安装命令。`
+                  : `Live previewing all themes with @${activeUser}'s data. Picking a theme syncs your install command.`
+                : isZh
+                  ? '每套主题均自动适配 GitHub 深浅双色与中英文，零外链、纯静态 SVG。'
+                  : 'Every theme renders paired light/dark static SVGs with zero external resources.',
+            )}</p>
+          </div>
+          <div class="theme-gallery-actions">
+            <button
+              type="button"
+              class="toolbar-btn"
+              data-action="toggle-theme"
+            >${icon(state.theme === 'dark' ? 'sun' : 'moon', '', 14)} <span>${escapeHtml(state.theme === 'dark' ? copy.nav.themeLight : copy.nav.themeDark)}</span></button>
+            <button
+              type="button"
+              class="toolbar-btn"
+              data-action="close-theme-gallery"
+            >${isZh ? '关闭' : 'Close'}</button>
+          </div>
+        </div>
+        <div class="theme-gallery-grid">
+          ${cardsHtml}
+        </div>
+        <div class="theme-gallery-cta">
+          <div>
+            <p class="theme-gallery-cta-title">${escapeHtml(isZh ? '有更好看的排版或矢量艺术创意？欢迎给 GitReceipt 提主题 PR！' : 'Have a fresh layout or vector art idea? Submit a community theme PR!')}</p>
+            <p class="theme-gallery-cta-sub">${escapeHtml(isZh ? '只需新增一个纯函数 SVG 渲染器并署名你的 GitHub ID，通过安全护栏测试即可登上官方主题画廊。' : 'Add one pure SVG renderer module credited with your GitHub handle — automatic safety checks included.')}</p>
+          </div>
+          <a
+            class="btn-primary"
+            href="${GITHUB_THEMES_GUIDE_URL}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >${escapeHtml(isZh ? '查看主题投稿指南 →' : 'Read Theme PR Guide →')}</a>
+        </div>
       </div>
     </div>
   `;
@@ -799,9 +1371,10 @@ function renderSpecimenColumn(state: AppState, copy: UiCopy): string {
 function renderSpecimenLightbox(state: AppState): string {
   const mode = state.specimenZoomMode;
   if (!mode) return '';
+  const custom = getActiveCardCustomOptions(state);
   const rendered = state.previewData
-    ? renderLivePreviewCards(state.previewData, state.specimenTheme, state.locale)
-    : renderLiveThemeSpecimen(state.specimenTheme, state.locale);
+    ? renderLivePreviewCards(state.previewData, state.specimenTheme, state.locale, custom)
+    : renderLiveThemeSpecimen(state.specimenTheme, state.locale, custom);
   const markup = mode === 'dark' ? rendered.darkSvg : rendered.lightSvg;
   const isZh = state.locale === 'zh-CN';
   const nextMode: ThemeMode = mode === 'dark' ? 'light' : 'dark';
@@ -1993,6 +2566,7 @@ export function renderApp(state: AppState): string {
       <span class="mono">${escapeHtml(state.session?.engineMode === 'mock-local' ? copy.footer.engineDemo : copy.footer.engineReal)}</span>
     </footer>
     ${renderSpecimenLightbox(state)}
+    ${renderThemeGalleryModal(state, copy)}
     ${
       state.isDraggingFile
         ? `<div class="drag-overlay" role="dialog" aria-modal="true" aria-label="${escapeHtml(copy.workbench.dragOverlayTitle)}">

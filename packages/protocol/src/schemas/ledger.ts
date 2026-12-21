@@ -1,7 +1,21 @@
 import { z } from 'zod';
 
-import { LEGACY_SCHEMA_URIS, SCHEMA_URIS } from '../constants.js';
-import { ThemeNameSchema } from './inputs.js';
+import {
+  LEGACY_SCHEMA_URIS,
+  MAX_CUSTOM_TITLE_LENGTH,
+  MAX_FEATURED_PRS,
+  MAX_LANGUAGE_FILTERS,
+  MAX_ORG_FILTERS,
+  SCHEMA_URIS,
+} from '../constants.js';
+import {
+  AccentColorSchema,
+  CustomTitleSchema,
+  LanguageFilterSchema,
+  OrgFilterSchema,
+  PinnedPrRefSchema,
+  ThemeNameSchema,
+} from './inputs.js';
 import {
   AuthorAssociationSchema,
   CaptureModeSchema,
@@ -96,6 +110,13 @@ export const DisplayFiltersSchema = z
     shownCount: z.number().int().min(0),
     collectedCount: z.number().int().min(0),
     attestedCount: z.number().int().min(0),
+    year: z.number().int().min(2007).max(2100).nullable().optional(),
+    orgs: z.array(OrgFilterSchema).max(MAX_ORG_FILTERS).optional(),
+    languages: z.array(LanguageFilterSchema).max(MAX_LANGUAGE_FILTERS).optional(),
+    featuredPrs: z.number().int().min(0).max(MAX_FEATURED_PRS).optional(),
+    pinnedPrs: z.array(PinnedPrRefSchema).max(MAX_FEATURED_PRS).optional(),
+    accent: AccentColorSchema.nullable().optional(),
+    customTitle: CustomTitleSchema.nullable().optional(),
   })
   .strict();
 export type DisplayFilters = z.infer<typeof DisplayFiltersSchema>;

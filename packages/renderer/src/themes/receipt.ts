@@ -227,15 +227,19 @@ function formatAliveLine(ctx: PreparedRenderContext): string {
 
 function renderReceipt(ctx: PreparedRenderContext): string {
   const p = RECEIPT_PALETTES[ctx.mode];
+  const stampColor = ctx.accent?.ink ?? p.stamp;
   const { labels, locale } = ctx;
   const parts: string[] = [];
 
   // Masthead
+  const subtitleText = ctx.customTitle
+    ? formatSafeText(ctx.customTitle, 32)
+    : labels.receipt.subtitle;
   parts.push(
     `<text x="${CENTER_X}" y="38" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" letter-spacing="4" fill="${p.ink}">GITRECEIPT</text>`,
   );
   parts.push(
-    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">${labels.receipt.subtitle}</text>`,
+    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">${subtitleText}</text>`,
   );
   parts.push(
     `<line x1="${PAD_X}" y1="66" x2="${RIGHT_X}" y2="66" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
@@ -255,7 +259,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
         ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}`
         : `SIGSTORE ${labels.attested.toUpperCase()}`
       : labels.collected.toUpperCase();
-  const attestationColor = ctx.isAttested ? p.stamp : p.secondary;
+  const attestationColor = ctx.isAttested ? stampColor : p.secondary;
 
   parts.push(
     `<text x="${PAD_X}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.contributor}</text>`,
@@ -356,6 +360,33 @@ function renderReceipt(ctx: PreparedRenderContext): string {
     doubleRuleY = rowStartY + ctx.topRepos.length * rowStep;
   }
 
+  // Optional Featured PRs spotlight (renders only when featuredPrs > 0)
+  if (ctx.featuredPrs.length > 0) {
+    parts.push(
+      `<line x1="${PAD_X}" y1="${doubleRuleY}" x2="${RIGHT_X}" y2="${doubleRuleY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`,
+    );
+    let featY = doubleRuleY + 15;
+    parts.push(
+      `<text x="${PAD_X}" y="${featY}" font-family="${SYSTEM_MONO}" font-size="8.5" font-weight="700" letter-spacing="0.9" fill="${stampColor}">${escapeXml(labels.featured.heading)}</text>`,
+    );
+    featY += 15;
+    for (const pr of ctx.featuredPrs) {
+      const refLine = `${formatSafeText(pr.repoFullName, 24)} #${String(pr.prNumber)}`;
+      const deltaLine = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="${PAD_X}" y="${featY}" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="600" fill="${p.ink}">${refLine}</text>`,
+      );
+      parts.push(
+        `<text x="${RIGHT_X}" y="${featY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" fill="${p.muted}">${escapeXml(deltaLine)}</text>`,
+      );
+      parts.push(
+        `<text x="${PAD_X}" y="${featY + 13}" font-family="${SYSTEM_MONO}" font-size="9" fill="${p.secondary}">${formatSafeText(pr.title, 40)}</text>`,
+      );
+      featY += 29;
+    }
+    doubleRuleY = featY + 2;
+  }
+
   // Double-rule totals section
   parts.push(
     `<line x1="${PAD_X}" y1="${doubleRuleY}" x2="${RIGHT_X}" y2="${doubleRuleY}" stroke="${p.ink}" stroke-width="0.75" opacity="0.35"/>`,
@@ -385,7 +416,7 @@ function renderReceipt(ctx: PreparedRenderContext): string {
       `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`,
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`OTS #${ctx.bitcoinBlockHeight}`)}</text>`,
+      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${stampColor}">${escapeXml(`OTS #${ctx.bitcoinBlockHeight}`)}</text>`,
     );
     cursorY += 16;
   } else if (ctx.anchorStatus === 'pending') {
@@ -500,5 +531,13 @@ function renderReceipt(ctx: PreparedRenderContext): string {
 export const RECEIPT_THEME: ThemeDefinition = {
   name: 'receipt',
   width: RECEIPT_WIDTH,
+  layout: 'narrow',
+  author: 'gitreceipt',
+  description: {
+    en: 'Thermal paper receipt with sawtooth edges, archival ink stamp, and deterministic barcode',
+    'zh-CN': '经典热敏小票风：锯齿纸边、档案印章与确定性条形码',
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderReceipt,
 };

@@ -21,6 +21,7 @@ import {
   applyDisplayFilters,
   computeUnsignedStats,
   escapeXml,
+  formatFeaturedPrsCollapsibleBlock,
   formatSafeText,
   measureDisplayWidth,
   renderCards,
@@ -332,7 +333,7 @@ describe('renderCards across all 4 themes (light & dark)', () => {
       assertWellFormedXml(darkSvg);
       expect(lightSvg).not.toBe(darkSvg);
 
-      const expectedWidth = theme === 'receipt' ? 348 : 780;
+      const expectedWidth = theme === 'receipt' ? 348 : theme === 'stamp' ? 380 : 780;
 
       for (const svg of [lightSvg, darkSvg]) {
         expect(svg).toContain(`width="${expectedWidth}"`);
@@ -980,7 +981,7 @@ describe('backfill, attestation mode, upstream status, scale (0..20 repos), and 
         assertWellFormedXml(svg);
         expect(svg).not.toMatch(/\bdeleted\b/i);
         expect(svg).toContain('1/3');
-        if (theme === 'receipt') {
+        if (theme === 'receipt' || theme === 'stamp') {
           expect(svg).toContain('[ARC]');
           expect(svg).toContain('[404]');
         } else {
@@ -1404,9 +1405,9 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
     }
   });
 
-  it('suppresses attestation, Bitcoin anchor, and GPG claims when preview: true across all four themes', () => {
+  it('suppresses attestation, Bitcoin anchor, and GPG claims when preview: true across all themes (including portfolio featured PR GPG badges)', () => {
     const manifest = makeManifest({ attestationMode: 'p1-attested' });
-    const index = sampleIndex();
+    const index = sampleIndex().map((entry) => ({ ...entry, hasWebFlowReceipt: true }));
     for (const theme of SUPPORTED_THEMES) {
       for (const locale of ['en', 'zh-CN'] as const) {
         const rendered = renderCards({
@@ -1414,6 +1415,7 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
           index,
           theme,
           locale,
+          featuredPrs: 3,
           headMeta: { headSeq: 9, headDigestPrefix: 'abcdef12' },
           anchorMeta: { status: 'confirmed', bitcoinBlockHeight: 928412 },
           originReceiptCount: 3,
@@ -1433,5 +1435,117 @@ describe('XSS / XML injection fuzzing and validateSvgSafety enforcement', () => 
         }
       }
     }
+  });
+
+  it('supports v0.3 featured PR pinning, year filter disclosure, accent customization, and XSS-safe customTitle across all 6 themes', () => {
+    const index = sampleIndex();
+    const tinyEntry = index.find((e) => e.repoFullName === 'small-org/tiny-util')!;
+    for (const theme of SUPPORTED_THEMES) {
+      const rendered = renderCards({
+        manifest: makeManifest({ attestationMode: 'p1-attested', displayFilters: { theme } }),
+        index,
+        theme,
+        year: Number(tinyEntry.mergedAt.slice(0, 4)),
+        featuredPrs: 2,
+        pinnedPrs: [`${tinyEntry.repoFullName}#${tinyEntry.prNumber}`, 'fake-org/nonexistent#999'],
+        accent: 'cobalt',
+        customTitle: 'Systems <script>alert(1)</script> Log',
+        headMeta: { headSeq: 9, headDigestPrefix: 'cafe1234' },
+        anchorMeta: { status: 'confirmed', bitcoinBlockHeight: 928412 },
+      });
+
+      // Only verified PRs from the filtered ledger can be pinned (nonexistent PR ignored)
+      expect(rendered.featuredPrs.length).toBe(2);
+      expect(rendered.featuredPrs[0]?.repoFullName).toBe('small-org/tiny-util');
+      expect(rendered.featuredPrs[0]?.pinned).toBe(true);
+      expect(rendered.featuredPrs.some((p) => p.repoFullName === 'fake-org/nonexistent')).toBe(false);
+
+      for (const svg of [rendered.lightSvg, rendered.darkSvg]) {
+        expect(validateSvgSafety(svg)).toEqual({ ok: true });
+        assertWellFormedXml(svg);
+        expect(svg).not.toContain('<script>');
+        expect(svg).toContain('small-org/tiny-util');
+      }
+      expect(rendered.lightSvg).toContain('#1d4ed8');
+      expect(rendered.darkSvg).toContain('#60a5fa');
+    }
+  });
+
+  it('applies thematic org and language filters with mandatory honest disclosure and formats safe collapsible README blocks', () => {
+    const index = sampleIndex();
+    const orgFiltered = renderCards({
+      manifest: makeManifest({ attestationMode: 'p1-attested', displayFilters: { theme: 'portfolio' } }),
+      index,
+      theme: 'portfolio',
+      locale: 'zh-CN',
+      orgs: ['vercel'],
+      languages: ['TypeScript'],
+      featuredPrs: 3,
+    });
+    expect(orgFiltered.appliedFilters.shownCount).toBeGreaterThan(0);
+    expect(orgFiltered.appliedFilters.shownCount).toBeLessThan(index.length);
+    expect(orgFiltered.appliedFilters.disclosureText).toContain('仅组织: vercel');
+    expect(orgFiltered.lightSvg).toContain('仅组织: vercel');
+    expect(validateSvgSafety(orgFiltered.lightSvg)).toEqual({ ok: true });
+
+    const langOnly = applyDisplayFilters(
+      index,
+      {
+        minStars: 0,
+        excludeSelfMerged: false,
+        blacklistedRepoIds: [],
+        languages: ['Rust'],
+      },
+      'en',
+    );
+    expect(langOnly.disclosureText).toContain('lang: Rust');
+
+    const collapsible = formatFeaturedPrsCollapsibleBlock(
+      [
+        {
+          ...orgFiltered.featuredPrs[0]!,
+          title: 'fix: prevent <script>alert(1)</script> & [xss](https://evil.test) \\[click\\](https://phish.test)',
+        },
+      ],
+      'zh-CN',
+    );
+    expect(collapsible).toContain('<details>');
+    expect(collapsible).toContain('</details>');
+    expect(collapsible).not.toContain('<script>');
+    expect(collapsible).toContain('&lt;script&gt;');
+    // Backslash MUST be escaped before `[` so GFM cannot unescape `\[click\]` into an active link!
+    expect(collapsible).toContain('\\\\\\[click\\\\\\]\\(https://phish.test\\)');
+  });
+
+  it('hardens accent/language prototype lookups, supports emission customTitle, and respects explicit portfolio featuredPrs: 0', () => {
+    const index = sampleIndex().map((entry, idx) =>
+      idx === 0 ? { ...entry, primaryLanguage: 'constructor' } : entry,
+    );
+
+    // Prototype-key accent & language must never resolve to Object.prototype functions
+    const protoCard = renderCards({
+      manifest: makeManifest({ attestationMode: 'p1-attested' }),
+      index,
+      theme: 'portfolio',
+      accent: 'constructor',
+      featuredPrs: 0,
+    });
+    expect(validateSvgSafety(protoCard.lightSvg)).toEqual({ ok: true });
+    expect(validateSvgSafety(protoCard.darkSvg)).toEqual({ ok: true });
+    expect(protoCard.lightSvg).not.toContain('function Object');
+    expect(protoCard.lightSvg).not.toContain('[native code]');
+    expect(protoCard.featuredPrs).toEqual([]);
+    // Explicitly setting featuredPrs: 0 on portfolio should hide the featured block, not show a filtered-empty box
+    expect(protoCard.lightSvg).not.toContain('No merged PRs match the current filter');
+
+    // Emission theme renders sanitized customTitle cleanly
+    const emissionCard = renderCards({
+      manifest: makeManifest({ attestationMode: 'p1-attested' }),
+      index,
+      theme: 'emission',
+      customTitle: 'OSS Maintainer Ledger',
+    });
+    expect(validateSvgSafety(emissionCard.lightSvg)).toEqual({ ok: true });
+    expect(emissionCard.lightSvg).toContain('OSS Maintainer Ledger');
   });
 });

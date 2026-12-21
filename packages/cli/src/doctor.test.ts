@@ -659,4 +659,47 @@ describe('gitreceipt doctor', () => {
     expect(placeholderReport.checks.find((c) => c.id === 'readme-card')?.status).toBe('fail');
     expect(placeholderReport.checks.find((c) => c.id === 'readme-card')?.message).toContain('<login>');
   });
+
+  it('warns when sync_readme_featured: true is enabled but README featured markers are missing or duplicated', async () => {
+    const dir = await createRepoWithWorkflow(
+      generateWorkflowYaml({
+        workflowRef: ACTIVE_SHA,
+        cronMinute: 17,
+        syncReadmeFeatured: true,
+      }),
+    );
+    const readmePath = path.join(dir, 'README.md');
+
+    // 1. README without featured markers -> warn
+    const baseSnippet = generateReadmeSnippet({ username: 'alice', repoName: 'alice' });
+    await writeFile(readmePath, `# Alice\n\n${baseSnippet}\n`, 'utf8');
+    const missingRes = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(missingRes.exitCode).toBe(1);
+    const missingReport = JSON.parse(missingRes.stdout) as DoctorReport;
+    expect(missingReport.checks.find((c) => c.id === 'readme-featured-markers')?.status).toBe('warn');
+
+    // 2. README with duplicate featured markers -> warn
+    const withFeatured = generateReadmeSnippet({
+      username: 'alice',
+      repoName: 'alice',
+      withFeaturedLinks: true,
+    });
+    await writeFile(
+      readmePath,
+      `# Alice\n\n${withFeatured}\n\n<!-- GITRECEIPT:FEATURED:START -->\ndup\n<!-- GITRECEIPT:FEATURED:END -->\n`,
+      'utf8',
+    );
+    const dupRes = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(dupRes.exitCode).toBe(1);
+    const dupReport = JSON.parse(dupRes.stdout) as DoctorReport;
+    expect(dupReport.checks.find((c) => c.id === 'readme-featured-markers')?.status).toBe('warn');
+    expect(dupReport.checks.find((c) => c.id === 'readme-featured-markers')?.message).toContain('Duplicate');
+
+    // 3. Valid single marker pair -> ok (exit 0)
+    await writeFile(readmePath, `# Alice\n\n${withFeatured}\n`, 'utf8');
+    const okRes = await runCli(['doctor', '--json', '--cwd', dir], makeHealthyDeps());
+    expect(okRes.exitCode).toBe(0);
+    const okReport = JSON.parse(okRes.stdout) as DoctorReport;
+    expect(okReport.checks.find((c) => c.id === 'readme-featured-markers')?.status).toBe('ok');
+  });
 });

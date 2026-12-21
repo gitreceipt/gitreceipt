@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   fetchAnnualReceipt,
+  getSampleAnnualReceipt,
   renderAnnualReceiptSvg,
   SAMPLE_ANNUAL_RECEIPT,
 } from './annual-receipt.js';
@@ -129,5 +130,67 @@ describe('annual-receipt (2026 GitHub Year-in-Review thermal receipt)', () => {
     const svg = renderAnnualReceiptSvg(data, 'light', 'zh-CN');
     expect(svg).toContain('solo-app');
     expect(svg).toContain('2026 活跃仓库');
+  });
+
+  it('supports arbitrary historical years and computes previous-year comparison metrics', async () => {
+    const yearFetch: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('https://api.github.com/search/repositories')) {
+        return jsonResponse({
+          total_count: 1,
+          items: [
+            {
+              name: 'rust-box',
+              full_name: 'carol/rust-box',
+              fork: false,
+              stargazers_count: 42,
+              forks_count: 5,
+              language: 'Rust',
+              created_at: '2024-03-01T00:00:00Z',
+              pushed_at: '2025-11-10T00:00:00Z',
+            },
+          ],
+        });
+      }
+      if (url.includes('merged%3A2025-01-01..2025-12-31')) {
+        return jsonResponse({
+          total_count: 6,
+          items: [{ repository_url: 'https://api.github.com/repos/rust-lang/cargo' }],
+        });
+      }
+      if (url.includes('merged%3A2024-01-01..2024-12-31')) {
+        return jsonResponse({
+          total_count: 3,
+          items: [{ repository_url: 'https://api.github.com/repos/tokio-rs/tokio' }],
+        });
+      }
+      if (url.includes('committer-date%3A2025-01-01..2025-12-31')) {
+        return jsonResponse({ total_count: 210 });
+      }
+      if (url.includes('committer-date%3A2024-01-01..2024-12-31')) {
+        return jsonResponse({ total_count: 140 });
+      }
+      return new Response(null, { status: 404 });
+    };
+
+    const data = await fetchAnnualReceipt('carol', { year: 2025, fetchFn: yearFetch });
+    expect(data.year).toBe(2025);
+    expect(data.scopeEndDate).toBe('2025-12-31');
+    expect(data.commitsCount).toBe(210);
+    expect(data.comparison).toEqual({
+      prevYear: 2024,
+      prevCommitsCount: 140,
+      prevMergedPrsCount: 3,
+      prevExternalMergedPrsCount: 1,
+      prevActiveReposCount: 1,
+    });
+
+    const svg2025 = renderAnnualReceiptSvg(data, 'dark', 'zh-CN');
+    expect(svg2025).toContain('2025 年度 GITHUB 开发凭条');
+    expect(svg2025).toContain('2025-01-01 ~ 2025-12-31');
+
+    const sample2024 = getSampleAnnualReceipt(2024);
+    expect(sample2024.year).toBe(2024);
+    expect(sample2024.comparison?.prevYear).toBe(2023);
   });
 });

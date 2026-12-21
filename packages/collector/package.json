@@ -1,6 +1,6 @@
 {
   "name": "@gitreceipt/collector",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "GitReceipt GitHub external PR collector and orphan-branch ledger sync engine",

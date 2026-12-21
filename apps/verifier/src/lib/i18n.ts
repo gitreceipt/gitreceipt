@@ -2,10 +2,13 @@ import type { ThemeName } from '@gitreceipt/protocol';
 
 import {
   agentPromptEn,
+  formatCustomCliFlags,
   LLMS_INSTALL_RAW_URL,
+  wrapMarkdownInlineCode,
   type ProofLayer,
   type WorkflowComparisonRow,
 } from './quickstart.js';
+import type { CardCustomOptions } from './specimen.js';
 
 export type Locale = 'en' | 'zh-CN';
 
@@ -44,12 +47,22 @@ export function resolveInitialLocale(params: {
   return 'en';
 }
 
-const agentPromptZh = (theme: ThemeName, login?: string | null) => {
+const agentPromptZh = (
+  theme: ThemeName,
+  login?: string | null,
+  custom?: CardCustomOptions,
+) => {
   const repoSlug = login ? `${login}/${login}` : '<login>/<login>';
+  const customFlags = formatCustomCliFlags(theme, custom);
+  const isDefaultSelection = theme === 'receipt' && customFlags.length === 0;
+  const flagsCode = wrapMarkdownInlineCode(`--theme=${theme} --locale=zh-CN${customFlags}`);
+  const styleLine = isDefaultSelection
+    ? '默认使用 `--theme=receipt --locale=zh-CN`（安装前也可先帮我挑一下 6 套主题模板与配色、代表作等选项），并遵循文档中的步骤与安全规则。'
+    : `使用 ${flagsCode}，并遵循文档中的步骤与安全规则。`;
   return `请按官方安装文档为我的 GitHub 主页仓库（${repoSlug}）配置 GitReceipt：
 ${LLMS_INSTALL_RAW_URL}
 
-使用 \`--theme=${theme} --locale=zh-CN\`，并遵循文档中的步骤与安全规则。`;
+${styleLine}`;
 };
 
 export const AI_AGENT_PROMPT_ZH = agentPromptZh('receipt');
@@ -90,7 +103,11 @@ export interface UiCopy {
     readonly cliUpgradeCommandLabel: string;
     readonly cliUpgradeReleaseLinkLabel: string;
     readonly agentBarLabel: string;
-    readonly agentPrompt: (theme: ThemeName, login?: string | null) => string;
+    readonly agentPrompt: (
+      theme: ThemeName,
+      login?: string | null,
+      custom?: CardCustomOptions,
+    ) => string;
     readonly agentMicroTrust: string;
     readonly agentSpecLinkLabel: string;
     readonly agentDetailsSummary: string;
@@ -338,14 +355,23 @@ const EN_COPY: UiCopy = {
     agentDetailsRules: [
       'Never asks for a personal token or repository secrets.',
       'Only adds the workflow file and README card block on main.',
-      'Workflow is pinned to the official v0.2.3 release commit.',
+      'Workflow is pinned to the official v0.3.0 release commit.',
     ],
     verifySnapshotBtn: 'Verify a snapshot',
     inspectSampleBtn: 'Inspect live sample',
-    specimenNames: { receipt: 'receipt', github: 'github', emission: 'emission', rail: 'rail' },
+    specimenNames: {
+      receipt: 'receipt',
+      portfolio: 'portfolio',
+      stamp: 'stamp',
+      github: 'github',
+      emission: 'emission',
+      rail: 'rail',
+    },
     specimenLiveTag: (theme) => `Live SVG · ${theme}`,
     specimenCaptions: {
       receipt: '348px · light & dark',
+      portfolio: '780px · featured PRs',
+      stamp: '380px · postage art',
       github: '780px · light & dark',
       emission: '780px · light & dark',
       rail: '780px · light & dark',
@@ -473,7 +499,7 @@ const EN_COPY: UiCopy = {
     rows: [
       {
         aspect: 'How you start',
-        cli: 'Run npx @gitreceipt/cli@0.2.3 init in your terminal',
+        cli: 'Run npx @gitreceipt/cli@0.3.0 init in your terminal',
         agent: 'Paste the 3-line prompt into your AI assistant',
       },
       {
@@ -682,14 +708,23 @@ const ZH_COPY: UiCopy = {
     agentDetailsRules: [
       '无需配置个人 Token 或任何 Secrets，仅使用仓库内置权限。',
       '主分支只添加工作流与 README 卡片，数据保存在独立分支。',
-      '工作流锁定官方 v0.2.3 发布版本，推送后自动检查配置状态。',
+      '工作流锁定官方 v0.3.0 发布版本，推送后自动检查配置状态。',
     ],
     verifySnapshotBtn: '验证一份快照',
     inspectSampleBtn: '查看在线示例报告',
-    specimenNames: { receipt: '小票', github: 'GitHub', emission: '光谱', rail: '分栏' },
+    specimenNames: {
+      receipt: '小票',
+      portfolio: '代表作',
+      stamp: '邮票',
+      github: 'GitHub',
+      emission: '光谱',
+      rail: '分栏',
+    },
     specimenLiveTag: (theme) => `实时 SVG · ${theme === 'dark' ? '深色' : '浅色'}`,
     specimenCaptions: {
       receipt: '348px · 深浅双色',
+      portfolio: '780px · 代表作直出',
+      stamp: '380px · 纪念邮票风',
       github: '780px · 深浅双色',
       emission: '780px · 深浅双色',
       rail: '780px · 深浅双色',
@@ -816,7 +851,7 @@ const ZH_COPY: UiCopy = {
     rows: [
       {
         aspect: '启动方式',
-        cli: '在终端运行 npx @gitreceipt/cli@0.2.3 init',
+        cli: '在终端运行 npx @gitreceipt/cli@0.3.0 init',
         agent: '把 3 行提示词发给 AI 编程助手',
       },
       {

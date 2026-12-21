@@ -8,7 +8,7 @@
 
 为你的 GitHub 个人主页自动生成深浅双色静态外部 PR 卡片——无需 Token、不污染 `main` 分支、支持浏览器与命令行离线验证。
 
-[2026 年度小票](https://gitreceipt.org/?wrapped=2026&lang=zh) · [快速开始](#快速开始) · [四套主题](#四套主题) · [为什么可信](#为什么可信) · [在线验证页](https://gitreceipt.org/?lang=zh) · [协议文档](docs/protocol-v0.2.md)
+[2026 年度小票](https://gitreceipt.org/?wrapped=2026&lang=zh) · [快速开始](#快速开始) · [六套主题](#六套主题) · [为什么可信](#为什么可信) · [在线验证页](https://gitreceipt.org/?lang=zh) · [协议文档](docs/protocol-v0.2.md)
 
 <br />
 
@@ -37,10 +37,10 @@
 请按官方安装文档为当前 GitHub 主页仓库配置 GitReceipt（使用 --locale=zh-CN）：
 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 
-请遵守文档中的步骤与安全规则，推送后运行 `npx @gitreceipt/cli@0.2.3 doctor` 确认正常。
+安装前先帮我从文档里的 6 套主题模板与配色、代表作选项中挑一个（或默认用 `--theme=receipt`），遵守文档中的安全规则，推送后运行 `npx @gitreceipt/cli@0.3.0 doctor` 确认正常。
 ```
 
-完整安装步骤、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`602c077b9d43e89ccc69cff17544c811259618428dc05a87528c8a9652bdc2b9`）。
+完整安装步骤、6 套主题模板、最小权限（`contents: write`、`id-token: write`）与安全规则均写在 [docs/llms-install.md](docs/llms-install.md) 中（`Document-SHA256`：`03d39e537ad5702caef0d52564e51578dea976509525d907fa1dc3ec1011ec6b`）。
 
 </details>
 
@@ -51,7 +51,7 @@ https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.m
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.3 init --locale=zh-CN
+npx @gitreceipt/cli@0.3.0 init --locale=zh-CN
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -61,12 +61,12 @@ git push
 
 | 命令 | 说明 |
 |---|---|
-| `npx @gitreceipt/cli@0.2.3 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|github\|emission\|rail`、`--locale=zh-CN`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
-| `npx @gitreceipt/cli@0.2.3 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度与 OTS 状态（支持 `--offline`）。 |
-| `npx @gitreceipt/cli@0.2.3 verify <target>` | 核验 GitHub `<login>`、本地目录、`snapshot-bundle.json` 或单条导出证明（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
-| `npx @gitreceipt/cli@0.2.3 export <recordId> --out proof.json` | 导出自包含的单条 PR 离线证明 JSON。 |
-| `npx @gitreceipt/cli@0.2.3 archive` | 将 PR `.diff` 下载到本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验哈希。 |
-| `npx @gitreceipt/cli@0.2.3 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入墓碑（需在 `gitreceipt-data` 工作目录或通过 `--dir <路径>` 执行；历史提交不会被自动擦除）。 |
+| `npx @gitreceipt/cli@0.3.0 init` | 写入 `.github/workflows/gitreceipt.yml` 并向 `README.md` 注入 `<!-- GITRECEIPT:START/END -->` 卡片块（支持 `--yes`、`--theme=receipt\|portfolio\|stamp\|github\|emission\|rail`、`--locale=zh-CN`、`--accent=<色值>`、`--featured=0-5`、`--pin-prs=<PR列表>`、`--with-featured-links`、`--year=YYYY`、`--org=<组织>`、`--lang=<语言>`、`--title="..."`、`--include-stats-only`、`--no-origin-receipt`、`--dependabot`）。 |
+| `npx @gitreceipt/cli@0.3.0 doctor` | 检查工作流权限、官方采集器 SHA 锁定、`gitreceipt-data` 分支、新鲜度与 OTS 状态（支持 `--offline`）。 |
+| `npx @gitreceipt/cli@0.3.0 verify <target>` | 核验 GitHub `<login>`、本地目录、`snapshot-bundle.json` 或单条导出证明（支持 `--offline`、`--diff <file>`、`--pin-head <file>`、`--json`）。 |
+| `npx @gitreceipt/cli@0.3.0 export <recordId> --out proof.json` | 导出自包含的单条 PR 离线证明 JSON。 |
+| `npx @gitreceipt/cli@0.3.0 archive` | 将 PR `.diff` 下载到本地 GitHub 之外目录（`~/.gitreceipt/archive/<userId>/`）并校验哈希。 |
+| `npx @gitreceipt/cli@0.3.0 retract <recordId> --reason=privacy` | 从活跃账本移除指定记录并写入墓碑（需在 `gitreceipt-data` 工作目录或通过 `--dir <路径>` 执行；历史提交不会被自动擦除）。 |
 
 </details>
 
@@ -130,14 +130,14 @@ jobs:
 
 只要旧版本仍在官方信任策略中保持 `active`，不升级也不会影响现有卡片和验证。发布新版本后，在 `<login>/<login>` 主页仓库里任选一种方式升级即可：
 
-- **Dependabot 自动升级（推荐）：** 安装时带上 `--dependabot`（或在 `.github/dependabot.yml` 中开启 `github-actions` 更新）。工作流中锁定 SHA 末尾保留了 `# v0.2.3` 版本注释，新版本发布后 Dependabot 会自动提升级 PR，点合并即可。
+- **Dependabot 自动升级（推荐）：** 安装时带上 `--dependabot`（或在 `.github/dependabot.yml` 中开启 `github-actions` 更新）。工作流中锁定 SHA 末尾保留了 `# v0.3.0` 版本注释，新版本发布后 Dependabot 会自动提升级 PR，点合并即可。
 - **通过 CLI 幂等升级：** 在 `<login>/<login>` 仓库里重新执行新版 CLI（自定义过参数时加上 `--overwrite-workflow` 及原有选项；会保留原先的随机定时分钟数，不影响 `gitreceipt-data` 历史账本）：
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.3 init --locale=zh-CN --overwrite-workflow
+npx @gitreceipt/cli@0.3.0 init --locale=zh-CN --overwrite-workflow
 git add .github/workflows/gitreceipt.yml README.md
-git commit -m "chore: upgrade GitReceipt to v0.2.3"
+git commit -m "chore: upgrade GitReceipt to v0.3.0"
 git push
 ```
 
@@ -147,9 +147,30 @@ git push
 
 ---
 
-## 四套主题
+## 六套主题
 
-四套主题均自动适配深浅双色，支持简体中文（`zh-CN`）与英文（`en`），默认使用上方展示的 `receipt` 热敏小票样式。[查看英文预览](./README.md#themes)。
+六套主题均自动适配深浅双色，支持简体中文（`zh-CN`）与英文（`en`），并支持自定义强调色（`--accent`）、精选与置顶代表作 PR（`--featured` / `--pin-prs` / `--with-featured-links`）以及按年份、组织或语言切片（`--year`、`--org`、`--lang`）。默认使用上方展示的 `receipt` 热敏小票样式。[查看英文预览](./README.md#themes) · [在线自定义工坊与主题画廊](https://gitreceipt.org/?lang=zh) · [提交你的主题 PR](docs/THEMES.md)。
+
+### `portfolio`（代表作履历卡）
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/portfolio-dark.zh-CN.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/portfolio-light.zh-CN.svg" />
+  <img alt="GitReceipt portfolio 代表作主题预览" src="docs/assets/previews/portfolio-light.zh-CN.svg" />
+</picture>
+
+### `stamp`（纪念邮票风）
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/stamp-dark.zh-CN.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/stamp-light.zh-CN.svg" />
+  <img alt="GitReceipt stamp 邮票主题预览" src="docs/assets/previews/stamp-light.zh-CN.svg" />
+</picture>
+
+<details>
+<summary><strong>展开查看另外三套主题</strong>（<code>github</code> · <code>emission</code> 光谱 · <code>rail</code> 分栏）</summary>
+
+<br />
 
 ### `github`
 
@@ -158,11 +179,6 @@ git push
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/github-light.zh-CN.svg" />
   <img alt="GitReceipt github 主题预览" src="docs/assets/previews/github-light.zh-CN.svg" />
 </picture>
-
-<details>
-<summary><strong>展开查看另外两套主题</strong>（<code>emission</code> 光谱 · <code>rail</code> 分栏）</summary>
-
-<br />
 
 ### `emission`
 
@@ -214,6 +230,7 @@ git push
 - 开放协议规范（`v0.2 Full-Proof`）：[docs/protocol-v0.2.md](docs/protocol-v0.2.md)
 - 开放协议规范（`v0.1-lite` 核心）：[docs/protocol-v0.1.md](docs/protocol-v0.1.md)
 - 视觉设计系统规范：[DESIGN.md](DESIGN.md)
+- 社区主题与矢量艺术投稿指南：[docs/THEMES.md](docs/THEMES.md)
 - AI Agent 自动安装协议：[docs/llms-install.md](docs/llms-install.md)
 
 ### 工作区结构

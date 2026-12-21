@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       theme:
-        description: 'Card visual theme (receipt | github | emission | rail)'
+        description: 'Card visual theme (receipt | portfolio | stamp | github | emission | rail)'
         required: false
         type: string
         default: 'receipt'
@@ -48,6 +48,46 @@ on:
         required: false
         type: boolean
         default: true
+      year:
+        description: 'Optional 4-digit merge year filter for card display (e.g. 2026; does not affect ledger collection)'
+        required: false
+        type: string
+        default: ''
+      orgs:
+        description: 'Optional comma-separated GitHub org/owner logins for thematic card filtering (e.g. vercel,rust-lang)'
+        required: false
+        type: string
+        default: ''
+      languages:
+        description: 'Optional comma-separated primary languages for thematic card filtering (e.g. Rust,TypeScript)'
+        required: false
+        type: string
+        default: ''
+      featured_prs:
+        description: 'Number of highlighted merged PR titles shown on the card (0-5; defaults to 3 for portfolio theme)'
+        required: false
+        type: string
+        default: ''
+      pin_prs:
+        description: 'Comma-separated verified PR references to spotlight first (owner/repo#number, up to 5)'
+        required: false
+        type: string
+        default: ''
+      accent:
+        description: 'Accent color preset (vermilion|cobalt|emerald|amber|violet|slate) or #rrggbb hex'
+        required: false
+        type: string
+        default: ''
+      title:
+        description: 'Optional custom card subtitle/tagline (max 48 chars)'
+        required: false
+        type: string
+        default: ''
+      sync_readme_featured:
+        description: 'Opt-in: auto-update the <!-- GITRECEIPT:FEATURED:START --> collapsible PR block in README.md when changed (default false)'
+        required: false
+        type: boolean
+        default: false
 
 # Required minimal permissions (zero PAT, zero actions:write):
 # - `contents: write`: atomic orphan-branch updates on `gitreceipt-data` only
@@ -83,3 +123,11 @@ jobs:
           INPUT_INCLUDE_STATS_ONLY: ${{ inputs.include_stats_only }}
           INPUT_SHOW_STATS: ${{ inputs.show_stats }}
           INPUT_INCLUDE_ORIGIN_RECEIPT: ${{ inputs.include_origin_receipt }}
+          INPUT_YEAR: ${{ inputs.year }}
+          INPUT_ORGS: ${{ inputs.orgs }}
+          INPUT_LANGUAGES: ${{ inputs.languages }}
+          INPUT_FEATURED_PRS: ${{ inputs.featured_prs }}
+          INPUT_PIN_PRS: ${{ inputs.pin_prs }}
+          INPUT_ACCENT: ${{ inputs.accent }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_SYNC_README_FEATURED: ${{ inputs.sync_readme_featured }}

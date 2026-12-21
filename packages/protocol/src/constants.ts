@@ -46,6 +46,8 @@ export const OFFICIAL_WORKFLOW_USES_PREFIX =
 
 export const README_MARKER_START = '<!-- GITRECEIPT:START -->' as const;
 export const README_MARKER_END = '<!-- GITRECEIPT:END -->' as const;
+export const README_FEATURED_MARKER_START = '<!-- GITRECEIPT:FEATURED:START -->' as const;
+export const README_FEATURED_MARKER_END = '<!-- GITRECEIPT:FEATURED:END -->' as const;
 
 export const GITHUB_API_ORIGIN = 'https://api.github.com' as const;
 export const GITHUB_OIDC_ISSUER = 'https://token.actions.githubusercontent.com' as const;
@@ -103,9 +105,23 @@ export const LEGACY_SCHEMA_URIS = {
   ledgerHeadPredicate: 'https://gitreceipt.dev/schemas/ledger-head/v0.1',
 } as const;
 
-export const SUPPORTED_THEMES = ['receipt', 'github', 'emission', 'rail'] as const;
+export const SUPPORTED_THEMES = ['receipt', 'portfolio', 'stamp', 'github', 'emission', 'rail'] as const;
 export type ThemeName = (typeof SUPPORTED_THEMES)[number];
 export const DEFAULT_THEME = 'receipt' as const;
+
+export const ACCENT_PRESETS = [
+  'vermilion',
+  'cobalt',
+  'emerald',
+  'amber',
+  'violet',
+  'slate',
+] as const;
+export type AccentPreset = (typeof ACCENT_PRESETS)[number];
+export const MAX_CUSTOM_TITLE_LENGTH = 48 as const;
+export const MAX_FEATURED_PRS = 5 as const;
+export const MAX_ORG_FILTERS = 20 as const;
+export const MAX_LANGUAGE_FILTERS = 15 as const;
 
 export const DEFAULT_POLICY_VERSION = '2026.12' as const;
 export const HEARTBEAT_INTERVAL_DAYS = 30 as const;

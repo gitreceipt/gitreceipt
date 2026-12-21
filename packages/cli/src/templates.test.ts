@@ -264,4 +264,63 @@ describe('templates and workflow parser', () => {
     expect(embeddedSource).toMatch(/^const EMBEDDED_BUNDLE_COMMIT_SHA:\s*string\s*\|\s*null\s*=/m);
     expect(embeddedSource).toMatch(/^const EMBEDDED_RELEASED_AT:\s*string\s*\|\s*null\s*=/m);
   });
+
+  it('emits thematic org/lang filters, sync_readme_featured, and collapsible README featured markers', () => {
+    const yaml = generateWorkflowYaml({
+      theme: 'portfolio',
+      orgs: ['vercel', 'rust-lang'],
+      languages: ['Rust', 'TypeScript'],
+      syncReadmeFeatured: true,
+      cronMinute: 12,
+    });
+    expect(yaml).toContain("orgs: 'vercel,rust-lang'");
+    expect(yaml).toContain("languages: 'Rust,TypeScript'");
+    expect(yaml).toContain('sync_readme_featured: true');
+
+    const snippet = generateReadmeSnippet({
+      username: 'alice',
+      locale: 'zh-CN',
+      hasFeaturedPrs: true,
+      withFeaturedLinks: true,
+    });
+    expect(snippet).toContain('cards/featured-prs.md');
+    expect(snippet).toContain('<!-- GITRECEIPT:FEATURED:START -->');
+    expect(snippet).toContain('<!-- GITRECEIPT:FEATURED:END -->');
+    expect(snippet).toContain('<details>');
+
+    // Red-team regression M1: newlines / control chars in customTitle must be rejected
+    expect(() =>
+      generateWorkflowYaml({
+        customTitle: 'hi\npermissions:\n  actions: write',
+        cronMinute: 12,
+      }),
+    ).toThrow();
+
+    // Red-team regression M6: portfolio with explicit featuredPrs: 0 emits featured_prs: '0'
+    const portfolioZeroYaml = generateWorkflowYaml({
+      theme: 'portfolio',
+      featuredPrs: 0,
+      cronMinute: 12,
+    });
+    expect(portfolioZeroYaml).toContain("featured_prs: '0'");
+
+    // Red-team regression M4: re-running upsertReadmeSnippet preserves already-synced featured PR links
+    const syncedFeatured = [
+      '<!-- GITRECEIPT:FEATURED:START -->',
+      '<details>',
+      '<summary>Featured external PRs (1)</summary>',
+      '',
+      '- **[vercel/next.js#74218](https://github.com/vercel/next.js/pull/74218)** — real synced PR',
+      '',
+      '</details>',
+      '<!-- GITRECEIPT:FEATURED:END -->',
+    ].join('\n');
+    const existingSyncedReadme = snippet.replace(
+      /<!-- GITRECEIPT:FEATURED:START -->[\s\S]*<!-- GITRECEIPT:FEATURED:END -->/,
+      syncedFeatured,
+    );
+    const reUpserted = upsertReadmeSnippet(existingSyncedReadme, snippet);
+    expect(reUpserted.content).toContain('real synced PR');
+    expect(reUpserted.content).not.toContain('首次同步后自动更新直达链接');
+  });
 });

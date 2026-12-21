@@ -14,6 +14,8 @@ import {
   ManifestSchema,
   OriginReceiptFileSchema,
   ProofIndexSchema,
+  README_FEATURED_MARKER_END,
+  README_FEATURED_MARKER_START,
   RecordEnvelopeSchema,
   RetainedUnverifiedLedgerSchema,
   SCHEMA_URIS,
@@ -55,9 +57,13 @@ import {
 } from '@gitreceipt/protocol';
 import {
   applyDisplayFilters,
+  formatFeaturedPrsCollapsibleBlock,
+  formatFeaturedPrsMarkdown,
   renderCards,
+  selectFeaturedPrs,
   validateSvgSafety,
   type AnchorMeta,
+  type FeaturedPrItem,
   type RenderCardInput,
 } from '@gitreceipt/renderer';
 import {
@@ -417,13 +423,23 @@ function renderVerifiedCards(input: RenderCardInput) {
 
 function renderCardFiles(input: RenderCardInput): Map<string, string | Uint8Array> {
   const regular = renderVerifiedCards(input);
-  const compact = input.theme === 'receipt' ? regular : renderVerifiedCards({ ...input, theme: 'receipt' });
-  return new Map([
+  const compact =
+    input.theme === 'receipt' || input.theme === 'stamp'
+      ? regular
+      : renderVerifiedCards({ ...input, theme: 'receipt' });
+  const files = new Map<string, string | Uint8Array>([
     ['cards/summary-light.svg', regular.lightSvg],
     ['cards/summary-dark.svg', regular.darkSvg],
     ['cards/compact-light.svg', compact.lightSvg],
     ['cards/compact-dark.svg', compact.darkSvg],
   ]);
+  if (regular.featuredPrs.length > 0) {
+    const md = formatFeaturedPrsMarkdown(regular.featuredPrs, input.locale);
+    if (md.length > 0) {
+      files.set('cards/featured-prs.md', md);
+    }
+  }
+  return files;
 }
 
 function buildSnapshotBundleV02(params: {
@@ -493,18 +509,147 @@ function arraysEqualNumbers(a: readonly number[], b: readonly number[]): boolean
   return true;
 }
 
+function arraysEqualStrings(a: readonly string[] | undefined, b: readonly string[]): boolean {
+  const left = a ?? [];
+  if (left.length !== b.length) return false;
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 function haveDisplayFilterSettingsChanged(
   existing: Manifest['displayFilters'],
   inputs: CollectorConfig['inputs'],
 ): boolean {
+  const existingFeatured =
+    existing.featuredPrs !== undefined
+      ? existing.featuredPrs
+      : existing.theme === 'portfolio'
+        ? 3
+        : 0;
   return (
     existing.theme !== inputs.theme ||
     existing.minStars !== inputs.minStars ||
     existing.topRepos !== inputs.topRepos ||
     existing.excludeSelfMerged !== inputs.excludeSelfMerged ||
     existing.showStats !== inputs.showStats ||
-    !arraysEqualNumbers(existing.blacklistedRepoIds, inputs.excludeRepoIds)
+    !arraysEqualNumbers(existing.blacklistedRepoIds, inputs.excludeRepoIds) ||
+    (existing.year ?? null) !== inputs.year ||
+    !arraysEqualStrings(existing.orgs, inputs.orgs) ||
+    !arraysEqualStrings(existing.languages, inputs.languages) ||
+    existingFeatured !== inputs.featuredPrs ||
+    !arraysEqualStrings(existing.pinnedPrs, inputs.pinPrs) ||
+    (existing.accent ?? null) !== inputs.accent ||
+    (existing.customTitle ?? null) !== inputs.customTitle
   );
+}
+
+/**
+ * Pure helper: replace only the content between `<!-- GITRECEIPT:FEATURED:START -->`
+ * and `<!-- GITRECEIPT:FEATURED:END -->` inside README.md.
+ * Returns `{ status: 'missing_markers' | 'duplicate_markers' | 'unchanged' | 'updated', content }`.
+ */
+export function replaceReadmeFeaturedBlock(
+  existingReadme: string,
+  collapsibleBlock: string,
+): {
+  readonly status: 'missing_markers' | 'duplicate_markers' | 'unchanged' | 'updated';
+  readonly content: string;
+} {
+  const startIdx = existingReadme.indexOf(README_FEATURED_MARKER_START);
+  const endIdx = existingReadme.indexOf(README_FEATURED_MARKER_END);
+  if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
+    return { status: 'missing_markers', content: existingReadme };
+  }
+  const secondStart = existingReadme.indexOf(
+    README_FEATURED_MARKER_START,
+    startIdx + README_FEATURED_MARKER_START.length,
+  );
+  if (secondStart !== -1) {
+    return { status: 'duplicate_markers', content: existingReadme };
+  }
+  const replacement = `${README_FEATURED_MARKER_START}\n${collapsibleBlock}\n${README_FEATURED_MARKER_END}`;
+  const updated =
+    existingReadme.slice(0, startIdx) +
+    replacement +
+    existingReadme.slice(endIdx + README_FEATURED_MARKER_END.length);
+  if (updated === existingReadme) {
+    return { status: 'unchanged', content: existingReadme };
+  }
+  return { status: 'updated', content: updated };
+}
+
+async function maybeSyncReadmeFeaturedLinks(params: {
+  readonly enabled: boolean;
+  readonly dryRun: boolean;
+  readonly client: GitHubClient;
+  readonly repository: string;
+  readonly featuredPrs: readonly FeaturedPrItem[];
+  readonly locale: CollectorConfig['inputs']['locale'];
+  readonly warnings: string[];
+}): Promise<boolean> {
+  if (!params.enabled || params.dryRun) {
+    return false;
+  }
+  const [owner, repo] = params.repository.split('/');
+  if (!owner || !repo) {
+    return false;
+  }
+  const zh = params.locale === 'zh-CN';
+  const block =
+    params.featuredPrs.length > 0
+      ? formatFeaturedPrsCollapsibleBlock(params.featuredPrs, params.locale)
+      : [
+          '<details>',
+          `<summary>${zh ? '代表性外部开源 PR（当前筛选条件下暂无展示条目）' : 'Featured external PRs (none matching active display filters)'}</summary>`,
+          '',
+          zh ? '当前配置下暂无可展示的外部已合并 PR。' : 'No external merged PRs currently match the active featured display settings.',
+          '',
+          '</details>',
+        ].join('\n');
+  if (block.length === 0) {
+    return false;
+  }
+  try {
+    const readme = await params.client.getRepositoryReadme(owner, repo);
+    if (readme === null) {
+      params.warnings.push('sync_readme_featured enabled but README was not found on default branch.');
+      return false;
+    }
+    const replaced = replaceReadmeFeaturedBlock(readme.content, block);
+    if (replaced.status === 'missing_markers') {
+      params.warnings.push(
+        `sync_readme_featured enabled but ${readme.path} is missing ${README_FEATURED_MARKER_START} / ${README_FEATURED_MARKER_END} markers.`,
+      );
+      return false;
+    }
+    if (replaced.status === 'duplicate_markers') {
+      params.warnings.push(
+        `sync_readme_featured skipped: duplicate ${README_FEATURED_MARKER_START} markers found in ${readme.path}.`,
+      );
+      return false;
+    }
+    if (replaced.status === 'unchanged') {
+      return false;
+    }
+    await params.client.updateRepositoryReadme({
+      owner,
+      repo,
+      path: readme.path,
+      sha: readme.sha,
+      content: replaced.content,
+      message:
+        params.featuredPrs.length > 0
+          ? `chore(gitreceipt): update featured PR links (${String(params.featuredPrs.length)} PRs)`
+          : 'chore(gitreceipt): clear featured PR links',
+    });
+    return true;
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    params.warnings.push(`Non-fatal: failed to sync README featured PR links (${detail}).`);
+    return false;
+  }
 }
 
 /**
@@ -1430,7 +1575,16 @@ export async function runCollectorPipeline(
       minStars: config.inputs.minStars,
       excludeSelfMerged: config.inputs.excludeSelfMerged,
       blacklistedRepoIds: config.inputs.excludeRepoIds,
+      year: config.inputs.year,
+      orgs: config.inputs.orgs,
+      languages: config.inputs.languages,
     });
+
+    const selectedFeaturedPrs = selectFeaturedPrs(
+      appliedFilters.filteredEntries,
+      config.inputs.featuredPrs,
+      config.inputs.pinPrs,
+    );
 
     // The numerator and denominator must describe exactly the same visible set.
     const cardInput = {
@@ -1438,6 +1592,13 @@ export async function runCollectorPipeline(
       statsOnly: nextStatsOnly,
       theme: config.inputs.theme,
       locale: config.inputs.locale,
+      year: config.inputs.year,
+      orgs: config.inputs.orgs,
+      languages: config.inputs.languages,
+      featuredPrs: config.inputs.featuredPrs,
+      pinnedPrs: config.inputs.pinPrs,
+      accent: config.inputs.accent,
+      customTitle: config.inputs.customTitle,
       originReceiptCount: appliedFilters.filteredEntries.filter(entry => receiptsMap.has(entry.recordId)).length,
     };
 
@@ -1453,6 +1614,15 @@ export async function runCollectorPipeline(
       !receiptsChanged &&
       !refreshCards
     ) {
+      await maybeSyncReadmeFeaturedLinks({
+        enabled: config.inputs.syncReadmeFeatured,
+        dryRun: options.dryRun === true,
+        client,
+        repository: config.repository,
+        featuredPrs: selectedFeaturedPrs,
+        locale: config.inputs.locale,
+        warnings: runWarnings,
+      });
       return {
         contributor,
         attestationMode,
@@ -1566,6 +1736,9 @@ export async function runCollectorPipeline(
       }
 
       const auxRemoveIfAbsent: string[] = [];
+      if (!auxStagedFiles.has('cards/featured-prs.md')) {
+        auxRemoveIfAbsent.push('cards/featured-prs.md');
+      }
       if (nextStatsOnly === null) {
         auxRemoveIfAbsent.push('ledger/stats-only.json');
       }
@@ -1650,6 +1823,16 @@ export async function runCollectorPipeline(
         },
       });
 
+      await maybeSyncReadmeFeaturedLinks({
+        enabled: config.inputs.syncReadmeFeatured,
+        dryRun: options.dryRun === true,
+        client,
+        repository: config.repository,
+        featuredPrs: selectedFeaturedPrs,
+        locale: config.inputs.locale,
+        warnings: runWarnings,
+      });
+
       return {
         contributor,
         attestationMode,
@@ -1728,6 +1911,15 @@ export async function runCollectorPipeline(
         shownCount: appliedFilters.shownCount,
         collectedCount: sortedProofIndex.length,
         attestedCount: isP1 ? sortedProofIndex.length : 0,
+        ...(config.inputs.year !== null ? { year: config.inputs.year } : {}),
+        ...(config.inputs.orgs.length > 0 ? { orgs: [...config.inputs.orgs] } : {}),
+        ...(config.inputs.languages.length > 0 ? { languages: [...config.inputs.languages] } : {}),
+        ...(config.inputs.featuredPrs > 0 || config.inputs.theme === 'portfolio'
+          ? { featuredPrs: config.inputs.featuredPrs }
+          : {}),
+        ...(config.inputs.pinPrs.length > 0 ? { pinnedPrs: [...config.inputs.pinPrs] } : {}),
+        ...(config.inputs.accent !== null ? { accent: config.inputs.accent } : {}),
+        ...(config.inputs.customTitle !== null ? { customTitle: config.inputs.customTitle } : {}),
       },
       policyVersion: DEFAULT_POLICY_VERSION,
     });
@@ -1893,8 +2085,11 @@ export async function runCollectorPipeline(
       );
     }
 
-    // Remove any obsolete managed files (e.g. retracted records & receipts, unverified P0 records).
+    // Remove any obsolete managed files (e.g. retracted records & receipts, unverified P0 records, stale featured-prs.md).
     const managedRemoveIfAbsent: string[] = [];
+    if (!stagedFiles.has('cards/featured-prs.md')) {
+      managedRemoveIfAbsent.push('cards/featured-prs.md');
+    }
     for (const oldRecordPath of existingRecordPaths) {
       if (!stagedFiles.has(oldRecordPath)) {
         managedRemoveIfAbsent.push(oldRecordPath);
@@ -1986,6 +2181,16 @@ export async function runCollectorPipeline(
       commitMessage,
       commitDateIso: startedAtIso,
       ...(beforeApply !== undefined ? { beforeApply } : {}),
+    });
+
+    await maybeSyncReadmeFeaturedLinks({
+      enabled: config.inputs.syncReadmeFeatured,
+      dryRun: options.dryRun === true,
+      client,
+      repository: config.repository,
+      featuredPrs: selectedFeaturedPrs,
+      locale: config.inputs.locale,
+      warnings: runWarnings,
     });
 
     return {

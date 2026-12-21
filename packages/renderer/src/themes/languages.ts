@@ -78,7 +78,7 @@ export function resolveLanguageColor(language: string | null, fallback: string):
     return fallback;
   }
   const key = language.trim().toLowerCase();
-  return LANGUAGE_COLORS[key] ?? fallback;
+  return Object.hasOwn(LANGUAGE_COLORS, key) ? (LANGUAGE_COLORS[key] ?? fallback) : fallback;
 }
 
 /**
@@ -90,7 +90,7 @@ export function resolveSpectralEmission(
 ): SpectralEmissionStyle {
   if (language !== null) {
     const key = sanitizeText(language).trim().toLowerCase();
-    const known = SPECTRAL_LANGUAGES[key];
+    const known = Object.hasOwn(SPECTRAL_LANGUAGES, key) ? SPECTRAL_LANGUAGES[key] : undefined;
     if (known !== undefined) {
       return known;
     }

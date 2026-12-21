@@ -48,6 +48,25 @@ const en = {
     median: 'Median',
     footer: 'GITRECEIPT · ZERO-PAT STATIC LEDGER',
   },
+  featured: {
+    heading: 'FEATURED PRS',
+    pinnedTag: 'PIN',
+    alsoContributed: 'Also merged in',
+  },
+  portfolio: {
+    subtitle: 'OPEN-SOURCE PR PORTFOLIO',
+    prsLabel: 'MERGED PRS',
+    reposLabel: 'REPOS',
+    linesLabel: 'LINES',
+    langsLabel: 'LANGS',
+    featuredHeading: 'HIGHLIGHTED MERGED PRS',
+  },
+  stamp: {
+    topHeading: 'OPEN-SOURCE POSTAGE',
+    series: 'GITRECEIPT ARCHIVE',
+    denomination: 'PRS',
+    verifiedMark: 'POSTMARKED',
+  },
 };
 
 export type CardLabels = typeof en;
@@ -98,6 +117,25 @@ const zhCN: CardLabels = {
   rail: {
     median: '耗时中位数',
     footer: 'GITRECEIPT · 无需 Token 的静态账本',
+  },
+  featured: {
+    heading: '精选代表作',
+    pinnedTag: '置顶',
+    alsoContributed: '其余合并仓库',
+  },
+  portfolio: {
+    subtitle: '开源贡献代表作',
+    prsLabel: '外部 PR',
+    reposLabel: '仓库',
+    linesLabel: '代码改动',
+    langsLabel: '语言',
+    featuredHeading: '代表性合并 PR',
+  },
+  stamp: {
+    topHeading: '开源贡献纪念邮票',
+    series: 'GITRECEIPT 档案票',
+    denomination: 'PR',
+    verifiedMark: '官方邮戳',
   },
 };
 

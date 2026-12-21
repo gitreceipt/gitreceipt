@@ -63,12 +63,25 @@ export function parseUrlPreviewParam(search: string): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export function parseUrlWrappedParam(search: string): boolean {
+export function parseUrlWrappedYear(search: string, defaultYear = 2026): number | null {
   const params = new URLSearchParams(search);
   const raw = params.get('wrapped');
-  if (!raw) return false;
+  if (!raw) return null;
   const normalized = raw.trim().toLowerCase();
-  return normalized === '2026' || normalized === '1' || normalized === 'true';
+  if (normalized === '1' || normalized === 'true') {
+    return defaultYear;
+  }
+  if (/^\d{4}$/.test(normalized)) {
+    const year = Number(normalized);
+    if (year >= 2008 && year <= defaultYear) {
+      return year;
+    }
+  }
+  return null;
+}
+
+export function parseUrlWrappedParam(search: string): boolean {
+  return parseUrlWrappedYear(search) !== null;
 }
 
 export function buildRawSnapshotUrls(login: string): {

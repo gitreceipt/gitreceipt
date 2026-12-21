@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Deterministically generate static light/dark SVG preview assets for all 4 shipped
- * GitReceipt v0.2 themes into `docs/assets/previews/`.
+ * Deterministically generate static light/dark SVG preview assets for all shipped
+ * GitReceipt themes into `docs/assets/previews/`.
  *
  * Usage:
- *   node scripts/generate-readme-previews.mjs          # write 16 SVGs & validate safety
+ *   node scripts/generate-readme-previews.mjs          # write SVGs & validate safety
  *   node scripts/generate-readme-previews.mjs --check  # assert committed SVGs match
  */
 

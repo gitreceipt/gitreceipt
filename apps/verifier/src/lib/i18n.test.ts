@@ -76,9 +76,9 @@ describe('i18n (EN / 简体中文)', () => {
     expect(cliHtml).toContain('让每一次被合并的开源贡献，都有一张小票。');
     expect(cliHtml).toContain('手动安装 (CLI)');
     expect(cliHtml).toContain('AI 安装');
-    expect(cliHtml).toContain('npx @gitreceipt/cli@0.2.3 init --locale=zh-CN');
+    expect(cliHtml).toContain('npx @gitreceipt/cli@0.3.0 init --locale=zh-CN');
     expect(cliHtml).toContain('升级已有配置');
-    expect(cliHtml).toContain('npx @gitreceipt/cli@0.2.3 init --locale=zh-CN --overwrite-workflow');
+    expect(cliHtml).toContain('npx @gitreceipt/cli@0.3.0 init --locale=zh-CN --overwrite-workflow');
     expect(cliHtml).toContain('开源贡献凭条');
     expect(cliHtml).toContain('git commit -m &quot;chore: configure GitReceipt&quot;');
     expect(cliHtml).toContain('README.zh-CN.md#快速开始');
@@ -101,7 +101,7 @@ describe('i18n (EN / 简体中文)', () => {
   });
 
   it('keeps both Chinese setup paths in sync with the selected card', () => {
-    for (const specimenTheme of ['receipt', 'github', 'emission', 'rail'] as const) {
+    for (const specimenTheme of ['receipt', 'portfolio', 'stamp', 'github', 'emission', 'rail'] as const) {
       for (const activeTrack of ['cli', 'agent'] as const) {
         const html = renderApp(zhBaseState({ activeTrack, specimenTheme }));
         expect(html.includes('--locale=zh-CN')).toBe(true);

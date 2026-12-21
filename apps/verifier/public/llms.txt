@@ -6,44 +6,48 @@
 
 Follow the canonical deterministic installation guide before making any edits to a user's GitHub profile repository (`<login>/<login>`):
 
-- Canonical install protocol (`v0.2.3`): https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
+- Canonical install protocol (`v0.3.0`): https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 - Repository page: https://github.com/gitreceipt/gitreceipt/blob/main/docs/llms-install.md
-- Pinned `Document-SHA256` (canonical body below header block): `602c077b9d43e89ccc69cff17544c811259618428dc05a87528c8a9652bdc2b9`
+- Pinned `Document-SHA256` (canonical body below header block): `03d39e537ad5702caef0d52564e51578dea976509525d907fa1dc3ec1011ec6b`
 
 ### Hard Guardrails (Never Violate)
 
 - **Zero PAT / Zero Secrets**: Never ask for a Personal Access Token or add `secrets:` blocks. Uses built-in `GITHUB_TOKEN` + Actions OIDC (`id-token: write`).
-- **SHA-Pinned Official Workflow**: Never point `jobs.sync.uses` outside `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.2.3`.
+- **SHA-Pinned Official Workflow**: Never point `jobs.sync.uses` outside `gitreceipt/gitreceipt/.github/workflows/sync.yml@<40-char-sha> # v0.3.0`.
 - **Zero Data Pollution on `main`**: Never commit `cards/`, `ledger/`, `proofs/`, `*.svg`, `*.ots`, or `snapshot-bundle.json` to `main` or `master`; all artifacts live strictly on orphan branch `gitreceipt-data`.
 - **Least Privilege**: Only `contents: write` and `id-token: write`. Never request `actions: write` or `write-all`.
-- **Idempotent Setup**: Prefer `npx @gitreceipt/cli@0.2.3 init --yes --theme=receipt`, followed by `npx @gitreceipt/cli@0.2.3 doctor`.
+- **Template Selection**: If the user has not chosen a style yet, offer a quick choice among the 6 themes (`receipt`, `portfolio`, `stamp`, `github`, `emission`, `rail`) and optional presets (featured PRs + clickable README `<details>`, custom accent, or org/language slice) per Section 2.5 of `llms-install.md`.
+- **Idempotent Setup**: Prefer `npx @gitreceipt/cli@0.3.0 init --yes --theme=<chosen>`, followed by `npx @gitreceipt/cli@0.3.0 doctor`.
 
-## CLI Reference (`@gitreceipt/cli@0.2.3`)
+## CLI Reference (`@gitreceipt/cli@0.3.0`)
 
 Quickstart in your `<login>/<login>` profile repository:
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.3 init
+npx @gitreceipt/cli@0.3.0 init
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
 ```
 
-- `npx @gitreceipt/cli@0.2.3 init [--yes] [--theme=receipt|github|emission|rail] [--locale=en|zh-CN] [--min-stars=N] [--top-repos=N] [--include-stats-only [--show-stats]] [--no-origin-receipt]`
-- `npx @gitreceipt/cli@0.2.3 doctor [--offline]`
-- `npx @gitreceipt/cli@0.2.3 verify <username | snapshot-bundle.json | export.json | dir> [--offline] [--json]`
-- `npx @gitreceipt/cli@0.2.3 export <recordId> --out file.json`
-- `npx @gitreceipt/cli@0.2.3 archive`
-- `npx @gitreceipt/cli@0.2.3 retract <recordId> --reason <user_request|privacy|upstream_takedown>` (run in a separate working copy of gitreceipt-data, review and push changes there, then sync. Historical commits remain.)
+- `npx @gitreceipt/cli@0.3.0 init [--yes] [--theme=receipt|portfolio|stamp|github|emission|rail] [--locale=en|zh-CN] [--accent=color] [--featured=0-5] [--pin-prs=refs] [--with-featured-links] [--year=YYYY] [--org=logins] [--lang=langs] [--title=text] [--min-stars=N] [--top-repos=N] [--include-stats-only [--show-stats]] [--no-origin-receipt]`
+- `npx @gitreceipt/cli@0.3.0 doctor [--offline]`
+- `npx @gitreceipt/cli@0.3.0 verify <username | snapshot-bundle.json | export.json | dir> [--offline] [--json]`
+- `npx @gitreceipt/cli@0.3.0 export <recordId> --out file.json`
+- `npx @gitreceipt/cli@0.3.0 archive`
+- `npx @gitreceipt/cli@0.3.0 retract <recordId> --reason <user_request|privacy|upstream_takedown>` (run in a separate working copy of gitreceipt-data, review and push changes there, then sync. Historical commits remain.)
 
 Default collection scope: public external `MERGED` PRs only (`include_stats_only: false`; unmerged PR merge-rate stats are opt-in).
 
-## Themes (Light & Dark Static Zero-JS SVGs)
+## Themes (6 Light & Dark Static Zero-JS SVGs)
 
-- `receipt` (default, 348px): Archival thermal-paper slip with sawtooth contour, crimson/coral attestation stamp, BTC anchor mark, and a digest-derived visual barcode.
+- `receipt` (default, 348px): Archival thermal-paper slip with sawtooth contour, crimson/coral attestation stamp, OpenTimestamps anchor mark, and a digest-derived visual barcode.
+- `portfolio` (780px): 30-second open-source PR dossier spotlighting real PR titles, diff sizes (`+add/-del`), stars, language bars, and pinned work.
+- `stamp` (380px): Vintage commemorative postage stamp with pure-vector scalloped perforations and tilted circular postmark seal.
 - `github` (780px): Native GitHub Primer 6px Box with counter capsule, merge Octicon, and Linguist language dots.
 - `emission` (780px): Calibrated laboratory spectrogram with 12px-grid-snapped proportional language emission lines.
 - `rail` (780px): Borderless Swiss-grid split ledger anchored by matched 1.5px architectural rules.
+- Community Theme PR Guide: https://github.com/gitreceipt/gitreceipt/blob/main/docs/THEMES.md
 
 ## Browser Verifier & Documentation
 

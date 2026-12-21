@@ -8,7 +8,7 @@ import {
 import type { ColorMode } from '../types.js';
 import { renderGeometricStarIcon } from './icons.js';
 import { resolveSpectralEmission } from './languages.js';
-import { SYSTEM_MONO, type PreparedRenderContext, type ThemeDefinition } from './types.js';
+import { SYSTEM_MONO, SYSTEM_SANS, type PreparedRenderContext, type ThemeDefinition } from './types.js';
 
 const EMISSION_WIDTH = 780;
 const RAIL_LEFT = 24;
@@ -129,8 +129,11 @@ function renderEmission(ctx: PreparedRenderContext): string {
   parts.push(
     `<text x="${summaryX}" y="24" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.secondary}">${escapeXml(summaryText)}</text>`,
   );
+  const emissionHeaderRight = ctx.customTitle
+    ? formatSafeText(ctx.customTitle, 22)
+    : 'GITRECEIPT';
   parts.push(
-    `<text x="756" y="24" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" letter-spacing="0.8" fill="${p.muted}">GITRECEIPT</text>`,
+    `<text x="756" y="24" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" letter-spacing="${ctx.customTitle ? '0.2' : '0.8'}" fill="${ctx.customTitle ? (ctx.accent?.ink ?? p.secondary) : p.muted}">${emissionHeaderRight}</text>`,
   );
 
   // Calibrated millimeter continuum band (y=34..88)
@@ -295,6 +298,34 @@ function renderEmission(ctx: PreparedRenderContext): string {
     cursorY = firstRowY + (ctx.topRepos.length - 1) * rowStep + 18;
   }
 
+  // Optional Featured PRs rows
+  if (ctx.featuredPrs.length > 0) {
+    const accent = ctx.accent?.ink ?? p.ink;
+    parts.push(
+      `<line x1="24" y1="${cursorY}" x2="756" y2="${cursorY}" stroke="${p.divider}" stroke-width="0.75"/>`,
+    );
+    parts.push(
+      `<text x="24" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="9" font-weight="700" letter-spacing="0.9" fill="${accent}">${escapeXml(labels.featured.heading)}</text>`,
+    );
+    cursorY += 24;
+    for (const pr of ctx.featuredPrs) {
+      const refStr = `${formatSafeText(pr.repoFullName, 26)} #${String(pr.prNumber)}`;
+      const titleStr = formatSafeText(pr.title, 48);
+      const deltaStr = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="24" y="${cursorY + 11}" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">${refStr}</text>`,
+      );
+      parts.push(
+        `<text x="276" y="${cursorY + 11}" font-family="${SYSTEM_SANS}" font-size="11" fill="${p.secondary}">${titleStr}</text>`,
+      );
+      parts.push(
+        `<text x="756" y="${cursorY + 11}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(deltaStr)}</text>`,
+      );
+      cursorY += 20;
+    }
+    cursorY += 6;
+  }
+
   // Optional unsigned stats hairline row
   if (ctx.unsignedStats !== null) {
     parts.push(
@@ -359,7 +390,7 @@ function renderEmission(ctx: PreparedRenderContext): string {
     `<text x="24" y="${footerY + 18}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(footerLeft)}</text>`,
   );
   parts.push(
-    `<text x="756" y="${footerY + 18}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(footerRight)}</text>`,
+    `<text x="756" y="${footerY + 18}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${ctx.accent?.ink ?? p.secondary}">${escapeXml(footerRight)}</text>`,
   );
 
   return [
@@ -375,5 +406,13 @@ function renderEmission(ctx: PreparedRenderContext): string {
 export const EMISSION_THEME: ThemeDefinition = {
   name: 'emission',
   width: EMISSION_WIDTH,
+  layout: 'wide',
+  author: 'gitreceipt',
+  description: {
+    en: 'Spectrograph emission-line instrument visualizing language wavelengths and PR intensity',
+    'zh-CN': '光谱仪表风：用语言发射谱线展示你的开源技术栈与贡献分布',
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderEmission,
 };

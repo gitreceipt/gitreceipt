@@ -1,4 +1,10 @@
-import { escapeXml, formatSafeText } from '../escape.js';
+import {
+  escapeXml,
+  formatSafeText,
+  measureDisplayWidth,
+  sanitizeText,
+  truncateByDisplayWidth,
+} from '../escape.js';
 import {
   formatCompactCount,
   formatDurationHours,
@@ -68,13 +74,22 @@ function renderMergeOcticon(color: string): string {
 
 function renderGithub(ctx: PreparedRenderContext): string {
   const p = GITHUB_PALETTES[ctx.mode];
+  const accent = ctx.accent?.ink ?? p.purple;
   const { labels, locale } = ctx;
   const parts: string[] = [];
 
   // Native Box header bar (44px)
   const countStr = formatInt(ctx.appliedFilters.shownCount);
   const pillW = Math.max(24, Math.ceil(countStr.length * 7.5 + 14));
-  const pillX = locale === 'zh-CN' ? 168 : 188;
+  const truncatedCustomTitle = ctx.customTitle
+    ? truncateByDisplayWidth(sanitizeText(ctx.customTitle), 26)
+    : null;
+  const titleHeading = truncatedCustomTitle !== null ? escapeXml(truncatedCustomTitle) : labels.merged;
+  const pillX = truncatedCustomTitle !== null
+    ? Math.min(360, Math.max(112, Math.round(38 + measureDisplayWidth(truncatedCustomTitle) * 7.6 + 12)))
+    : locale === 'zh-CN'
+      ? 168
+      : 188;
 
   const safeLogin = formatSafeText(ctx.loginRaw, 26);
   const repoCountWord = ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos;
@@ -88,9 +103,9 @@ function renderGithub(ctx: PreparedRenderContext): string {
   parts.push(
     `<line x1="0" y1="${HEADER_HEIGHT}" x2="${GITHUB_WIDTH}" y2="${HEADER_HEIGHT}" stroke="${p.border}" stroke-width="1"/>`,
   );
-  parts.push(renderMergeOcticon(p.purple));
+  parts.push(renderMergeOcticon(accent));
   parts.push(
-    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">${labels.merged}</text>`,
+    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">${titleHeading}</text>`,
   );
   parts.push(
     `<rect x="${pillX}" y="13.5" width="${pillW}" height="18" rx="9" fill="${p.pillFill}" fill-opacity="${p.pillOpacity}"/>`,
@@ -162,7 +177,7 @@ function renderGithub(ctx: PreparedRenderContext): string {
         );
       }
       parts.push(
-        `<text x="688" y="${cy + 4}" text-anchor="end" font-family="${SYSTEM_SANS}" font-size="12" font-weight="600" fill="${p.purple}">${escapeXml(mergedText)}</text>`,
+        `<text x="688" y="${cy + 4}" text-anchor="end" font-family="${SYSTEM_SANS}" font-size="12" font-weight="600" fill="${accent}">${escapeXml(mergedText)}</text>`,
       );
       parts.push(renderGithubStarIcon(starIconX, cy - 5.5, starIconSize, p.secondary));
       parts.push(
@@ -170,6 +185,33 @@ function renderGithub(ctx: PreparedRenderContext): string {
       );
     }
     cursorY = firstCenterY + (ctx.topRepos.length - 1) * rowStep + 24;
+  }
+
+  // Optional Featured PRs strip
+  if (ctx.featuredPrs.length > 0) {
+    parts.push(
+      `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`,
+    );
+    parts.push(
+      `<text x="18" y="${cursorY + 18}" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="700" letter-spacing="0.8" fill="${accent}">${escapeXml(labels.featured.heading)}</text>`,
+    );
+    cursorY += 26;
+    for (const pr of ctx.featuredPrs) {
+      const refStr = `${formatSafeText(pr.repoFullName, 26)} #${String(pr.prNumber)}`;
+      const titleStr = formatSafeText(pr.title, 48);
+      const deltaStr = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="18" y="${cursorY + 12}" font-family="${SYSTEM_MONO}" font-size="11" font-weight="600" fill="${p.ink}">${refStr}</text>`,
+      );
+      parts.push(
+        `<text x="278" y="${cursorY + 12}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">${titleStr}</text>`,
+      );
+      parts.push(
+        `<text x="762" y="${cursorY + 12}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${escapeXml(deltaStr)}</text>`,
+      );
+      cursorY += 22;
+    }
+    cursorY += 6;
   }
 
   // Optional unsigned stats hairline strip (zero yellow pill)
@@ -256,5 +298,13 @@ function renderGithub(ctx: PreparedRenderContext): string {
 export const GITHUB_THEME: ThemeDefinition = {
   name: 'github',
   width: GITHUB_WIDTH,
+  layout: 'wide',
+  author: 'gitreceipt',
+  description: {
+    en: 'Native GitHub Box list styling that blends seamlessly into any GitHub profile README',
+    'zh-CN': 'GitHub 原生列表框风格，与 GitHub 个人主页融为一体',
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderGithub,
 };

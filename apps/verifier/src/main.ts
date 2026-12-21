@@ -6,14 +6,15 @@ import type { ThemeName } from '@gitreceipt/protocol';
 import {
   ANNUAL_RECEIPT_YEAR,
   fetchAnnualReceipt,
+  getSampleAnnualReceipt,
+  normalizeAnnualYear,
   renderAnnualReceiptSvg,
-  SAMPLE_ANNUAL_RECEIPT,
 } from './lib/annual-receipt.js';
 import { checkLocalDiffBytes } from './lib/diff-verify.js';
 import {
   parseUrlPreviewParam,
   parseUrlUserParam,
-  parseUrlWrappedParam,
+  parseUrlWrappedYear,
 } from './lib/format.js';
 import {
   getCopy,
@@ -34,6 +35,7 @@ import { THEME_SPECIMENS } from './lib/specimen.js';
 import { VerifierWorkerClient } from './lib/worker-client.js';
 import type { LoadedArtifact, StepId } from './types/verifier-contract.js';
 import {
+  getActiveCardCustomOptions,
   INITIAL_STEPS,
   isStepsPanelExpanded,
   RECORD_PAGE_SIZE,
@@ -101,8 +103,8 @@ function readUrlPreviewParam(): string | null {
   return parseUrlPreviewParam(window.location.search);
 }
 
-function readUrlWrappedParam(): boolean {
-  return parseUrlWrappedParam(window.location.search);
+function readUrlWrappedYear(): number | null {
+  return parseUrlWrappedYear(window.location.search, ANNUAL_RECEIPT_YEAR);
 }
 
 function updateUrlParam(key: string, value: string | null): void {
@@ -131,13 +133,16 @@ let dragDepth = 0;
 const initialLocale = readInitialLocale();
 syncDocumentLocale(initialLocale);
 
+const initialWrappedYear = readUrlWrappedYear();
+
 let state: AppState = {
   locale: initialLocale,
   theme: readInitialTheme(),
   offline: readInitialOffline(),
   activeTrack: 'agent',
   specimenTheme: 'receipt',
-  previewMode: readUrlWrappedParam() ? 'annual' : 'external',
+  previewMode: initialWrappedYear !== null ? 'annual' : 'external',
+  annualYear: initialWrappedYear ?? ANNUAL_RECEIPT_YEAR,
   previewLoginInput: readUrlPreviewParam() ?? '',
   previewLoading: false,
   previewError: null,
@@ -246,11 +251,23 @@ async function loadLivePreview(rawLogin: string): Promise<void> {
     const data = await fetchLivePreview(login, fetch, signal);
     if (signal.aborted) return;
     updateUrlParam('preview', data.login);
+    const isDifferentUser =
+      state.previewData === null ||
+      state.previewData === undefined ||
+      state.previewData.login.toLowerCase() !== data.login.toLowerCase();
     setState({
       previewLoginInput: data.login,
       previewLoading: false,
       previewError: null,
       previewData: data,
+      ...(isDifferentUser
+        ? {
+            specimenPinnedPrs: [],
+            specimenOrgs: [],
+            specimenLanguages: [],
+            specimenYear: null,
+          }
+        : {}),
     });
   } catch (err) {
     if (signal.aborted) return;
@@ -264,7 +281,12 @@ async function loadLivePreview(rawLogin: string): Promise<void> {
 async function downloadPreviewCard(format: 'png' | 'svg'): Promise<void> {
   const preview = state.previewData;
   if (!preview) return;
-  const rendered = renderLivePreviewCards(preview, state.specimenTheme, state.locale);
+  const rendered = renderLivePreviewCards(
+    preview,
+    state.specimenTheme,
+    state.locale,
+    getActiveCardCustomOptions(state),
+  );
   const svgMarkup = state.theme === 'dark' ? rendered.darkSvg : rendered.lightSvg;
   const baseName = `gitreceipt-preview-${preview.login}-${state.specimenTheme}-${state.theme}`;
 
@@ -286,22 +308,25 @@ async function downloadPreviewCard(format: 'png' | 'svg'): Promise<void> {
   }
 }
 
-async function loadAnnualReceipt(rawLogin: string): Promise<void> {
+async function loadAnnualReceipt(rawLogin: string, targetYear?: number): Promise<void> {
   const signal = beginAnnualRequest();
+  const year = normalizeAnnualYear(targetYear ?? state.annualYear ?? ANNUAL_RECEIPT_YEAR);
   const login = rawLogin.trim().replace(/^@/, '');
   if (!login) {
     setState({
       previewMode: 'annual',
+      annualYear: year,
       annualError:
         state.locale === 'zh-CN'
-          ? '请输入要生成 2026 年度小票的 GitHub 用户名。'
-          : 'Enter a GitHub username to print a 2026 receipt.',
+          ? `请输入要生成 ${String(year)} 年度小票的 GitHub 用户名。`
+          : `Enter a GitHub username to print a ${String(year)} receipt.`,
     });
     return;
   }
 
   setState({
     previewMode: 'annual',
+    annualYear: year,
     specimenZoomMode: null,
     previewLoginInput: login,
     annualLoading: true,
@@ -309,12 +334,13 @@ async function loadAnnualReceipt(rawLogin: string): Promise<void> {
   });
 
   try {
-    const data = await fetchAnnualReceipt(login, fetch, signal);
+    const data = await fetchAnnualReceipt(login, { year, fetchFn: fetch, signal });
     if (signal.aborted) return;
-    updateUrlParam('wrapped', String(ANNUAL_RECEIPT_YEAR));
+    updateUrlParam('wrapped', String(year));
     updateUrlParam('preview', data.login);
     setState({
       previewMode: 'annual',
+      annualYear: year,
       previewLoginInput: data.login,
       annualLoading: false,
       annualError: null,
@@ -330,7 +356,11 @@ async function loadAnnualReceipt(rawLogin: string): Promise<void> {
 }
 
 async function downloadAnnualCard(format: 'png' | 'svg'): Promise<void> {
-  const annual = state.annualData ?? SAMPLE_ANNUAL_RECEIPT;
+  const year = normalizeAnnualYear(state.annualYear ?? ANNUAL_RECEIPT_YEAR);
+  const annual =
+    state.annualData && state.annualData.year === year
+      ? state.annualData
+      : getSampleAnnualReceipt(year);
   const svgMarkup = renderAnnualReceiptSvg(annual, state.theme, state.locale);
   const baseName = `gitreceipt-${annual.year}-${annual.login}-${state.theme}`;
 
@@ -352,10 +382,10 @@ async function downloadAnnualCard(format: 'png' | 'svg'): Promise<void> {
   }
 }
 
-function buildAnnualShareUrl(login: string): string {
+function buildAnnualShareUrl(login: string, year: number): string {
   const url = new URL(window.location.href);
   url.searchParams.delete('u');
-  url.searchParams.set('wrapped', String(ANNUAL_RECEIPT_YEAR));
+  url.searchParams.set('wrapped', String(normalizeAnnualYear(year)));
   url.searchParams.set('preview', login);
   url.searchParams.set('lang', state.locale === 'zh-CN' ? 'zh' : 'en');
   return url.toString();
@@ -665,6 +695,143 @@ appRoot.addEventListener('click', (event) => {
       setState({ specimenTheme: themeName, specimenZoomMode: null, copiedKey: null }, `tab-theme-${themeName}`);
       break;
     }
+    case 'toggle-specimen-customize': {
+      setState({ specimenCustomizeOpen: !state.specimenCustomizeOpen });
+      break;
+    }
+    case 'set-specimen-accent': {
+      const accent = target.dataset['accent'] || null;
+      setState({ specimenAccent: accent, copiedKey: null });
+      break;
+    }
+    case 'set-specimen-featured': {
+      const count = Number(target.dataset['count']);
+      if (!Number.isInteger(count) || count < 0 || count > 5) return;
+      setState({
+        specimenFeaturedPrs: count,
+        ...(count === 0 ? { specimenPinnedPrs: [], specimenWithFeaturedLinks: false } : {}),
+        copiedKey: null,
+      });
+      break;
+    }
+    case 'set-specimen-year': {
+      const raw = target.dataset['year'];
+      const parsed = raw ? Number(raw) : null;
+      setState({ specimenYear: parsed && Number.isInteger(parsed) ? parsed : null, copiedKey: null });
+      break;
+    }
+    case 'toggle-specimen-lang': {
+      const lang = target.dataset['lang'];
+      if (!lang) return;
+      const existing = state.specimenLanguages ?? [];
+      const exists = existing.some((l) => l.toLowerCase() === lang.toLowerCase());
+      const next = exists
+        ? existing.filter((l) => l.toLowerCase() !== lang.toLowerCase())
+        : [...existing, lang];
+      setState({ specimenLanguages: next, copiedKey: null });
+      break;
+    }
+    case 'clear-specimen-langs': {
+      setState({ specimenLanguages: [], copiedKey: null });
+      break;
+    }
+    case 'toggle-specimen-org': {
+      const org = target.dataset['org']?.toLowerCase();
+      if (!org) return;
+      const existing = state.specimenOrgs ?? [];
+      const exists = existing.some((o) => o.toLowerCase() === org);
+      const next = exists
+        ? existing.filter((o) => o.toLowerCase() !== org)
+        : [...existing, org];
+      setState({ specimenOrgs: next, copiedKey: null });
+      break;
+    }
+    case 'clear-specimen-orgs': {
+      setState({ specimenOrgs: [], copiedKey: null });
+      break;
+    }
+    case 'toggle-specimen-featured-links': {
+      setState({
+        specimenWithFeaturedLinks: !state.specimenWithFeaturedLinks,
+        copiedKey: null,
+      });
+      break;
+    }
+    case 'toggle-specimen-pin': {
+      const ref = target.dataset['prRef'];
+      if (!ref) return;
+      const existing = state.specimenPinnedPrs ?? [];
+      const exists = existing.some((p) => p.toLowerCase() === ref.toLowerCase());
+      const next = exists
+        ? existing.filter((p) => p.toLowerCase() !== ref.toLowerCase())
+        : existing.length < 5
+          ? [...existing, ref]
+          : existing;
+      const currentFeat = state.specimenFeaturedPrs ?? (state.specimenTheme === 'portfolio' ? 3 : 0);
+      setState({
+        specimenPinnedPrs: next,
+        specimenFeaturedPrs: Math.max(currentFeat, next.length),
+        copiedKey: null,
+      });
+      break;
+    }
+    case 'reset-specimen-custom': {
+      setState({
+        specimenAccent: null,
+        specimenFeaturedPrs: undefined,
+        specimenPinnedPrs: [],
+        specimenYear: null,
+        specimenOrgs: [],
+        specimenLanguages: [],
+        specimenTitle: '',
+        specimenWithFeaturedLinks: false,
+        copiedKey: null,
+      });
+      break;
+    }
+    case 'open-theme-gallery': {
+      setState({
+        previewMode: 'external',
+        specimenZoomMode: null,
+        themeGalleryOpen: true,
+      });
+      break;
+    }
+    case 'close-theme-gallery': {
+      if (target.classList.contains('theme-gallery-backdrop') && event.target !== target) {
+        return;
+      }
+      setState({ themeGalleryOpen: false });
+      break;
+    }
+    case 'pick-gallery-theme': {
+      const themeName = target.dataset['themeName'] as ThemeName | undefined;
+      if (!themeName) return;
+      setState({
+        previewMode: 'external',
+        specimenTheme: themeName,
+        themeGalleryOpen: false,
+        copiedKey: null,
+      });
+      break;
+    }
+    case 'set-annual-year': {
+      const rawYear = Number(target.dataset['year']);
+      const nextYear = normalizeAnnualYear(rawYear);
+      if (nextYear === (state.annualYear ?? ANNUAL_RECEIPT_YEAR)) return;
+      annualRequest?.abort();
+      updateUrlParam('wrapped', String(nextYear));
+      const activeLogin =
+        state.annualData && !state.annualData.isSample
+          ? state.annualData.login
+          : state.previewLoginInput?.trim().replace(/^@/, '') || '';
+      if (activeLogin) {
+        void loadAnnualReceipt(activeLogin, nextYear);
+      } else {
+        setState({ annualYear: nextYear, annualLoading: false, annualError: null });
+      }
+      break;
+    }
     case 'open-specimen-zoom': {
       const zoomMode = target.dataset['zoomMode'] as ThemeMode | undefined;
       if (!zoomMode) return;
@@ -705,17 +872,27 @@ appRoot.addEventListener('click', (event) => {
     case 'set-preview-mode': {
       const nextMode = target.dataset['mode'] as PreviewMode | undefined;
       if (!nextMode || nextMode === (state.previewMode ?? 'external')) return;
-      updateUrlParam('wrapped', nextMode === 'annual' ? String(ANNUAL_RECEIPT_YEAR) : null);
-      setState({ previewMode: nextMode, specimenZoomMode: null });
+      annualRequest?.abort();
+      previewRequest?.abort();
+      const year = normalizeAnnualYear(state.annualYear ?? ANNUAL_RECEIPT_YEAR);
+      updateUrlParam('wrapped', nextMode === 'annual' ? String(year) : null);
+      setState({
+        previewMode: nextMode,
+        previewLoading: false,
+        annualLoading: false,
+        specimenZoomMode: null,
+        themeGalleryOpen: false,
+      });
       if (nextMode === 'annual' && window.innerWidth <= 960) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       if (
         nextMode === 'annual' &&
         state.previewData?.login &&
-        state.annualData?.login.toLowerCase() !== state.previewData.login.toLowerCase()
+        (state.annualData?.login.toLowerCase() !== state.previewData.login.toLowerCase() ||
+          state.annualData?.year !== year)
       ) {
-        void loadAnnualReceipt(state.previewData.login);
+        void loadAnnualReceipt(state.previewData.login, year);
       } else if (
         nextMode === 'external' &&
         state.annualData &&
@@ -728,12 +905,13 @@ appRoot.addEventListener('click', (event) => {
     }
     case 'switch-to-annual': {
       const login = target.dataset['login'] ?? state.previewData?.login;
-      updateUrlParam('wrapped', String(ANNUAL_RECEIPT_YEAR));
-      setState({ previewMode: 'annual', specimenZoomMode: null });
+      const year = normalizeAnnualYear(state.annualYear ?? ANNUAL_RECEIPT_YEAR);
+      updateUrlParam('wrapped', String(year));
+      setState({ previewMode: 'annual', specimenZoomMode: null, themeGalleryOpen: false });
       if (window.innerWidth <= 960) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-      if (login) void loadAnnualReceipt(login);
+      if (login) void loadAnnualReceipt(login, year);
       break;
     }
     case 'reset-preview': {
@@ -744,6 +922,10 @@ appRoot.addEventListener('click', (event) => {
         previewLoading: false,
         previewError: null,
         previewData: null,
+        specimenPinnedPrs: [],
+        specimenOrgs: [],
+        specimenLanguages: [],
+        specimenYear: null,
         specimenZoomMode: null,
       });
       break;
@@ -776,9 +958,9 @@ appRoot.addEventListener('click', (event) => {
       break;
     }
     case 'copy-annual-share': {
-      const login = state.annualData?.login;
-      if (login && !state.annualData?.isSample) {
-        void copyWithFeedback('annual-share', buildAnnualShareUrl(login));
+      const annual = state.annualData;
+      if (annual && !annual.isSample) {
+        void copyWithFeedback('annual-share', buildAnnualShareUrl(annual.login, annual.year));
       }
       break;
     }
@@ -912,8 +1094,12 @@ appRoot.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && state.specimenZoomMode) {
-    setState({ specimenZoomMode: null });
+  if (event.key === 'Escape') {
+    if (state.specimenZoomMode) {
+      setState({ specimenZoomMode: null });
+    } else if (state.themeGalleryOpen) {
+      setState({ themeGalleryOpen: false });
+    }
   }
 });
 
@@ -963,12 +1149,43 @@ appRoot.addEventListener('input', (event) => {
     state = { ...state, recordLimit: RECORD_PAGE_SIZE, recordQuery: el.value };
     const results = document.getElementById('record-results');
     if (results) results.innerHTML = renderRecordResults(state);
+  } else if (el.dataset['input'] === 'specimen-title') {
+    if ((event as InputEvent).isComposing) {
+      state = { ...state, specimenTitle: el.value };
+      return;
+    }
+    const caret = el.selectionStart;
+    setState({ specimenTitle: el.value, copiedKey: null });
+    const nextInput = appRoot.querySelector<HTMLInputElement>('input[data-input="specimen-title"]');
+    if (nextInput) {
+      nextInput.focus({ preventScroll: true });
+      if (caret !== null) nextInput.setSelectionRange(caret, caret);
+    }
+  }
+});
+
+appRoot.addEventListener('compositionend', (event) => {
+  const el = event.target as HTMLInputElement | null;
+  if (!el || el.dataset['input'] !== 'specimen-title') return;
+  const caret = el.selectionStart;
+  setState({ specimenTitle: el.value, copiedKey: null });
+  const nextInput = appRoot.querySelector<HTMLInputElement>('input[data-input="specimen-title"]');
+  if (nextInput) {
+    nextInput.focus({ preventScroll: true });
+    if (caret !== null) nextInput.setSelectionRange(caret, caret);
   }
 });
 
 appRoot.addEventListener('change', (event) => {
   const target = event.target as HTMLElement | null;
   if (target instanceof HTMLInputElement) {
+    if (target.dataset['input'] === 'specimen-accent-hex') {
+      const hex = target.value.trim().toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(hex)) {
+        setState({ specimenAccent: hex, copiedKey: null });
+      }
+      return;
+    }
     if (target.dataset['input'] === 'file-picker' && target.files?.[0]) {
       void loadFromFile(target.files[0]);
       target.value = '';

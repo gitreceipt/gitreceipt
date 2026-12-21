@@ -13,8 +13,10 @@ import { buildRawSnapshotUrls, isValidGitHubLogin } from './format.js';
 import { LivePreviewError } from './live-preview.js';
 
 export const ANNUAL_RECEIPT_YEAR = 2026;
+export const ANNUAL_SUPPORTED_YEARS = [2026, 2025, 2024, 2023] as const;
+export const MIN_ANNUAL_RECEIPT_YEAR = 2008;
 
-const ANNUAL_CACHE_PREFIX = `gitreceipt-annual-${ANNUAL_RECEIPT_YEAR}-v1:`;
+const ANNUAL_CACHE_PREFIX = 'gitreceipt-annual-v2:';
 const ANNUAL_CACHE_TTL_MS = 15 * 60 * 1000;
 
 const RECEIPT_WIDTH = 348;
@@ -61,6 +63,14 @@ export interface AnnualLanguageStat {
   readonly count: number;
 }
 
+export interface AnnualYearComparison {
+  readonly prevYear: number;
+  readonly prevCommitsCount: number | null;
+  readonly prevMergedPrsCount: number | null;
+  readonly prevExternalMergedPrsCount: number | null;
+  readonly prevActiveReposCount: number;
+}
+
 export interface AnnualReceiptData {
   readonly login: string;
   readonly year: number;
@@ -77,6 +87,7 @@ export interface AnnualReceiptData {
   readonly topLanguages: readonly AnnualLanguageStat[];
   readonly topRepos: readonly AnnualRepoItem[];
   readonly hasVerifiedSnapshot: boolean;
+  readonly comparison?: AnnualYearComparison | null | undefined;
   readonly isSample?: boolean;
 }
 
@@ -106,8 +117,49 @@ export const SAMPLE_ANNUAL_RECEIPT: AnnualReceiptData = {
     { fullName: 'octocat-demo/dotfiles', name: 'dotfiles', language: 'Shell', stars: 13, activeInYear: true },
   ],
   hasVerifiedSnapshot: false,
+  comparison: {
+    prevYear: 2025,
+    prevCommitsCount: 442,
+    prevMergedPrsCount: 16,
+    prevExternalMergedPrsCount: 7,
+    prevActiveReposCount: 7,
+  },
   isSample: true,
 };
+
+export function normalizeAnnualYear(year: number | null | undefined): number {
+  if (typeof year === 'number' && Number.isInteger(year) && year >= MIN_ANNUAL_RECEIPT_YEAR && year <= ANNUAL_RECEIPT_YEAR) {
+    return year;
+  }
+  return ANNUAL_RECEIPT_YEAR;
+}
+
+export function getSampleAnnualReceipt(year: number = ANNUAL_RECEIPT_YEAR): AnnualReceiptData {
+  const y = normalizeAnnualYear(year);
+  if (y === ANNUAL_RECEIPT_YEAR) return SAMPLE_ANNUAL_RECEIPT;
+  const offset = ANNUAL_RECEIPT_YEAR - y;
+  const commits = Math.max(120, 618 - offset * 145);
+  const prs = Math.max(5, 24 - offset * 6);
+  const extPrs = Math.max(2, 11 - offset * 3);
+  const activeRepos = Math.max(3, 9 - offset * 2);
+  return {
+    ...SAMPLE_ANNUAL_RECEIPT,
+    year: y,
+    scopeEndDate: `${y}-12-31`,
+    activeReposCount: activeRepos,
+    createdReposCount: Math.max(1, 5 - offset),
+    commitsCount: commits,
+    mergedPrsCount: prs,
+    externalMergedPrsCount: extPrs,
+    comparison: {
+      prevYear: y - 1,
+      prevCommitsCount: Math.max(80, commits - 96),
+      prevMergedPrsCount: Math.max(3, prs - 4),
+      prevExternalMergedPrsCount: Math.max(1, extPrs - 2),
+      prevActiveReposCount: Math.max(2, activeRepos - 1),
+    },
+  };
+}
 
 interface SearchRepoItem {
   readonly name?: unknown;
@@ -124,10 +176,10 @@ interface SearchIssueItem {
   readonly repository_url?: unknown;
 }
 
-function readAnnualCache(login: string): AnnualReceiptData | null {
+function readAnnualCache(login: string, year: number): AnnualReceiptData | null {
   try {
     if (typeof sessionStorage === 'undefined') return null;
-    const raw = sessionStorage.getItem(`${ANNUAL_CACHE_PREFIX}${login.toLowerCase()}`);
+    const raw = sessionStorage.getItem(`${ANNUAL_CACHE_PREFIX}${year}:${login.toLowerCase()}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { readonly data?: AnnualReceiptData; readonly cachedAt?: unknown };
     if (
@@ -143,11 +195,11 @@ function readAnnualCache(login: string): AnnualReceiptData | null {
   return null;
 }
 
-function writeAnnualCache(login: string, data: AnnualReceiptData): void {
+function writeAnnualCache(login: string, year: number, data: AnnualReceiptData): void {
   try {
     if (typeof sessionStorage === 'undefined') return;
     sessionStorage.setItem(
-      `${ANNUAL_CACHE_PREFIX}${login.toLowerCase()}`,
+      `${ANNUAL_CACHE_PREFIX}${year}:${login.toLowerCase()}`,
       JSON.stringify({ data, cachedAt: Date.now() }),
     );
   } catch {
@@ -192,15 +244,31 @@ function computeScopeEndDate(year: number, now: Date): string {
   return now.toISOString().slice(0, 10);
 }
 
+export interface FetchAnnualReceiptOptions {
+  readonly year?: number | undefined;
+  readonly fetchFn?: typeof fetch | undefined;
+  readonly signal?: AbortSignal | undefined;
+}
+
 /**
- * Fetches a contributor's public 2026 GitHub Year-in-Review summary using only
- * public GitHub Search API endpoints (per-minute Search bucket, zero backend, zero token).
+ * Fetches a contributor's public GitHub Year-in-Review summary for any supported year
+ * (plus non-fatal previous-year comparison counts) using only public GitHub Search API
+ * endpoints (per-minute Search bucket, zero backend, zero token).
  */
 export async function fetchAnnualReceipt(
   rawLogin: string,
-  fetchFn: typeof fetch = fetch,
-  signal?: AbortSignal,
+  fetchOrOptions: typeof fetch | FetchAnnualReceiptOptions = fetch,
+  signalArg?: AbortSignal,
 ): Promise<AnnualReceiptData> {
+  const opts: FetchAnnualReceiptOptions =
+    typeof fetchOrOptions === 'function'
+      ? { fetchFn: fetchOrOptions, signal: signalArg }
+      : fetchOrOptions;
+  const fetchFn = opts.fetchFn ?? fetch;
+  const signal = opts.signal ?? signalArg;
+  const year = normalizeAnnualYear(opts.year);
+  const prevYear = year - 1;
+
   const login = rawLogin.trim().replace(/^@/, '');
   if (!isValidGitHubLogin(login)) {
     throw new LivePreviewError(
@@ -212,11 +280,10 @@ export async function fetchAnnualReceipt(
 
   const useCache = fetchFn === fetch;
   if (useCache) {
-    const cached = readAnnualCache(login);
+    const cached = readAnnualCache(login, year);
     if (cached) return cached;
   }
 
-  const year = ANNUAL_RECEIPT_YEAR;
   const timeout = AbortSignal.timeout(15_000);
   const reqSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const headers = { Accept: 'application/vnd.github+json' };
@@ -224,19 +291,30 @@ export async function fetchAnnualReceipt(
   const reposUrl = `https://api.github.com/search/repositories?q=${encodeURIComponent(`user:${login}`)}&sort=updated&order=desc&per_page=100`;
   const prsUrl = `https://api.github.com/search/issues?q=${encodeURIComponent(`type:pr is:merged is:public author:${login} merged:${year}-01-01..${year}-12-31`)}&per_page=100`;
   const commitsUrl = `https://api.github.com/search/commits?q=${encodeURIComponent(`author:${login} committer-date:${year}-01-01..${year}-12-31`)}&per_page=1`;
+  const prevPrsUrl =
+    prevYear >= MIN_ANNUAL_RECEIPT_YEAR
+      ? `https://api.github.com/search/issues?q=${encodeURIComponent(`type:pr is:merged is:public author:${login} merged:${prevYear}-01-01..${prevYear}-12-31`)}&per_page=100`
+      : null;
+  const prevCommitsUrl =
+    prevYear >= MIN_ANNUAL_RECEIPT_YEAR
+      ? `https://api.github.com/search/commits?q=${encodeURIComponent(`author:${login} committer-date:${prevYear}-01-01..${prevYear}-12-31`)}&per_page=1`
+      : null;
 
-  const [reposRes, prsRes, commitsRes, hasVerifiedSnapshot] = await Promise.all([
-    fetchFn(reposUrl, { method: 'GET', headers, signal: reqSignal }).catch((err: unknown) => {
-      throw new LivePreviewError(
-        'NETWORK_ERROR',
-        login,
-        err instanceof Error ? err.message : String(err),
-      );
-    }),
-    fetchFn(prsUrl, { method: 'GET', headers, signal: reqSignal }).catch(() => null),
-    fetchFn(commitsUrl, { method: 'GET', headers, signal: reqSignal }).catch(() => null),
-    checkHasVerifiedSnapshot(login, fetchFn, signal),
-  ]);
+  const [reposRes, prsRes, commitsRes, prevPrsRes, prevCommitsRes, hasVerifiedSnapshot] =
+    await Promise.all([
+      fetchFn(reposUrl, { method: 'GET', headers, signal: reqSignal }).catch((err: unknown) => {
+        throw new LivePreviewError(
+          'NETWORK_ERROR',
+          login,
+          err instanceof Error ? err.message : String(err),
+        );
+      }),
+      fetchFn(prsUrl, { method: 'GET', headers, signal: reqSignal }).catch(() => null),
+      fetchFn(commitsUrl, { method: 'GET', headers, signal: reqSignal }).catch(() => null),
+      prevPrsUrl ? fetchFn(prevPrsUrl, { method: 'GET', headers, signal: reqSignal }).catch(() => null) : Promise.resolve(null),
+      prevCommitsUrl ? fetchFn(prevCommitsUrl, { method: 'GET', headers, signal: reqSignal }).catch(() => null) : Promise.resolve(null),
+      checkHasVerifiedSnapshot(login, fetchFn, signal),
+    ]);
 
   if (reposRes.status === 422) {
     throw new LivePreviewError('USER_NOT_FOUND', login, `GitHub user @${login} was not found.`);
@@ -274,6 +352,7 @@ export async function fetchAnnualReceipt(
       language: typeof r.language === 'string' && r.language.trim() ? r.language.trim() : null,
       createdInYear: isInYear(r.created_at, year),
       activeInYear: isInYear(r.pushed_at, year) || isInYear(r.created_at, year),
+      activeInPrevYear: isInYear(r.pushed_at, prevYear) || isInYear(r.created_at, prevYear),
       pushedAt: typeof r.pushed_at === 'string' ? r.pushed_at : '',
     }));
 
@@ -281,11 +360,13 @@ export async function fetchAnnualReceipt(
   const basisRepos = originalRepos.length > 0 ? originalRepos : parsedRepos;
 
   let activeReposCount = 0;
+  let prevActiveReposCount = 0;
   let createdReposCount = 0;
   let totalStars = 0;
   let totalForks = 0;
   for (const r of basisRepos) {
     if (r.activeInYear) activeReposCount += 1;
+    if (r.activeInPrevYear) prevActiveReposCount += 1;
     if (r.createdInYear) createdReposCount += 1;
     totalStars += r.stars;
     totalForks += r.forks;
@@ -349,7 +430,7 @@ export async function fetchAnnualReceipt(
     }
   }
 
-  // Optional public commits count in 2026
+  // Optional public commits count in target year
   let commitsCount: number | null = null;
   if (commitsRes && commitsRes.ok) {
     try {
@@ -361,6 +442,48 @@ export async function fetchAnnualReceipt(
       // Gracefully keep null on parse error
     }
   }
+
+  // Optional previous-year comparison metrics (strictly non-fatal)
+  let prevMergedPrsCount: number | null = null;
+  let prevExternalMergedPrsCount: number | null = null;
+  if (prevPrsRes && prevPrsRes.ok) {
+    try {
+      const prevPrsJson = (await prevPrsRes.json()) as { readonly total_count?: unknown; readonly items?: unknown };
+      const items = Array.isArray(prevPrsJson.items) ? (prevPrsJson.items as SearchIssueItem[]) : [];
+      prevMergedPrsCount =
+        typeof prevPrsJson.total_count === 'number' && prevPrsJson.total_count >= 0
+          ? Math.trunc(prevPrsJson.total_count)
+          : items.length;
+      prevExternalMergedPrsCount = items.filter((item) => {
+        const owner = extractOwner(item.repository_url);
+        return owner.length > 0 && owner !== loginLower;
+      }).length;
+    } catch {
+      // Non-fatal
+    }
+  }
+  let prevCommitsCount: number | null = null;
+  if (prevCommitsRes && prevCommitsRes.ok) {
+    try {
+      const prevCommitsJson = (await prevCommitsRes.json()) as { readonly total_count?: unknown };
+      if (typeof prevCommitsJson.total_count === 'number' && prevCommitsJson.total_count >= 0) {
+        prevCommitsCount = Math.trunc(prevCommitsJson.total_count);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+  const comparison: AnnualYearComparison | null =
+    prevYear >= MIN_ANNUAL_RECEIPT_YEAR &&
+    (prevCommitsCount !== null || prevMergedPrsCount !== null || prevActiveReposCount > 0)
+      ? {
+          prevYear,
+          prevCommitsCount,
+          prevMergedPrsCount,
+          prevExternalMergedPrsCount,
+          prevActiveReposCount,
+        }
+      : null;
 
   const now = new Date();
   const data: AnnualReceiptData = {
@@ -382,9 +505,10 @@ export async function fetchAnnualReceipt(
     topLanguages,
     topRepos,
     hasVerifiedSnapshot,
+    comparison,
   };
 
-  if (useCache) writeAnnualCache(login, data);
+  if (useCache) writeAnnualCache(login, year, data);
   return data;
 }
 

@@ -4,13 +4,21 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 
 import {
+  ACCENT_PRESETS,
   DATA_BRANCH_NAME,
   DEFAULT_THEME,
+  MAX_FEATURED_PRS,
   SUPPORTED_THEMES,
   WORKFLOW_FILENAME,
   WORKFLOW_PATH,
-  parseRepoIdList,
+  parseAccentColor,
   parseCardLocale,
+  parseCustomTitle,
+  parseLanguageFilterList,
+  parseOrgFilterList,
+  parsePinPrList,
+  parseRepoIdList,
+  parseYearFilter,
   type CardLocale,
   type ThemeName,
 } from '@gitreceipt/protocol';
@@ -49,6 +57,14 @@ interface ParsedInitOptions {
   readonly includeStatsOnly: boolean;
   readonly showStats: boolean;
   readonly includeOriginReceipt: boolean;
+  readonly year: number | null;
+  readonly orgs: readonly string[];
+  readonly languages: readonly string[];
+  readonly featuredPrs: number | undefined;
+  readonly pinPrs: readonly string[];
+  readonly accent: string | null;
+  readonly customTitle: string | null;
+  readonly withFeaturedLinks: boolean;
   readonly injectReadme: boolean;
   readonly readmeExplicit: boolean;
   readonly dependabot: boolean;
@@ -82,6 +98,14 @@ function formatInitHelp(): string {
     '      --no-stats-only             Disable stats-only metadata collection',
     '      --include-origin-receipt[=bool] Collect GitHub web-flow GPG commit receipts [default: true]',
     '      --no-origin-receipt         Disable GitHub web-flow GPG commit receipt collection',
+    '      --year <YYYY>               Filter card display to a single merge year (e.g. 2026)',
+    '      --org <logins>              Filter card display to specific GitHub orgs (e.g. vercel,rust-lang)',
+    '      --lang <languages>          Filter card display to specific languages (e.g. Rust,TypeScript)',
+    `      --featured <0-${String(MAX_FEATURED_PRS)}>            Show N highlighted merged PR titles on the card`,
+    '      --pin-prs <refs>            Comma-separated PRs to spotlight first (owner/repo#123)',
+    `      --accent <color>            Accent preset (${ACCENT_PRESETS.join('|')}) or #rrggbb hex`,
+    '      --title <text>              Custom card subtitle/tagline (max 48 chars)',
+    '      --with-featured-links       Add auto-synced collapsible <details> PR links below card in README.md',
     '      --no-readme                 Skip inserting/updating README.md card snippet',
     '      --overwrite-workflow        Replace a customized workflow with the requested settings',
     '      --dependabot                Create .github/dependabot.yml for weekly Action updates',
@@ -134,6 +158,14 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
   let includeStatsOnly = false;
   let showStats = false;
   let includeOriginReceipt = true;
+  let year: number | null = null;
+  let orgs: string[] = [];
+  let languages: string[] = [];
+  let featuredPrs: number | undefined;
+  let pinPrs: string[] = [];
+  let accent: string | null = null;
+  let customTitle: string | null = null;
+  let withFeaturedLinks = false;
   let injectReadme = true;
   let readmeExplicit = false;
   let overwriteWorkflow = false;
@@ -183,6 +215,10 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     }
     if (arg === '--no-origin-receipt') {
       includeOriginReceipt = false;
+      continue;
+    }
+    if (arg === '--with-featured-links') {
+      withFeaturedLinks = true;
       continue;
     }
 
@@ -274,6 +310,47 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
         includeOriginReceipt = readOptionalBooleanValue('--include-origin-receipt');
         break;
       }
+      case '--year': {
+        year = parseYearFilter(readRequiredValue('--year'));
+        break;
+      }
+      case '--org':
+      case '--orgs': {
+        const raw = inlineValue !== undefined ? inlineValue : readRequiredValue(flag);
+        orgs = parseOrgFilterList(raw);
+        break;
+      }
+      case '--lang':
+      case '--langs':
+      case '--languages': {
+        const raw = inlineValue !== undefined ? inlineValue : readRequiredValue(flag);
+        languages = parseLanguageFilterList(raw);
+        break;
+      }
+      case '--featured': {
+        const raw = readRequiredValue('--featured');
+        const parsed = parseStrictNonNegativeInt(raw, '--featured');
+        if (parsed > MAX_FEATURED_PRS) {
+          throw new Error(
+            `Invalid value for --featured: "${raw}" (must be between 0 and ${String(MAX_FEATURED_PRS)})`,
+          );
+        }
+        featuredPrs = parsed;
+        break;
+      }
+      case '--pin-prs': {
+        const raw = inlineValue !== undefined ? inlineValue : readRequiredValue('--pin-prs');
+        pinPrs = parsePinPrList(raw);
+        break;
+      }
+      case '--accent': {
+        accent = parseAccentColor(readRequiredValue('--accent'));
+        break;
+      }
+      case '--title': {
+        customTitle = parseCustomTitle(readRequiredValue('--title'));
+        break;
+      }
       case '--workflow-ref': {
         workflowRef = readRequiredValue('--workflow-ref').trim();
         break;
@@ -310,6 +387,14 @@ function parseInitArgs(argv: readonly string[]): ParsedInitOptions {
     includeStatsOnly,
     showStats,
     includeOriginReceipt,
+    year,
+    orgs,
+    languages,
+    featuredPrs,
+    pinPrs,
+    accent,
+    customTitle,
+    withFeaturedLinks,
     injectReadme,
     readmeExplicit,
     dependabot,
@@ -509,6 +594,15 @@ export async function runInitCommand(
       : (existingWorkflow !== null ? extractExistingCronMinute(existingWorkflow) : null) ??
         pickRandomCronMinute(deps.randomInt);
 
+  const effectiveFeaturedPrs =
+    options.featuredPrs !== undefined
+      ? options.featuredPrs
+      : options.pinPrs.length > 0
+        ? options.pinPrs.length
+        : selectedTheme === 'portfolio' || options.withFeaturedLinks
+          ? 3
+          : 0;
+
   let workflowYaml: string;
   try {
     workflowYaml = generateWorkflowYaml({
@@ -522,6 +616,16 @@ export async function runInitCommand(
       includeStatsOnly: options.includeStatsOnly,
       showStats: options.showStats,
       includeOriginReceipt: options.includeOriginReceipt,
+      ...(options.year !== null ? { year: options.year } : {}),
+      ...(options.orgs.length > 0 ? { orgs: options.orgs } : {}),
+      ...(options.languages.length > 0 ? { languages: options.languages } : {}),
+      ...(options.featuredPrs !== undefined || options.withFeaturedLinks
+        ? { featuredPrs: effectiveFeaturedPrs }
+        : {}),
+      ...(options.pinPrs.length > 0 ? { pinPrs: options.pinPrs } : {}),
+      ...(options.accent !== null ? { accent: options.accent } : {}),
+      ...(options.customTitle !== null ? { customTitle: options.customTitle } : {}),
+      ...(options.withFeaturedLinks ? { syncReadmeFeatured: true } : {}),
       ...(options.workflowRef !== undefined ? { workflowRef: options.workflowRef } : {}),
       cronMinute: effectiveCronMinute,
       ...(deps.randomInt !== undefined ? { randomInt: deps.randomInt } : {}),
@@ -561,6 +665,8 @@ export async function runInitCommand(
       username: repoRef.owner,
       locale: options.locale,
       repoName: repoRef.repo,
+      hasFeaturedPrs: effectiveFeaturedPrs > 0,
+      withFeaturedLinks: options.withFeaturedLinks,
     });
 
     let upserted;

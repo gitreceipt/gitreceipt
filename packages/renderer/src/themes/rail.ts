@@ -237,6 +237,34 @@ function renderRail(ctx: PreparedRenderContext): string {
 
   let footerBaselineY = bottomRuleY + 16;
 
+  // Optional Featured PRs strip
+  if (ctx.featuredPrs.length > 0) {
+    const accent = ctx.accent?.ink ?? p.ink;
+    parts.push(
+      `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9" font-weight="700" letter-spacing="0.9" fill="${accent}">${escapeXml(labels.featured.heading)}</text>`,
+    );
+    footerBaselineY += 16;
+    for (const pr of ctx.featuredPrs) {
+      const refStr = `${formatSafeText(pr.repoFullName, 26)} #${String(pr.prNumber)}`;
+      const titleStr = formatSafeText(pr.title, 52);
+      const deltaStr = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">${refStr}</text>`,
+      );
+      parts.push(
+        `<text x="240" y="${footerBaselineY}" font-family="${SYSTEM_SANS}" font-size="11" fill="${p.secondary}">${titleStr}</text>`,
+      );
+      parts.push(
+        `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(deltaStr)}</text>`,
+      );
+      footerBaselineY += 19;
+    }
+    parts.push(
+      `<line x1="0" y1="${footerBaselineY - 6}" x2="${RAIL_WIDTH}" y2="${footerBaselineY - 6}" stroke="${p.divider}" stroke-width="0.75"/>`,
+    );
+    footerBaselineY += 10;
+  }
+
   if (ctx.appliedFilters.disclosureText !== null) {
     const prefix = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
@@ -262,11 +290,16 @@ function renderRail(ctx: PreparedRenderContext): string {
         : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
 
+  const footerLeftLabel = ctx.customTitle
+    ? formatSafeText(ctx.customTitle, 44)
+    : labels.rail.footer;
+  const ruleColor = ctx.accent?.ink ?? p.topRule;
+
   parts.push(
-    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${labels.rail.footer}</text>`,
+    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${footerLeftLabel}</text>`,
   );
   parts.push(
-    `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(footerRight)}</text>`,
+    `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${ctx.accent?.ink ?? p.secondary}">${escapeXml(footerRight)}</text>`,
   );
 
   const totalHeight = footerBaselineY + 15;
@@ -276,9 +309,9 @@ function renderRail(ctx: PreparedRenderContext): string {
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<rect x="0" y="0" width="${RAIL_WIDTH}" height="${totalHeight}" fill="${p.canvas}"/>`,
-    `<line x1="0" y1="1" x2="${RAIL_WIDTH}" y2="1" stroke="${p.topRule}" stroke-width="1.5"/>`,
+    `<line x1="0" y1="1" x2="${RAIL_WIDTH}" y2="1" stroke="${ruleColor}" stroke-width="1.5"/>`,
     ...parts,
-    `<line x1="0" y1="${totalHeight - 1}" x2="${RAIL_WIDTH}" y2="${totalHeight - 1}" stroke="${p.topRule}" stroke-width="1.5"/>`,
+    `<line x1="0" y1="${totalHeight - 1}" x2="${RAIL_WIDTH}" y2="${totalHeight - 1}" stroke="${ruleColor}" stroke-width="1.5"/>`,
     `</svg>`,
   ].join('');
 }
@@ -286,5 +319,13 @@ function renderRail(ctx: PreparedRenderContext): string {
 export const RAIL_THEME: ThemeDefinition = {
   name: 'rail',
   width: RAIL_WIDTH,
+  layout: 'wide',
+  author: 'gitreceipt',
+  description: {
+    en: 'Swiss minimalist two-column architectural rail with clean hairline rules',
+    'zh-CN': '极简瑞士分栏风：大数字总览与细线排版',
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderRail,
 };

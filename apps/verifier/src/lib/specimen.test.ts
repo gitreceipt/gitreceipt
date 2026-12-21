@@ -12,10 +12,10 @@ import {
 } from './quickstart.js';
 import { getAllSpecimenThemes, renderLiveThemeSpecimen } from './specimen.js';
 
-describe('live @gitreceipt/renderer 4-theme specimen & llms.txt', () => {
-  it('renders safe light and dark SVGs across all 4 themes with confirmed BTC anchor and GPG receipts', () => {
+describe('live @gitreceipt/renderer 6-theme specimen & llms.txt', () => {
+  it('renders safe light and dark SVGs across all 6 themes with confirmed OTS anchor and GPG receipts', () => {
     const themes = getAllSpecimenThemes();
-    expect(themes).toEqual(['receipt', 'github', 'emission', 'rail']);
+    expect(themes).toEqual(['receipt', 'portfolio', 'stamp', 'github', 'emission', 'rail']);
 
     for (const theme of themes) {
       const out = renderLiveThemeSpecimen(theme);
@@ -44,7 +44,7 @@ describe('live @gitreceipt/renderer 4-theme specimen & llms.txt', () => {
   });
 
   it('keeps CLI quickstart, AI Agent prompt, and public/llms.txt aligned with pinned Document-SHA256', () => {
-    expect(CLI_QUICKSTART_COMMANDS).toContain('npx @gitreceipt/cli@0.2.3 init');
+    expect(CLI_QUICKSTART_COMMANDS).toContain('npx @gitreceipt/cli@0.3.0 init');
     expect(AI_AGENT_PROMPT).toContain(LLMS_INSTALL_RAW_URL);
     expect(AI_AGENT_PROMPT).toContain('--theme=receipt');
 

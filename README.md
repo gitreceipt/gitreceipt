@@ -37,10 +37,10 @@ Paste this into your AI coding assistant inside your `<login>/<login>` profile r
 Set up GitReceipt in this GitHub profile repository using the official guide:
 https://raw.githubusercontent.com/gitreceipt/gitreceipt/main/docs/llms-install.md
 
-Follow the steps and safety rules in the guide, then run `npx @gitreceipt/cli@0.2.3 doctor` after pushing.
+Help me pick from the 6 themes & customization presets in the guide first (or default to `--theme=receipt`), follow all safety rules, and run `npx @gitreceipt/cli@0.3.0 doctor` after pushing.
 ```
 
-All setup steps, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `602c077b9d43e89ccc69cff17544c811259618428dc05a87528c8a9652bdc2b9`).
+All setup steps, theme templates, minimal permissions (`contents: write`, `id-token: write`), and safety guardrails live in [docs/llms-install.md](docs/llms-install.md) (`Document-SHA256`: `03d39e537ad5702caef0d52564e51578dea976509525d907fa1dc3ec1011ec6b`).
 
 </details>
 
@@ -51,7 +51,7 @@ All setup steps, minimal permissions (`contents: write`, `id-token: write`), and
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.3 init
+npx @gitreceipt/cli@0.3.0 init
 git add .github/workflows/gitreceipt.yml README.md
 git commit -m "chore: configure GitReceipt"
 git push
@@ -61,12 +61,12 @@ Pushing triggers the first sync automatically and writes generated cards to the 
 
 | Command | Purpose |
 |---|---|
-| `npx @gitreceipt/cli@0.2.3 init` | Write `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (`--yes`, `--theme=receipt\|github\|emission\|rail`, `--locale=zh-CN`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
-| `npx @gitreceipt/cli@0.2.3 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, and OTS status (`--offline`). |
-| `npx @gitreceipt/cli@0.2.3 verify <target>` | Verify a GitHub `<login>`, local directory, `snapshot-bundle.json`, or single-record export (`--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
-| `npx @gitreceipt/cli@0.2.3 export <recordId> --out proof.json` | Export a self-contained single-record offline proof JSON. |
-| `npx @gitreceipt/cli@0.2.3 archive` | Download and verify `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`). |
-| `npx @gitreceipt/cli@0.2.3 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a tombstone (run in a checkout of `gitreceipt-data` or pass `--dir <path>`; historical Git commits remain unless rewritten). |
+| `npx @gitreceipt/cli@0.3.0 init` | Write `.github/workflows/gitreceipt.yml` and insert the `<!-- GITRECEIPT:START/END -->` card block into `README.md` (`--yes`, `--theme=receipt\|portfolio\|stamp\|github\|emission\|rail`, `--locale=zh-CN`, `--accent=<color>`, `--featured=0-5`, `--pin-prs=<refs>`, `--with-featured-links`, `--year=YYYY`, `--org=<orgs>`, `--lang=<langs>`, `--title="..."`, `--include-stats-only`, `--no-origin-receipt`, `--dependabot`). |
+| `npx @gitreceipt/cli@0.3.0 doctor` | Check workflow permissions, collector SHA pin, `gitreceipt-data` branch, freshness, and OTS status (`--offline`). |
+| `npx @gitreceipt/cli@0.3.0 verify <target>` | Verify a GitHub `<login>`, local directory, `snapshot-bundle.json`, or single-record export (`--offline`, `--diff <file>`, `--pin-head <file>`, `--json`). |
+| `npx @gitreceipt/cli@0.3.0 export <recordId> --out proof.json` | Export a self-contained single-record offline proof JSON. |
+| `npx @gitreceipt/cli@0.3.0 archive` | Download and verify `.diff` files locally outside GitHub (`~/.gitreceipt/archive/<userId>/`). |
+| `npx @gitreceipt/cli@0.3.0 retract <recordId> --reason=privacy` | Remove a record from the active ledger and write a tombstone (run in a checkout of `gitreceipt-data` or pass `--dir <path>`; historical Git commits remain unless rewritten). |
 
 </details>
 
@@ -129,14 +129,14 @@ jobs:
 
 Older collector releases remain verifiable while active in the policy, so existing cards keep working until you upgrade. When a new version ships, update your `<login>/<login>` repository in any of three ways:
 
-- **Automatic via Dependabot (recommended):** Pass `--dependabot` during `init` (or add a `github-actions` rule in `.github/dependabot.yml`). Because `.github/workflows/gitreceipt.yml` preserves the `# v0.2.3` version comment beside the pinned commit SHA, Dependabot opens upgrade PRs automatically.
+- **Automatic via Dependabot (recommended):** Pass `--dependabot` during `init` (or add a `github-actions` rule in `.github/dependabot.yml`). Because `.github/workflows/gitreceipt.yml` preserves the `# v0.3.0` version comment beside the pinned commit SHA, Dependabot opens upgrade PRs automatically.
 - **Via CLI (idempotent):** Re-run the newer CLI inside `<login>/<login>` (include `--overwrite-workflow` plus your options if customized; your schedule minute and `gitreceipt-data` ledger stay intact):
 
 ```bash
 cd <login>/<login>
-npx @gitreceipt/cli@0.2.3 init --overwrite-workflow
+npx @gitreceipt/cli@0.3.0 init --overwrite-workflow
 git add .github/workflows/gitreceipt.yml README.md
-git commit -m "chore: upgrade GitReceipt to v0.2.3"
+git commit -m "chore: upgrade GitReceipt to v0.3.0"
 git push
 ```
 
@@ -148,7 +148,28 @@ git push
 
 ## Themes
 
-All four themes ship paired light & dark static SVGs in English (`en`) and Simplified Chinese (`zh-CN`), defaulting to the `receipt` card shown above. [Preview in Chinese](./README.zh-CN.md#四套主题).
+All **six themes** ship paired light & dark static SVGs in English (`en`) and Simplified Chinese (`zh-CN`), with custom accent colors (`--accent`), featured & pinned PR spotlights (`--featured` / `--pin-prs` / `--with-featured-links`), and year/org/language slices (`--year`, `--org`, `--lang`). Defaults to the `receipt` card shown above. [Preview in Chinese](./README.zh-CN.md#六套主题) · [Live Card Studio & Theme Gallery](https://gitreceipt.org/) · [Contribute a Theme PR](docs/THEMES.md).
+
+### `portfolio`
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/portfolio-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/portfolio-light.svg" />
+  <img alt="GitReceipt portfolio theme preview" src="docs/assets/previews/portfolio-light.svg" />
+</picture>
+
+### `stamp`
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/previews/stamp-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/stamp-light.svg" />
+  <img alt="GitReceipt stamp theme preview" src="docs/assets/previews/stamp-light.svg" />
+</picture>
+
+<details>
+<summary><strong>More themes</strong> (<code>github</code> · <code>emission</code> · <code>rail</code>)</summary>
+
+<br />
 
 ### `github`
 
@@ -157,11 +178,6 @@ All four themes ship paired light & dark static SVGs in English (`en`) and Simpl
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/previews/github-light.svg" />
   <img alt="GitReceipt github theme preview" src="docs/assets/previews/github-light.svg" />
 </picture>
-
-<details>
-<summary><strong>More themes</strong> (<code>emission</code> · <code>rail</code>)</summary>
-
-<br />
 
 ### `emission`
 
@@ -213,6 +229,7 @@ Every card is backed by a public signed snapshot. Click any card to inspect and 
 - Open Protocol Specification (`v0.2 Full-Proof`): [docs/protocol-v0.2.md](docs/protocol-v0.2.md)
 - Open Protocol Specification (`v0.1-lite` Core): [docs/protocol-v0.1.md](docs/protocol-v0.1.md)
 - Design System Specification: [DESIGN.md](DESIGN.md)
+- Community Theme & Art PR Guide: [docs/THEMES.md](docs/THEMES.md)
 - AI Agent Setup Protocol: [docs/llms-install.md](docs/llms-install.md)
 
 ### Workspace Layout

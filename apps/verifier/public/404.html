@@ -14,12 +14,16 @@
         var params = new URLSearchParams(window.location.search);
         var loginRe = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/i;
 
-        // Support clean shortlinks: /2026, /2026/<login>, /wrapped, /wrapped/<login>
-        var m = /^\/(?:2026|wrapped)(?:\/([^/]+))?$/i.exec(path);
+        // Support clean shortlinks: /2026, /2025, /2024/<login>, /wrapped, /wrapped/<login>
+        var m = /^\/((?:20(?:0[89]|1\d|2[0-6]))|wrapped)(?:\/([^/]+))?$/i.exec(path);
         if (m) {
-          params.set('wrapped', '2026');
-          if (m[1] && loginRe.test(m[1])) {
-            params.set('preview', m[1]);
+          if (m[2] && !loginRe.test(m[2])) {
+            return;
+          }
+          var yearToken = m[1].toLowerCase() === 'wrapped' ? '2026' : m[1];
+          params.set('wrapped', yearToken);
+          if (m[2]) {
+            params.set('preview', m[2]);
           }
           if (!params.has('lang') && isZh) {
             params.set('lang', 'zh');

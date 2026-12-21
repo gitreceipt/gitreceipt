@@ -216,7 +216,10 @@ function parseRepoMetaBody(
       typeof body.stargazers_count === 'number' && body.stargazers_count >= 0
         ? Math.trunc(body.stargazers_count)
         : 0,
-    primaryLanguage: typeof body.language === 'string' && body.language.trim() ? body.language : null,
+    primaryLanguage:
+      typeof body.language === 'string' && /^[A-Za-z0-9+#._ -]{1,40}$/.test(body.language.trim())
+        ? body.language.trim()
+        : null,
     archived: body.archived === true,
     createdAt: normalizeIsoTimestamp(body.created_at, '2020-01-01T00:00:00.000Z'),
     isFork: body.fork === true,
@@ -581,19 +584,33 @@ export async function fetchLivePreview(
   return data;
 }
 
+import type { CardCustomOptions } from './specimen.js';
+
 const previewRenderCache = new WeakMap<LivePreviewData, Map<string, RenderCardOutput>>();
 
 export function renderLivePreviewCards(
   preview: LivePreviewData,
   theme: ThemeName,
   locale: CardLocale = 'en',
+  custom?: CardCustomOptions,
 ): RenderCardOutput {
   let byKey = previewRenderCache.get(preview);
   if (!byKey) {
     byKey = new Map();
     previewRenderCache.set(preview, byKey);
   }
-  const key = `${theme}:${locale}`;
+  const customSig = custom
+    ? [
+        custom.accent ?? '',
+        custom.featuredPrs !== undefined ? String(custom.featuredPrs) : '',
+        custom.pinnedPrs?.join(',') ?? '',
+        custom.year !== null && custom.year !== undefined ? String(custom.year) : '',
+        custom.orgs?.join(',') ?? '',
+        custom.languages?.join(',') ?? '',
+        custom.customTitle ?? '',
+      ].join('|')
+    : '';
+  const key = `${theme}:${locale}:${customSig}`;
   const cached = byKey.get(key);
   if (cached) return cached;
 
@@ -603,6 +620,13 @@ export function renderLivePreviewCards(
     theme,
     locale,
     preview: true,
+    ...(custom?.accent !== undefined ? { accent: custom.accent } : {}),
+    ...(custom?.featuredPrs !== undefined ? { featuredPrs: custom.featuredPrs } : {}),
+    ...(custom?.pinnedPrs !== undefined ? { pinnedPrs: custom.pinnedPrs } : {}),
+    ...(custom?.year !== undefined ? { year: custom.year } : {}),
+    ...(custom?.orgs !== undefined ? { orgs: custom.orgs } : {}),
+    ...(custom?.languages !== undefined ? { languages: custom.languages } : {}),
+    ...(custom?.customTitle !== undefined ? { customTitle: custom.customTitle } : {}),
   });
 
   const lightCheck = validateSvgSafety(rendered.lightSvg);
@@ -611,6 +635,9 @@ export function renderLivePreviewCards(
     throw new Error(`Unsafe SVG generated for preview theme "${theme}"`);
   }
 
+  if (byKey.size > 48) {
+    byKey.clear();
+  }
   byKey.set(key, rendered);
   return rendered;
 }

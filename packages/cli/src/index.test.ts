@@ -20,7 +20,7 @@ describe('gitreceipt CLI router', () => {
     expect(result.stdout).toContain('export');
     expect(result.stdout).toContain('archive');
     expect(result.stdout).toContain('retract');
-    expect(result.stdout).toContain('receipt, github, emission, rail');
+    expect(result.stdout).toContain('receipt, portfolio, stamp, github, emission, rail');
     expect(result.stdout).toContain('(default: receipt)');
   });
 

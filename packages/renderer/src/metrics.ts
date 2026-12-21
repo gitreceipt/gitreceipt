@@ -6,8 +6,10 @@ import type {
   UpstreamStatus,
 } from '@gitreceipt/protocol';
 
+import { sanitizeText } from './escape.js';
 import type {
   AppliedFilterResult,
+  FeaturedPrItem,
   FilterCriteria,
   RepoAggregate,
   RepoHealthSummary,
@@ -41,7 +43,22 @@ export function applyDisplayFilters(
 
   let excludedByMinStars = false;
   let excludedBySelfMerged = false;
+  let excludedByYear = false;
+  let excludedByOrg = false;
+  let excludedByLanguage = false;
   const hiddenBlacklistedRepos = new Set<number>();
+  const yearPrefix =
+    filters.year !== null && filters.year !== undefined && Number.isFinite(filters.year)
+      ? `${String(Math.trunc(filters.year))}-`
+      : null;
+  const orgList = (filters.orgs ?? [])
+    .map((o) => o.trim().replace(/^@/, '').toLowerCase())
+    .filter((o) => o.length > 0);
+  const orgSet = new Set<string>(orgList);
+  const languageDisplayList = (filters.languages ?? [])
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  const languageSet = new Set<string>(languageDisplayList.map((l) => l.toLowerCase()));
 
   const filteredEntries: ProofIndexEntry[] = [];
 
@@ -49,6 +66,11 @@ export function applyDisplayFilters(
     const failsStars = filters.minStars > 0 && entry.starsAtCapture < filters.minStars;
     const failsSelfMerged = filters.excludeSelfMerged && entry.selfMerged;
     const failsBlacklist = blacklist.has(entry.repoId);
+    const failsYear = yearPrefix !== null && !entry.mergedAt.startsWith(yearPrefix);
+    const repoOwner = (entry.repoFullName.split('/')[0] ?? '').toLowerCase();
+    const failsOrg = orgSet.size > 0 && !orgSet.has(repoOwner);
+    const entryLang = (entry.primaryLanguage ?? '').trim().toLowerCase();
+    const failsLanguage = languageSet.size > 0 && !languageSet.has(entryLang);
 
     if (failsStars) {
       excludedByMinStars = true;
@@ -59,8 +81,17 @@ export function applyDisplayFilters(
     if (failsBlacklist) {
       hiddenBlacklistedRepos.add(entry.repoId);
     }
+    if (failsYear) {
+      excludedByYear = true;
+    }
+    if (failsOrg) {
+      excludedByOrg = true;
+    }
+    if (failsLanguage) {
+      excludedByLanguage = true;
+    }
 
-    if (!failsStars && !failsSelfMerged && !failsBlacklist) {
+    if (!failsStars && !failsSelfMerged && !failsBlacklist && !failsYear && !failsOrg && !failsLanguage) {
       filteredEntries.push(entry);
     }
   }
@@ -69,6 +100,21 @@ export function applyDisplayFilters(
   const disclosureParts: string[] = [];
 
   if (shownCount < activeTotal) {
+    if (excludedByYear && filters.year !== null && filters.year !== undefined) {
+      const y = String(Math.trunc(filters.year));
+      disclosureParts.push(zh ? `仅 ${y} 年` : `year ${y}`);
+    }
+    if (excludedByOrg && orgList.length > 0) {
+      const shownOrgs = orgList.length <= 3 ? orgList.join(', ') : `${orgList.slice(0, 2).join(', ')} +${String(orgList.length - 2)}`;
+      disclosureParts.push(zh ? `仅组织: ${shownOrgs}` : `org: ${shownOrgs}`);
+    }
+    if (excludedByLanguage && languageDisplayList.length > 0) {
+      const shownLangs =
+        languageDisplayList.length <= 3
+          ? languageDisplayList.join(', ')
+          : `${languageDisplayList.slice(0, 2).join(', ')} +${String(languageDisplayList.length - 2)}`;
+      disclosureParts.push(zh ? `仅语言: ${shownLangs}` : `lang: ${shownLangs}`);
+    }
     if (excludedByMinStars) {
       disclosureParts.push(`${zh ? '星标' : 'stars'} ≥ ${formatInt(filters.minStars)}`);
     }
@@ -366,4 +412,191 @@ export function formatDurationHours(hours: number | null, locale: CardLocale = '
   const days = hours / 24;
   const rounded = Math.round(days * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}${zh ? ' 天' : 'd'}`;
+}
+
+function toFeaturedPrItem(entry: ProofIndexEntry, pinned: boolean): FeaturedPrItem {
+  const mergedDate = extractSyncDate(entry.mergedAt);
+  const mergedMonth = /^\d{4}-\d{2}/.exec(mergedDate)?.[0] ?? mergedDate;
+  return {
+    recordId: entry.recordId,
+    repoFullName: entry.repoFullName,
+    prNumber: entry.prNumber,
+    title: entry.title,
+    stars: entry.starsAtCapture,
+    primaryLanguage: entry.primaryLanguage,
+    additions: entry.additions,
+    deletions: entry.deletions,
+    mergedDate,
+    mergedMonth,
+    upstreamStatus: entry.upstreamStatus,
+    hasWebFlowReceipt: entry.hasWebFlowReceipt,
+    pinned,
+    url: `https://github.com/${entry.repoFullName}/pull/${String(entry.prNumber)}`,
+  };
+}
+
+function scoreFeaturedCandidate(entry: ProofIndexEntry): number {
+  const starsScore = Math.log10(Math.max(10, entry.starsAtCapture + 10)) * 22;
+  const changedLines = Math.max(0, entry.additions) + Math.max(0, entry.deletions);
+  const deltaScore = Math.min(24, Math.log2(changedLines + 1) * 3.5);
+  const titleLower = entry.title.trim().toLowerCase();
+  const substantiveBonus = /^(feat|fix|perf|refactor|sec|security|crypto|core)\b/.test(titleLower)
+    ? 6
+    : /^(docs|typo|chore)\b/.test(titleLower)
+      ? -4
+      : 0;
+  const aliveBonus = entry.upstreamStatus === 'alive' ? 4 : 0;
+  const receiptBonus = entry.hasWebFlowReceipt ? 2 : 0;
+  return starsScore + deltaScore + substantiveBonus + aliveBonus + receiptBonus;
+}
+
+/**
+ * Deterministically pick standout merged PRs from verified filtered entries.
+ * - Explicitly pinned `owner/repo#number` entries appear first (only if present in `entries`).
+ * - Remaining slots are auto-selected by impact score while preferring distinct repositories.
+ */
+export function selectFeaturedPrs(
+  entries: readonly ProofIndexEntry[],
+  count: number,
+  pinnedPrs: readonly string[] = [],
+): readonly FeaturedPrItem[] {
+  const limit = Math.max(0, Math.min(5, Math.floor(count)));
+  if (limit === 0 || entries.length === 0) {
+    return [];
+  }
+
+  const byRef = new Map<string, ProofIndexEntry>();
+  for (const entry of entries) {
+    byRef.set(`${entry.repoFullName.toLowerCase()}#${String(entry.prNumber)}`, entry);
+  }
+
+  const chosen: FeaturedPrItem[] = [];
+  const usedIds = new Set<string>();
+  const usedRepoIds = new Set<number>();
+
+  for (const pin of pinnedPrs) {
+    if (chosen.length >= limit) break;
+    const matched = byRef.get(pin.trim().toLowerCase());
+    if (matched !== undefined && !usedIds.has(matched.recordId)) {
+      chosen.push(toFeaturedPrItem(matched, true));
+      usedIds.add(matched.recordId);
+      usedRepoIds.add(matched.repoId);
+    }
+  }
+
+  if (chosen.length >= limit) {
+    return chosen;
+  }
+
+  const scored = entries
+    .filter((entry) => !usedIds.has(entry.recordId))
+    .map((entry) => ({ entry, score: scoreFeaturedCandidate(entry) }))
+    .sort((a, b) => {
+      if (Math.abs(b.score - a.score) > 1e-6) {
+        return b.score - a.score;
+      }
+      if (b.entry.mergedAt !== a.entry.mergedAt) {
+        return compareCodeUnits(b.entry.mergedAt, a.entry.mergedAt);
+      }
+      return compareCodeUnits(a.entry.recordId, b.entry.recordId);
+    });
+
+  // Pass 1: maximize repository diversity
+  for (const item of scored) {
+    if (chosen.length >= limit) break;
+    if (!usedRepoIds.has(item.entry.repoId)) {
+      chosen.push(toFeaturedPrItem(item.entry, false));
+      usedIds.add(item.entry.recordId);
+      usedRepoIds.add(item.entry.repoId);
+    }
+  }
+
+  // Pass 2: fill any remaining slots if contributor has fewer unique repos than limit
+  for (const item of scored) {
+    if (chosen.length >= limit) break;
+    if (!usedIds.has(item.entry.recordId)) {
+      chosen.push(toFeaturedPrItem(item.entry, false));
+      usedIds.add(item.entry.recordId);
+    }
+  }
+
+  return chosen;
+}
+
+const SAFE_GITHUB_PR_URL_REGEX =
+  /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[1-9]\d*$/;
+
+function sanitizeMarkdownInline(raw: string): string {
+  return sanitizeText(raw)
+    .replaceAll('\\', '\\\\')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('[', '\\[')
+    .replaceAll(']', '\\]')
+    .replaceAll('(', '\\(')
+    .replaceAll(')', '\\)')
+    .replaceAll('|', '\\|')
+    .replaceAll('*', '\\*')
+    .replaceAll('_', '\\_')
+    .replaceAll('~', '\\~')
+    .replaceAll('`', "'");
+}
+
+function buildFeaturedPrMarkdownItems(featured: readonly FeaturedPrItem[]): readonly string[] {
+  const items: string[] = [];
+  for (const pr of featured) {
+    if (!SAFE_GITHUB_PR_URL_REGEX.test(pr.url)) continue;
+    const cleanTitle = sanitizeMarkdownInline(pr.title);
+    const safeRepo = sanitizeMarkdownInline(pr.repoFullName);
+    const stars = formatCompactCount(pr.stars);
+    const delta = `+${formatInt(pr.additions)} / -${formatInt(pr.deletions)}`;
+    items.push(
+      `- **[${safeRepo}#${String(pr.prNumber)}](${pr.url})** — ${cleanTitle} (\`★ ${stars}\` · \`${delta}\` · ${pr.mergedMonth})`,
+    );
+  }
+  return items;
+}
+
+/**
+ * Format featured merged PRs as clean, clickable Markdown links (usable right beneath
+ * a GitReceipt profile card in README.md or published to `cards/featured-prs.md`).
+ */
+export function formatFeaturedPrsMarkdown(
+  featured: readonly FeaturedPrItem[],
+  locale: CardLocale = 'en',
+): string {
+  const items = buildFeaturedPrMarkdownItems(featured);
+  if (items.length === 0) {
+    return '';
+  }
+  const zh = locale === 'zh-CN';
+  const heading = zh ? '### 代表性外部开源 PR' : '### Featured External PRs';
+  return [heading, '', ...items, ''].join('\n');
+}
+
+/**
+ * Format featured merged PRs inside a GitHub-safe collapsible `<details>` block
+ * for embedding between `<!-- GITRECEIPT:FEATURED:START -->` and `<!-- GITRECEIPT:FEATURED:END -->`.
+ */
+export function formatFeaturedPrsCollapsibleBlock(
+  featured: readonly FeaturedPrItem[],
+  locale: CardLocale = 'en',
+): string {
+  const items = buildFeaturedPrMarkdownItems(featured);
+  if (items.length === 0) {
+    return '';
+  }
+  const zh = locale === 'zh-CN';
+  const summary = zh
+    ? `代表性外部开源 PR（${String(items.length)} 条，点击展开直达原 PR）`
+    : `Featured external PRs (${String(items.length)} — click to open directly on GitHub)`;
+  return [
+    '<details>',
+    `<summary>${summary}</summary>`,
+    '',
+    ...items,
+    '',
+    '</details>',
+  ].join('\n');
 }

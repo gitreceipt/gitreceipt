@@ -16,6 +16,6 @@ describe('@gitreceipt/protocol bootstrap', () => {
     expect(DATA_BRANCH_NAME).toBe('gitreceipt-data');
     expect(SCHEMA_URIS.envelope).toContain('/v0.1');
     expect(DEFAULT_THEME).toBe('receipt');
-    expect(SUPPORTED_THEMES).toEqual(['receipt', 'github', 'emission', 'rail']);
+    expect(SUPPORTED_THEMES).toEqual(['receipt', 'portfolio', 'stamp', 'github', 'emission', 'rail']);
   });
 });

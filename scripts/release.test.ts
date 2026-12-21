@@ -697,7 +697,7 @@ describe('.github/workflows/release.yml & docs/protocol-v0.1.md compliance', () 
     expect(english).toContain('**English** · [简体中文](./README.zh-CN.md)');
     expect(chinese).toContain('[English](./README.md) · **简体中文**');
     expect(chinese).not.toMatch(/previews\/\w+-(light|dark)\.svg/);
-    for (const theme of ['receipt', 'github', 'rail', 'emission']) {
+    for (const theme of ['receipt', 'portfolio', 'stamp', 'github', 'rail', 'emission']) {
       for (const mode of ['light', 'dark']) {
         const asset = `docs/assets/previews/${theme}-${mode}.zh-CN.svg`;
         expect(chinese).toContain(asset);

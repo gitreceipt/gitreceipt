@@ -14,6 +14,7 @@ import {
   loadCollectorConfig,
   runMain,
 } from './index.js';
+import { replaceReadmeFeaturedBlock } from './pipeline.js';
 
 describe('collector metadata & config', () => {
   it('exports @gitreceipt/collector metadata bound to gitreceipt-data and decouples library exports from CLI auto-execution', async () => {
@@ -94,6 +95,14 @@ describe('collector metadata & config', () => {
       includeStatsOnly: false,
       showStats: false,
       includeOriginReceipt: true,
+      year: null,
+      orgs: [],
+      languages: [],
+      featuredPrs: 0,
+      pinPrs: [],
+      accent: null,
+      customTitle: null,
+      syncReadmeFeatured: false,
     });
   });
 
@@ -114,6 +123,9 @@ describe('collector metadata & config', () => {
       INPUT_INCLUDE_STATS_ONLY: 'true',
       INPUT_SHOW_STATS: 'true',
       INPUT_INCLUDE_ORIGIN_RECEIPT: 'false',
+      INPUT_ORGS: 'Vercel, rust-lang, vercel',
+      INPUT_LANGUAGES: 'Rust, TypeScript, rust',
+      INPUT_SYNC_README_FEATURED: 'true',
     });
 
     expect(config.workflowSha).toBe(sha);
@@ -127,9 +139,17 @@ describe('collector metadata & config', () => {
       includeStatsOnly: true,
       showStats: true,
       includeOriginReceipt: false,
+      year: null,
+      orgs: ['vercel', 'rust-lang'],
+      languages: ['Rust', 'TypeScript'],
+      featuredPrs: 0,
+      pinPrs: [],
+      accent: null,
+      customTitle: null,
+      syncReadmeFeatured: true,
     });
 
-    for (const theme of ['receipt', 'github', 'emission', 'rail'] as const) {
+    for (const theme of ['receipt', 'portfolio', 'stamp', 'github', 'emission', 'rail'] as const) {
       const parsed = loadCollectorConfig({
         GITHUB_REPOSITORY_OWNER_ID: '42',
         GITHUB_REPOSITORY: 'bob/profile',
@@ -205,5 +225,36 @@ describe('collector metadata & config', () => {
         GITHUB_WORKFLOW_SHA: 'not-a-sha',
       }),
     ).toThrow(CollectorConfigError);
+  });
+
+  it('replaces only the featured marker section in README.md idempotently', () => {
+    const start = '<!-- GITRECEIPT:FEATURED:START -->';
+    const end = '<!-- GITRECEIPT:FEATURED:END -->';
+    const readme = `# Hi\n\n${start}\nold\n${end}\n\nFooter\n`;
+    const block = '<details><summary>Featured</summary>\n\n- PR 1\n\n</details>';
+
+    const updated = replaceReadmeFeaturedBlock(readme, block);
+    expect(updated.status).toBe('updated');
+    expect(updated.content).toContain('# Hi');
+    expect(updated.content).toContain('Footer');
+    expect(updated.content).toContain(block);
+
+    const idempotent = replaceReadmeFeaturedBlock(updated.content, block);
+    expect(idempotent.status).toBe('unchanged');
+
+    expect(replaceReadmeFeaturedBlock('# No markers', block).status).toBe('missing_markers');
+    expect(
+      replaceReadmeFeaturedBlock(`${start}a${end}\n${start}b${end}`, block).status,
+    ).toBe('duplicate_markers');
+
+    // Explicit featured_prs: '0' on portfolio must be respected (not coerced to 3)
+    const portfolioZero = loadCollectorConfig({
+      GITHUB_REPOSITORY_OWNER_ID: '42',
+      GITHUB_REPOSITORY: 'bob/profile',
+      GITHUB_TOKEN: 'ghs_tok',
+      INPUT_THEME: 'portfolio',
+      INPUT_FEATURED_PRS: '0',
+    });
+    expect(portfolioZero.inputs.featuredPrs).toBe(0);
   });
 });

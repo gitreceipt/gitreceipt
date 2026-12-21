@@ -9,12 +9,14 @@ import {
   computeUnsignedStats,
   extractSyncDate,
   formatInt,
+  selectFeaturedPrs,
 } from './metrics.js';
-import { getTheme, type PreparedRenderContext } from './themes/index.js';
+import { getTheme, resolveAccentColor, type PreparedRenderContext } from './themes/index.js';
 import type {
   AppliedFilterResult,
   CardAnchorStatus,
   ColorMode,
+  FeaturedPrItem,
   RenderCardInput,
   RenderCardOutput,
 } from './types.js';
@@ -157,6 +159,7 @@ function prepareContext(
   input: RenderCardInput,
   mode: ColorMode,
   appliedFilters: AppliedFilterResult,
+  featuredPrs: readonly FeaturedPrItem[],
 ): PreparedRenderContext {
   const { manifest, index, statsOnly, headMeta, locale = 'en' } = input;
   const labels = CARD_LABELS[locale];
@@ -192,6 +195,30 @@ function prepareContext(
     appliedFilters.filteredEntries,
     manifest.displayFilters.topRepos,
   );
+
+  let totalAdditions = 0;
+  let totalDeletions = 0;
+  const langCounts = new Map<string, number>();
+  for (const entry of appliedFilters.filteredEntries) {
+    totalAdditions += Math.max(0, entry.additions);
+    totalDeletions += Math.max(0, entry.deletions);
+    if (entry.primaryLanguage) {
+      langCounts.set(entry.primaryLanguage, (langCounts.get(entry.primaryLanguage) ?? 0) + 1);
+    }
+  }
+  const topLanguages = [...langCounts.entries()]
+    .sort((a, b) => (b[1] !== a[1] ? b[1] - a[1] : a[0] < b[0] ? -1 : 1))
+    .map(([lang]) => lang);
+
+  const rawAccent = input.accent !== undefined ? input.accent : manifest.displayFilters.accent;
+  const accent = resolveAccentColor(rawAccent, mode);
+
+  const rawCustomTitle =
+    input.customTitle !== undefined ? input.customTitle : manifest.displayFilters.customTitle;
+  const customTitle =
+    rawCustomTitle !== null && rawCustomTitle !== undefined && sanitizeText(rawCustomTitle).length > 0
+      ? sanitizeText(rawCustomTitle)
+      : null;
 
   const showUnsignedStats =
     manifest.displayFilters.showStats === true && statsOnly !== null && statsOnly !== undefined;
@@ -239,6 +266,12 @@ function prepareContext(
     appliedFilters,
     health,
     topRepos,
+    featuredPrs,
+    accent,
+    customTitle,
+    totalAdditions,
+    totalDeletions,
+    topLanguages,
     unsignedStats,
     titleText,
     descText,
@@ -248,22 +281,57 @@ function prepareContext(
 /**
  * Pure-function static light/dark SVG card renderer for GitReceipt.
  * Produces paired self-contained `lightSvg` and `darkSvg` strings along with
- * exact `appliedFilters` metadata and mandatory filter disclosure text.
+ * exact `appliedFilters` metadata, mandatory filter disclosure text, and selected featured PRs.
  */
 export function renderCards(input: RenderCardInput): RenderCardOutput {
-  const appliedFilters = applyDisplayFilters(input.index, {
-    minStars: input.manifest.displayFilters.minStars,
-    excludeSelfMerged: input.manifest.displayFilters.excludeSelfMerged,
-    blacklistedRepoIds: input.manifest.displayFilters.blacklistedRepoIds,
-  }, input.locale);
+  const effectiveYear = input.year !== undefined ? input.year : manifestYear(input);
+  const effectiveOrgs =
+    input.orgs !== undefined ? input.orgs : (input.manifest.displayFilters.orgs ?? []);
+  const effectiveLanguages =
+    input.languages !== undefined
+      ? input.languages
+      : (input.manifest.displayFilters.languages ?? []);
+  const appliedFilters = applyDisplayFilters(
+    input.index,
+    {
+      minStars: input.manifest.displayFilters.minStars,
+      excludeSelfMerged: input.manifest.displayFilters.excludeSelfMerged,
+      blacklistedRepoIds: input.manifest.displayFilters.blacklistedRepoIds,
+      year: effectiveYear,
+      orgs: effectiveOrgs,
+      languages: effectiveLanguages,
+    },
+    input.locale,
+  );
+
+  const pinnedPrs =
+    input.pinnedPrs !== undefined
+      ? input.pinnedPrs
+      : (input.manifest.displayFilters.pinnedPrs ?? []);
+  const explicitFeatured =
+    input.featuredPrs !== undefined ? input.featuredPrs : input.manifest.displayFilters.featuredPrs;
+  const featuredCount =
+    explicitFeatured !== undefined
+      ? explicitFeatured
+      : pinnedPrs.length > 0
+        ? pinnedPrs.length
+        : input.theme === 'portfolio'
+          ? 3
+          : 0;
+  const featuredPrs = selectFeaturedPrs(appliedFilters.filteredEntries, featuredCount, pinnedPrs);
 
   const theme = getTheme(input.theme);
-  const lightSvg = theme.render(prepareContext(input, 'light', appliedFilters));
-  const darkSvg = theme.render(prepareContext(input, 'dark', appliedFilters));
+  const lightSvg = theme.render(prepareContext(input, 'light', appliedFilters, featuredPrs));
+  const darkSvg = theme.render(prepareContext(input, 'dark', appliedFilters, featuredPrs));
 
   return {
     lightSvg,
     darkSvg,
     appliedFilters,
+    featuredPrs,
   };
+}
+
+function manifestYear(input: RenderCardInput): number | null {
+  return input.manifest.displayFilters.year ?? null;
 }

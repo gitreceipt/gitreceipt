@@ -38963,6 +38963,8 @@ var WORKFLOW_FILENAME = "gitreceipt.yml";
 var WORKFLOW_PATH = `.github/workflows/${WORKFLOW_FILENAME}`;
 var OFFICIAL_WORKFLOW_REF_PREFIX = `https://github.com/${CANONICAL_REPO}/.github/workflows/sync.yml@`;
 var OFFICIAL_WORKFLOW_USES_PREFIX = `${CANONICAL_REPO}/.github/workflows/sync.yml@`;
+var README_FEATURED_MARKER_START = "<!-- GITRECEIPT:FEATURED:START -->";
+var README_FEATURED_MARKER_END = "<!-- GITRECEIPT:FEATURED:END -->";
 var GITHUB_API_ORIGIN = "https://api.github.com";
 var GITHUB_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
 var BOT_GIT_AUTHOR = {
@@ -39004,8 +39006,20 @@ var LEGACY_SCHEMA_URIS = {
   githubPrPredicate: "https://gitreceipt.dev/schemas/github-pr/v0.1",
   ledgerHeadPredicate: "https://gitreceipt.dev/schemas/ledger-head/v0.1"
 };
-var SUPPORTED_THEMES = ["receipt", "github", "emission", "rail"];
+var SUPPORTED_THEMES = ["receipt", "portfolio", "stamp", "github", "emission", "rail"];
 var DEFAULT_THEME = "receipt";
+var ACCENT_PRESETS = [
+  "vermilion",
+  "cobalt",
+  "emerald",
+  "amber",
+  "violet",
+  "slate"
+];
+var MAX_CUSTOM_TITLE_LENGTH = 48;
+var MAX_FEATURED_PRS = 5;
+var MAX_ORG_FILTERS = 20;
+var MAX_LANGUAGE_FILTERS = 15;
 var DEFAULT_POLICY_VERSION = "2026.12";
 var HEARTBEAT_INTERVAL_DAYS = 30;
 var UPSTREAM_PROBE_BATCH_SIZE = 50;
@@ -54018,45 +54032,45 @@ var PATTERN_IS_COMPLETE = /* @__PURE__ */ new Set([
   "xid"
 ]);
 function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
-  const fmt2 = def.format;
-  if (fmt2 === "base64") {
+  const fmt3 = def.format;
+  if (fmt3 === "base64") {
     const validator = addConstant(ctx, isValidBase64);
     doc.write(`if (!${validator}(${accessor})) return INVALID;`);
     return accessor;
   }
-  if (fmt2 === "base64url") {
+  if (fmt3 === "base64url") {
     const validator = addConstant(ctx, isValidBase64URL);
     doc.write(`if (!${validator}(${accessor})) return INVALID;`);
     return accessor;
   }
-  if (fmt2 === "jwt") {
+  if (fmt3 === "jwt") {
     const validator = addConstant(ctx, isValidJWT);
     const alg = addConstant(ctx, def.alg ?? null);
     doc.write(`if (!${validator}(${accessor}, ${alg})) return INVALID;`);
     return accessor;
   }
-  if (fmt2 === "ipv6") {
+  if (fmt3 === "ipv6") {
     const validator = addConstant(ctx, isValidIPv6);
     doc.write(`if (!${validator}(${accessor})) return INVALID;`);
     return accessor;
   }
-  if (fmt2 === "cidrv6") {
+  if (fmt3 === "cidrv6") {
     const validator = addConstant(ctx, isValidCIDRv6);
     doc.write(`if (!${validator}(${accessor})) return INVALID;`);
     return accessor;
   }
-  if (fmt2 === "credit_card") {
+  if (fmt3 === "credit_card") {
     const validator = addConstant(ctx, isValidCreditCard);
     doc.write(`if (!${validator}(${accessor})) return INVALID;`);
     return accessor;
   }
-  if (fmt2 === "iban") {
+  if (fmt3 === "iban") {
     const validator = addConstant(ctx, isValidIBAN);
     doc.write(`if (!${validator}(${accessor})) return INVALID;`);
     return accessor;
   }
   const formatDef = def;
-  if (fmt2 === "url" || fmt2 === "httpurl" || formatDef.normalize || formatDef.hostname !== void 0 || formatDef.protocol !== void 0) {
+  if (fmt3 === "url" || fmt3 === "httpurl" || formatDef.normalize || formatDef.hostname !== void 0 || formatDef.protocol !== void 0) {
     const parseConst = addConstant(ctx, validateURL);
     const defConst = addConstant(ctx, def);
     const trimVar = newVar(ctx);
@@ -54082,12 +54096,12 @@ function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
   const customFn = def.fn;
   if (customFn) {
     if (isAsyncFunction(customFn))
-      throw new ZodCompileUnsupportedError(`async string format ${fmt2}`);
+      throw new ZodCompileUnsupportedError(`async string format ${fmt3}`);
     const fnConst = addConstant(ctx, customFn);
     doc.write(`if (!${fnConst}(${accessor})) return INVALID;`);
     return accessor;
   }
-  if (PATTERN_IS_COMPLETE.has(fmt2) && def.pattern) {
+  if (PATTERN_IS_COMPLETE.has(fmt3) && def.pattern) {
     const patternConst = addConstant(ctx, def.pattern);
     doc.write(`${patternConst}.lastIndex = 0;`);
     doc.write(`if (!${patternConst}.test(${accessor})) return INVALID;`);
@@ -63112,6 +63126,23 @@ function evaluateWebFlowKeyValidity(params) {
 // packages/protocol/src/schemas/inputs.ts
 var ThemeNameSchema = external_exports.enum(SUPPORTED_THEMES);
 var CardLocaleSchema = external_exports.enum(["en", "zh-CN"]);
+var AccentPresetSchema = external_exports.enum(ACCENT_PRESETS);
+var AccentColorSchema = external_exports.union([
+  AccentPresetSchema,
+  external_exports.string().regex(/^#[0-9a-f]{6}$/, "Expected 6-digit lowercase hex color (#rrggbb)")
+]);
+var PinnedPrRefSchema = external_exports.string().trim().regex(
+  /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[1-9]\d*$/,
+  'Expected pinned PR reference in "owner/repo#number" format'
+);
+var OrgFilterSchema = external_exports.string().regex(
+  /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/,
+  "Expected lowercase GitHub organization or owner login"
+);
+var LanguageFilterSchema = external_exports.string().min(1).max(40).regex(
+  /^[A-Za-z0-9+#._ -]+$/,
+  "Expected valid programming language name"
+);
 function parseCardLocale(raw) {
   const value = raw.trim().toLowerCase();
   if (value === "en") return "en";
@@ -63139,6 +63170,136 @@ function parseRepoIdList(raw) {
   }
   return [...unique].sort((a, b) => a - b);
 }
+function parsePinPrList(raw) {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return [];
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const part of trimmed.split(",")) {
+    const candidate = part.trim();
+    if (candidate.length === 0) {
+      continue;
+    }
+    const parsed = PinnedPrRefSchema.parse(candidate);
+    const dedupeKey = parsed.toLowerCase();
+    if (!seen.has(dedupeKey)) {
+      seen.add(dedupeKey);
+      result.push(parsed);
+    }
+  }
+  if (result.length > MAX_FEATURED_PRS) {
+    throw new Error(
+      `Too many pinned PRs (${String(result.length)}): maximum allowed is ${String(MAX_FEATURED_PRS)}`
+    );
+  }
+  return result;
+}
+function parseAccentColor(raw) {
+  if (raw === void 0 || raw.trim() === "") {
+    return null;
+  }
+  return AccentColorSchema.parse(raw.trim().toLowerCase());
+}
+function parseYearFilter(raw) {
+  if (raw === void 0 || raw.trim() === "") {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!/^\d{4}$/.test(trimmed)) {
+    throw new Error(`Invalid year filter: "${raw}" (expected 4-digit year, e.g. 2026)`);
+  }
+  const year = Number(trimmed);
+  if (!Number.isSafeInteger(year) || year < 2007 || year > 2100) {
+    throw new Error(`Year filter out of range: "${raw}" (expected 2007..2100)`);
+  }
+  return year;
+}
+var CustomTitleSchema = external_exports.string().min(1).max(MAX_CUSTOM_TITLE_LENGTH).regex(
+  /^[^\x00-\x1F\x7F-\x9F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]+$/,
+  "Custom title cannot contain control or bidirectional override characters"
+);
+function parseCustomTitle(raw) {
+  if (raw === void 0) {
+    return null;
+  }
+  const withoutControls = raw.replace(/[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim();
+  let cleaned = "";
+  for (let i2 = 0; i2 < withoutControls.length; i2 += 1) {
+    const code = withoutControls.charCodeAt(i2);
+    if (code >= 55296 && code <= 56319) {
+      const next = withoutControls.charCodeAt(i2 + 1);
+      if (next >= 56320 && next <= 57343) {
+        cleaned += withoutControls.slice(i2, i2 + 2);
+        i2 += 1;
+      }
+      continue;
+    }
+    if (code >= 56320 && code <= 57343) {
+      continue;
+    }
+    cleaned += withoutControls.charAt(i2);
+  }
+  cleaned = cleaned.trim();
+  if (cleaned.length === 0) {
+    return null;
+  }
+  const codePoints2 = Array.from(cleaned);
+  if (codePoints2.length > MAX_CUSTOM_TITLE_LENGTH) {
+    throw new Error(
+      `Custom title is too long (${String(codePoints2.length)} chars; max ${String(MAX_CUSTOM_TITLE_LENGTH)})`
+    );
+  }
+  return CustomTitleSchema.parse(cleaned);
+}
+function parseOrgFilterList(raw) {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return [];
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const part of trimmed.split(",")) {
+    const candidate = part.trim().replace(/^@/, "").toLowerCase();
+    if (candidate.length === 0) continue;
+    const parsed = OrgFilterSchema.parse(candidate);
+    if (!seen.has(parsed)) {
+      seen.add(parsed);
+      result.push(parsed);
+    }
+  }
+  if (result.length > MAX_ORG_FILTERS) {
+    throw new Error(
+      `Too many organization filters (${String(result.length)}): maximum allowed is ${String(MAX_ORG_FILTERS)}`
+    );
+  }
+  return result;
+}
+function parseLanguageFilterList(raw) {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return [];
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const part of trimmed.split(",")) {
+    const candidate = part.trim().replace(/\s+/g, " ");
+    if (candidate.length === 0) continue;
+    const parsed = LanguageFilterSchema.parse(candidate);
+    const key = parsed.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(parsed);
+    }
+  }
+  if (result.length > MAX_LANGUAGE_FILTERS) {
+    throw new Error(
+      `Too many language filters (${String(result.length)}): maximum allowed is ${String(MAX_LANGUAGE_FILTERS)}`
+    );
+  }
+  return result;
+}
 var SyncWorkflowInputsSchema = external_exports.object({
   theme: ThemeNameSchema.default(DEFAULT_THEME),
   locale: CardLocaleSchema.default("en"),
@@ -63148,7 +63309,15 @@ var SyncWorkflowInputsSchema = external_exports.object({
   excludeRepoIds: external_exports.array(external_exports.number().int().positive()).default([]),
   includeStatsOnly: external_exports.boolean().default(false),
   showStats: external_exports.boolean().default(false),
-  includeOriginReceipt: external_exports.boolean().default(true)
+  includeOriginReceipt: external_exports.boolean().default(true),
+  year: external_exports.number().int().min(2007).max(2100).nullable().default(null),
+  orgs: external_exports.array(OrgFilterSchema).max(MAX_ORG_FILTERS).default([]),
+  languages: external_exports.array(LanguageFilterSchema).max(MAX_LANGUAGE_FILTERS).default([]),
+  featuredPrs: external_exports.number().int().min(0).max(MAX_FEATURED_PRS).default(0),
+  pinPrs: external_exports.array(PinnedPrRefSchema).max(MAX_FEATURED_PRS).default([]),
+  accent: AccentColorSchema.nullable().default(null),
+  customTitle: CustomTitleSchema.nullable().default(null),
+  syncReadmeFeatured: external_exports.boolean().default(false)
 }).strict().refine((input2) => !input2.showStats || input2.includeStatsOnly, {
   message: "show_stats requires include_stats_only: true",
   path: ["showStats"]
@@ -63183,6 +63352,10 @@ function parseStrictInt(raw, defaultValue, name) {
 function parseSyncWorkflowInputsFromEnv(env) {
   const rawTheme = env["INPUT_THEME"]?.trim();
   const theme = rawTheme === void 0 || rawTheme === "" ? DEFAULT_THEME : ThemeNameSchema.parse(rawTheme);
+  const pinPrs = parsePinPrList(env["INPUT_PIN_PRS"] ?? "");
+  const rawFeatured = env["INPUT_FEATURED_PRS"]?.trim();
+  const defaultFeatured = pinPrs.length > 0 ? pinPrs.length : theme === "portfolio" ? 3 : 0;
+  const featuredPrs = rawFeatured === void 0 || rawFeatured === "" ? defaultFeatured : parseStrictInt(rawFeatured, defaultFeatured, "featured_prs");
   return SyncWorkflowInputsSchema.parse({
     theme,
     locale: parseCardLocale(env["INPUT_LOCALE"]?.trim() || "en"),
@@ -63204,6 +63377,18 @@ function parseSyncWorkflowInputsFromEnv(env) {
       env["INPUT_INCLUDE_ORIGIN_RECEIPT"],
       true,
       "include_origin_receipt"
+    ),
+    year: parseYearFilter(env["INPUT_YEAR"]),
+    orgs: parseOrgFilterList(env["INPUT_ORGS"] ?? ""),
+    languages: parseLanguageFilterList(env["INPUT_LANGUAGES"] ?? ""),
+    featuredPrs,
+    pinPrs,
+    accent: parseAccentColor(env["INPUT_ACCENT"]),
+    customTitle: parseCustomTitle(env["INPUT_TITLE"]),
+    syncReadmeFeatured: parseStrictBoolean(
+      env["INPUT_SYNC_README_FEATURED"],
+      false,
+      "sync_readme_featured"
     )
   });
 }
@@ -63275,7 +63460,14 @@ var DisplayFiltersSchema = external_exports.object({
   showStats: external_exports.boolean(),
   shownCount: external_exports.number().int().min(0),
   collectedCount: external_exports.number().int().min(0),
-  attestedCount: external_exports.number().int().min(0)
+  attestedCount: external_exports.number().int().min(0),
+  year: external_exports.number().int().min(2007).max(2100).nullable().optional(),
+  orgs: external_exports.array(OrgFilterSchema).max(MAX_ORG_FILTERS).optional(),
+  languages: external_exports.array(LanguageFilterSchema).max(MAX_LANGUAGE_FILTERS).optional(),
+  featuredPrs: external_exports.number().int().min(0).max(MAX_FEATURED_PRS).optional(),
+  pinnedPrs: external_exports.array(PinnedPrRefSchema).max(MAX_FEATURED_PRS).optional(),
+  accent: AccentColorSchema.nullable().optional(),
+  customTitle: CustomTitleSchema.nullable().optional()
 }).strict();
 var AttestationModeSchema = external_exports.enum(["p0-collected", "p1-attested"]);
 var ManifestSchema = external_exports.object({
@@ -64096,12 +64288,25 @@ function applyDisplayFilters(index2, filters, locale = "en") {
   const blacklist = new Set(filters.blacklistedRepoIds);
   let excludedByMinStars = false;
   let excludedBySelfMerged = false;
+  let excludedByYear = false;
+  let excludedByOrg = false;
+  let excludedByLanguage = false;
   const hiddenBlacklistedRepos = /* @__PURE__ */ new Set();
+  const yearPrefix = filters.year !== null && filters.year !== void 0 && Number.isFinite(filters.year) ? `${String(Math.trunc(filters.year))}-` : null;
+  const orgList = (filters.orgs ?? []).map((o) => o.trim().replace(/^@/, "").toLowerCase()).filter((o) => o.length > 0);
+  const orgSet = new Set(orgList);
+  const languageDisplayList = (filters.languages ?? []).map((l) => l.trim()).filter((l) => l.length > 0);
+  const languageSet = new Set(languageDisplayList.map((l) => l.toLowerCase()));
   const filteredEntries = [];
   for (const entry of index2) {
     const failsStars = filters.minStars > 0 && entry.starsAtCapture < filters.minStars;
     const failsSelfMerged = filters.excludeSelfMerged && entry.selfMerged;
     const failsBlacklist = blacklist.has(entry.repoId);
+    const failsYear = yearPrefix !== null && !entry.mergedAt.startsWith(yearPrefix);
+    const repoOwner = (entry.repoFullName.split("/")[0] ?? "").toLowerCase();
+    const failsOrg = orgSet.size > 0 && !orgSet.has(repoOwner);
+    const entryLang = (entry.primaryLanguage ?? "").trim().toLowerCase();
+    const failsLanguage = languageSet.size > 0 && !languageSet.has(entryLang);
     if (failsStars) {
       excludedByMinStars = true;
     }
@@ -64111,13 +64316,34 @@ function applyDisplayFilters(index2, filters, locale = "en") {
     if (failsBlacklist) {
       hiddenBlacklistedRepos.add(entry.repoId);
     }
-    if (!failsStars && !failsSelfMerged && !failsBlacklist) {
+    if (failsYear) {
+      excludedByYear = true;
+    }
+    if (failsOrg) {
+      excludedByOrg = true;
+    }
+    if (failsLanguage) {
+      excludedByLanguage = true;
+    }
+    if (!failsStars && !failsSelfMerged && !failsBlacklist && !failsYear && !failsOrg && !failsLanguage) {
       filteredEntries.push(entry);
     }
   }
   const shownCount = filteredEntries.length;
   const disclosureParts = [];
   if (shownCount < activeTotal) {
+    if (excludedByYear && filters.year !== null && filters.year !== void 0) {
+      const y2 = String(Math.trunc(filters.year));
+      disclosureParts.push(zh ? `仅 ${y2} 年` : `year ${y2}`);
+    }
+    if (excludedByOrg && orgList.length > 0) {
+      const shownOrgs = orgList.length <= 3 ? orgList.join(", ") : `${orgList.slice(0, 2).join(", ")} +${String(orgList.length - 2)}`;
+      disclosureParts.push(zh ? `仅组织: ${shownOrgs}` : `org: ${shownOrgs}`);
+    }
+    if (excludedByLanguage && languageDisplayList.length > 0) {
+      const shownLangs = languageDisplayList.length <= 3 ? languageDisplayList.join(", ") : `${languageDisplayList.slice(0, 2).join(", ")} +${String(languageDisplayList.length - 2)}`;
+      disclosureParts.push(zh ? `仅语言: ${shownLangs}` : `lang: ${shownLangs}`);
+    }
     if (excludedByMinStars) {
       disclosureParts.push(`${zh ? "星标" : "stars"} ≥ ${formatInt(filters.minStars)}`);
     }
@@ -64335,6 +64561,129 @@ function formatDurationHours(hours, locale = "en") {
   const rounded = Math.round(days * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}${zh ? " 天" : "d"}`;
 }
+function toFeaturedPrItem(entry, pinned) {
+  const mergedDate = extractSyncDate(entry.mergedAt);
+  const mergedMonth = /^\d{4}-\d{2}/.exec(mergedDate)?.[0] ?? mergedDate;
+  return {
+    recordId: entry.recordId,
+    repoFullName: entry.repoFullName,
+    prNumber: entry.prNumber,
+    title: entry.title,
+    stars: entry.starsAtCapture,
+    primaryLanguage: entry.primaryLanguage,
+    additions: entry.additions,
+    deletions: entry.deletions,
+    mergedDate,
+    mergedMonth,
+    upstreamStatus: entry.upstreamStatus,
+    hasWebFlowReceipt: entry.hasWebFlowReceipt,
+    pinned,
+    url: `https://github.com/${entry.repoFullName}/pull/${String(entry.prNumber)}`
+  };
+}
+function scoreFeaturedCandidate(entry) {
+  const starsScore = Math.log10(Math.max(10, entry.starsAtCapture + 10)) * 22;
+  const changedLines = Math.max(0, entry.additions) + Math.max(0, entry.deletions);
+  const deltaScore = Math.min(24, Math.log2(changedLines + 1) * 3.5);
+  const titleLower = entry.title.trim().toLowerCase();
+  const substantiveBonus = /^(feat|fix|perf|refactor|sec|security|crypto|core)\b/.test(titleLower) ? 6 : /^(docs|typo|chore)\b/.test(titleLower) ? -4 : 0;
+  const aliveBonus = entry.upstreamStatus === "alive" ? 4 : 0;
+  const receiptBonus = entry.hasWebFlowReceipt ? 2 : 0;
+  return starsScore + deltaScore + substantiveBonus + aliveBonus + receiptBonus;
+}
+function selectFeaturedPrs(entries, count, pinnedPrs = []) {
+  const limit2 = Math.max(0, Math.min(5, Math.floor(count)));
+  if (limit2 === 0 || entries.length === 0) {
+    return [];
+  }
+  const byRef = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    byRef.set(`${entry.repoFullName.toLowerCase()}#${String(entry.prNumber)}`, entry);
+  }
+  const chosen = [];
+  const usedIds = /* @__PURE__ */ new Set();
+  const usedRepoIds = /* @__PURE__ */ new Set();
+  for (const pin of pinnedPrs) {
+    if (chosen.length >= limit2) break;
+    const matched = byRef.get(pin.trim().toLowerCase());
+    if (matched !== void 0 && !usedIds.has(matched.recordId)) {
+      chosen.push(toFeaturedPrItem(matched, true));
+      usedIds.add(matched.recordId);
+      usedRepoIds.add(matched.repoId);
+    }
+  }
+  if (chosen.length >= limit2) {
+    return chosen;
+  }
+  const scored = entries.filter((entry) => !usedIds.has(entry.recordId)).map((entry) => ({ entry, score: scoreFeaturedCandidate(entry) })).sort((a, b) => {
+    if (Math.abs(b.score - a.score) > 1e-6) {
+      return b.score - a.score;
+    }
+    if (b.entry.mergedAt !== a.entry.mergedAt) {
+      return compareCodeUnits2(b.entry.mergedAt, a.entry.mergedAt);
+    }
+    return compareCodeUnits2(a.entry.recordId, b.entry.recordId);
+  });
+  for (const item of scored) {
+    if (chosen.length >= limit2) break;
+    if (!usedRepoIds.has(item.entry.repoId)) {
+      chosen.push(toFeaturedPrItem(item.entry, false));
+      usedIds.add(item.entry.recordId);
+      usedRepoIds.add(item.entry.repoId);
+    }
+  }
+  for (const item of scored) {
+    if (chosen.length >= limit2) break;
+    if (!usedIds.has(item.entry.recordId)) {
+      chosen.push(toFeaturedPrItem(item.entry, false));
+      usedIds.add(item.entry.recordId);
+    }
+  }
+  return chosen;
+}
+var SAFE_GITHUB_PR_URL_REGEX = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[1-9]\d*$/;
+function sanitizeMarkdownInline(raw) {
+  return sanitizeText(raw).replaceAll("\\", "\\\\").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("[", "\\[").replaceAll("]", "\\]").replaceAll("(", "\\(").replaceAll(")", "\\)").replaceAll("|", "\\|").replaceAll("*", "\\*").replaceAll("_", "\\_").replaceAll("~", "\\~").replaceAll("`", "'");
+}
+function buildFeaturedPrMarkdownItems(featured) {
+  const items = [];
+  for (const pr of featured) {
+    if (!SAFE_GITHUB_PR_URL_REGEX.test(pr.url)) continue;
+    const cleanTitle = sanitizeMarkdownInline(pr.title);
+    const safeRepo = sanitizeMarkdownInline(pr.repoFullName);
+    const stars = formatCompactCount(pr.stars);
+    const delta = `+${formatInt(pr.additions)} / -${formatInt(pr.deletions)}`;
+    items.push(
+      `- **[${safeRepo}#${String(pr.prNumber)}](${pr.url})** — ${cleanTitle} (\`★ ${stars}\` · \`${delta}\` · ${pr.mergedMonth})`
+    );
+  }
+  return items;
+}
+function formatFeaturedPrsMarkdown(featured, locale = "en") {
+  const items = buildFeaturedPrMarkdownItems(featured);
+  if (items.length === 0) {
+    return "";
+  }
+  const zh = locale === "zh-CN";
+  const heading = zh ? "### 代表性外部开源 PR" : "### Featured External PRs";
+  return [heading, "", ...items, ""].join("\n");
+}
+function formatFeaturedPrsCollapsibleBlock(featured, locale = "en") {
+  const items = buildFeaturedPrMarkdownItems(featured);
+  if (items.length === 0) {
+    return "";
+  }
+  const zh = locale === "zh-CN";
+  const summary = zh ? `代表性外部开源 PR（${String(items.length)} 条，点击展开直达原 PR）` : `Featured external PRs (${String(items.length)} — click to open directly on GitHub)`;
+  return [
+    "<details>",
+    `<summary>${summary}</summary>`,
+    "",
+    ...items,
+    "",
+    "</details>"
+  ].join("\n");
+}
 
 // packages/renderer/src/labels.ts
 var en = {
@@ -64383,6 +64732,25 @@ var en = {
   rail: {
     median: "Median",
     footer: "GITRECEIPT · ZERO-PAT STATIC LEDGER"
+  },
+  featured: {
+    heading: "FEATURED PRS",
+    pinnedTag: "PIN",
+    alsoContributed: "Also merged in"
+  },
+  portfolio: {
+    subtitle: "OPEN-SOURCE PR PORTFOLIO",
+    prsLabel: "MERGED PRS",
+    reposLabel: "REPOS",
+    linesLabel: "LINES",
+    langsLabel: "LANGS",
+    featuredHeading: "HIGHLIGHTED MERGED PRS"
+  },
+  stamp: {
+    topHeading: "OPEN-SOURCE POSTAGE",
+    series: "GITRECEIPT ARCHIVE",
+    denomination: "PRS",
+    verifiedMark: "POSTMARKED"
   }
 };
 var zhCN = {
@@ -64431,9 +64799,124 @@ var zhCN = {
   rail: {
     median: "耗时中位数",
     footer: "GITRECEIPT · 无需 Token 的静态账本"
+  },
+  featured: {
+    heading: "精选代表作",
+    pinnedTag: "置顶",
+    alsoContributed: "其余合并仓库"
+  },
+  portfolio: {
+    subtitle: "开源贡献代表作",
+    prsLabel: "外部 PR",
+    reposLabel: "仓库",
+    linesLabel: "代码改动",
+    langsLabel: "语言",
+    featuredHeading: "代表性合并 PR"
+  },
+  stamp: {
+    topHeading: "开源贡献纪念邮票",
+    series: "GITRECEIPT 档案票",
+    denomination: "PR",
+    verifiedMark: "官方邮戳"
   }
 };
 var CARD_LABELS = { en, "zh-CN": zhCN };
+
+// packages/renderer/src/themes/accents.ts
+var ACCENT_SWATCHES = {
+  vermilion: {
+    light: { ink: "#b42318", softBg: "#fef2f2", border: "#f3c6c2" },
+    dark: { ink: "#f07167", softBg: "#2b1919", border: "#5c2b29" }
+  },
+  cobalt: {
+    light: { ink: "#1d4ed8", softBg: "#eff6ff", border: "#bfdbfe" },
+    dark: { ink: "#60a5fa", softBg: "#172236", border: "#28406b" }
+  },
+  emerald: {
+    light: { ink: "#157f4b", softBg: "#ecfdf5", border: "#bbf7d0" },
+    dark: { ink: "#4ade80", softBg: "#132a1f", border: "#23533a" }
+  },
+  amber: {
+    light: { ink: "#b45309", softBg: "#fffbeb", border: "#fde68a" },
+    dark: { ink: "#fbbf24", softBg: "#2b2214", border: "#5c441c" }
+  },
+  violet: {
+    light: { ink: "#6d28d9", softBg: "#f5f3ff", border: "#ddd6fe" },
+    dark: { ink: "#c084fc", softBg: "#241a33", border: "#4b316b" }
+  },
+  slate: {
+    light: { ink: "#334155", softBg: "#f1f5f9", border: "#cbd5e1" },
+    dark: { ink: "#cbd5e1", softBg: "#1e242d", border: "#3b4452" }
+  }
+};
+var HEX_COLOR_REGEX = /^#[0-9a-f]{6}$/;
+function clampChannel(value) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+function toHex(r7, g3, b) {
+  return `#${clampChannel(r7).toString(16).padStart(2, "0")}${clampChannel(g3).toString(16).padStart(2, "0")}${clampChannel(b).toString(16).padStart(2, "0")}`;
+}
+function parseHex(hex3) {
+  return [
+    Number.parseInt(hex3.slice(1, 3), 16),
+    Number.parseInt(hex3.slice(3, 5), 16),
+    Number.parseInt(hex3.slice(5, 7), 16)
+  ];
+}
+function mixRgb(a, b, ratioB) {
+  const ratioA = 1 - ratioB;
+  return toHex(
+    a[0] * ratioA + b[0] * ratioB,
+    a[1] * ratioA + b[1] * ratioB,
+    a[2] * ratioA + b[2] * ratioB
+  );
+}
+function relativeLuminance([r7, g3, b]) {
+  const toLinear = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(r7) + 0.7152 * toLinear(g3) + 0.0722 * toLinear(b);
+}
+function resolveAccentColor(accent, mode) {
+  if (accent === null || accent === void 0) {
+    return null;
+  }
+  const normalized = accent.trim().toLowerCase();
+  if (normalized.length === 0) {
+    return null;
+  }
+  if (Object.hasOwn(ACCENT_SWATCHES, normalized)) {
+    const swatch = ACCENT_SWATCHES[normalized][mode];
+    return {
+      input: normalized,
+      ink: swatch.ink,
+      softBg: swatch.softBg,
+      border: swatch.border
+    };
+  }
+  if (!HEX_COLOR_REGEX.test(normalized)) {
+    return null;
+  }
+  const rgb = parseHex(normalized);
+  const lum = relativeLuminance(rgb);
+  if (mode === "light") {
+    const ink2 = lum > 0.36 ? mixRgb(rgb, [24, 24, 27], 0.42) : normalized;
+    return {
+      input: normalized,
+      ink: ink2,
+      softBg: mixRgb(rgb, [255, 255, 255], 0.88),
+      border: mixRgb(rgb, [255, 255, 255], 0.62)
+    };
+  }
+  const ink = lum < 0.22 ? mixRgb(rgb, [240, 246, 252], 0.46) : normalized;
+  return {
+    input: normalized,
+    ink,
+    softBg: mixRgb(rgb, [13, 17, 23], 0.82),
+    border: mixRgb(rgb, [13, 17, 23], 0.56)
+  };
+}
 
 // packages/renderer/src/themes/icons.ts
 var GITHUB_STAR_PATH = "M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z";
@@ -64518,12 +65001,12 @@ function resolveLanguageColor(language, fallback) {
     return fallback;
   }
   const key = language.trim().toLowerCase();
-  return LANGUAGE_COLORS[key] ?? fallback;
+  return Object.hasOwn(LANGUAGE_COLORS, key) ? LANGUAGE_COLORS[key] ?? fallback : fallback;
 }
 function resolveSpectralEmission(language, fallbackIndex) {
   if (language !== null) {
     const key = sanitizeText(language).trim().toLowerCase();
-    const known = SPECTRAL_LANGUAGES[key];
+    const known = Object.hasOwn(SPECTRAL_LANGUAGES, key) ? SPECTRAL_LANGUAGES[key] : void 0;
     if (known !== void 0) {
       return known;
     }
@@ -64632,8 +65115,9 @@ function renderEmission(ctx) {
   parts.push(
     `<text x="${summaryX}" y="24" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.secondary}">${escapeXml(summaryText)}</text>`
   );
+  const emissionHeaderRight = ctx.customTitle ? formatSafeText(ctx.customTitle, 22) : "GITRECEIPT";
   parts.push(
-    `<text x="756" y="24" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" letter-spacing="0.8" fill="${p.muted}">GITRECEIPT</text>`
+    `<text x="756" y="24" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" letter-spacing="${ctx.customTitle ? "0.2" : "0.8"}" fill="${ctx.customTitle ? ctx.accent?.ink ?? p.secondary : p.muted}">${emissionHeaderRight}</text>`
   );
   parts.push(`<rect x="1" y="34" width="778" height="54" fill="${p.bandBg}"/>`);
   parts.push(`<rect x="1" y="54" width="778" height="18" fill="${p.bandInner}" opacity="0.55"/>`);
@@ -64769,6 +65253,32 @@ function renderEmission(ctx) {
     }
     cursorY = firstRowY + (ctx.topRepos.length - 1) * rowStep + 18;
   }
+  if (ctx.featuredPrs.length > 0) {
+    const accent = ctx.accent?.ink ?? p.ink;
+    parts.push(
+      `<line x1="24" y1="${cursorY}" x2="756" y2="${cursorY}" stroke="${p.divider}" stroke-width="0.75"/>`
+    );
+    parts.push(
+      `<text x="24" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="9" font-weight="700" letter-spacing="0.9" fill="${accent}">${escapeXml(labels.featured.heading)}</text>`
+    );
+    cursorY += 24;
+    for (const pr of ctx.featuredPrs) {
+      const refStr = `${formatSafeText(pr.repoFullName, 26)} #${String(pr.prNumber)}`;
+      const titleStr = formatSafeText(pr.title, 48);
+      const deltaStr = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="24" y="${cursorY + 11}" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">${refStr}</text>`
+      );
+      parts.push(
+        `<text x="276" y="${cursorY + 11}" font-family="${SYSTEM_SANS}" font-size="11" fill="${p.secondary}">${titleStr}</text>`
+      );
+      parts.push(
+        `<text x="756" y="${cursorY + 11}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(deltaStr)}</text>`
+      );
+      cursorY += 20;
+    }
+    cursorY += 6;
+  }
   if (ctx.unsignedStats !== null) {
     parts.push(
       `<line x1="24" y1="${cursorY}" x2="756" y2="${cursorY}" stroke="${p.divider}" stroke-width="0.75"/>`
@@ -64808,7 +65318,7 @@ function renderEmission(ctx) {
     `<text x="24" y="${footerY + 18}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(footerLeft)}</text>`
   );
   parts.push(
-    `<text x="756" y="${footerY + 18}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(footerRight)}</text>`
+    `<text x="756" y="${footerY + 18}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${ctx.accent?.ink ?? p.secondary}">${escapeXml(footerRight)}</text>`
   );
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${EMISSION_WIDTH}" height="${totalHeight}" viewBox="0 0 ${EMISSION_WIDTH} ${totalHeight}" role="img"${ctx.locale === "zh-CN" ? ' lang="zh-CN"' : ""} aria-label="${ctx.titleText}">`,
@@ -64822,6 +65332,14 @@ function renderEmission(ctx) {
 var EMISSION_THEME = {
   name: "emission",
   width: EMISSION_WIDTH,
+  layout: "wide",
+  author: "gitreceipt",
+  description: {
+    en: "Spectrograph emission-line instrument visualizing language wavelengths and PR intensity",
+    "zh-CN": "光谱仪表风：用语言发射谱线展示你的开源技术栈与贡献分布"
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderEmission
 };
 
@@ -64863,11 +65381,14 @@ function renderMergeOcticon(color) {
 }
 function renderGithub(ctx) {
   const p = GITHUB_PALETTES[ctx.mode];
+  const accent = ctx.accent?.ink ?? p.purple;
   const { labels, locale } = ctx;
   const parts = [];
   const countStr = formatInt(ctx.appliedFilters.shownCount);
   const pillW = Math.max(24, Math.ceil(countStr.length * 7.5 + 14));
-  const pillX = locale === "zh-CN" ? 168 : 188;
+  const truncatedCustomTitle = ctx.customTitle ? truncateByDisplayWidth(sanitizeText(ctx.customTitle), 26) : null;
+  const titleHeading = truncatedCustomTitle !== null ? escapeXml(truncatedCustomTitle) : labels.merged;
+  const pillX = truncatedCustomTitle !== null ? Math.min(360, Math.max(112, Math.round(38 + measureDisplayWidth(truncatedCustomTitle) * 7.6 + 12))) : locale === "zh-CN" ? 168 : 188;
   const safeLogin = formatSafeText(ctx.loginRaw, 26);
   const repoCountWord = ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos;
   const aliveClause = ctx.health.uniqueRepos > 0 ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} ${labels.alive}` : "";
@@ -64876,9 +65397,9 @@ function renderGithub(ctx) {
   parts.push(
     `<line x1="0" y1="${HEADER_HEIGHT}" x2="${GITHUB_WIDTH}" y2="${HEADER_HEIGHT}" stroke="${p.border}" stroke-width="1"/>`
   );
-  parts.push(renderMergeOcticon(p.purple));
+  parts.push(renderMergeOcticon(accent));
   parts.push(
-    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">${labels.merged}</text>`
+    `<text x="38" y="26.5" font-family="${SYSTEM_SANS}" font-size="13.5" font-weight="600" fill="${p.ink}">${titleHeading}</text>`
   );
   parts.push(
     `<rect x="${pillX}" y="13.5" width="${pillW}" height="18" rx="9" fill="${p.pillFill}" fill-opacity="${p.pillOpacity}"/>`
@@ -64932,7 +65453,7 @@ function renderGithub(ctx) {
         );
       }
       parts.push(
-        `<text x="688" y="${cy + 4}" text-anchor="end" font-family="${SYSTEM_SANS}" font-size="12" font-weight="600" fill="${p.purple}">${escapeXml(mergedText)}</text>`
+        `<text x="688" y="${cy + 4}" text-anchor="end" font-family="${SYSTEM_SANS}" font-size="12" font-weight="600" fill="${accent}">${escapeXml(mergedText)}</text>`
       );
       parts.push(renderGithubStarIcon(starIconX, cy - 5.5, starIconSize, p.secondary));
       parts.push(
@@ -64940,6 +65461,31 @@ function renderGithub(ctx) {
       );
     }
     cursorY = firstCenterY + (ctx.topRepos.length - 1) * rowStep + 24;
+  }
+  if (ctx.featuredPrs.length > 0) {
+    parts.push(
+      `<line x1="0" y1="${cursorY}" x2="${GITHUB_WIDTH}" y2="${cursorY}" stroke="${p.divider}" stroke-width="1"/>`
+    );
+    parts.push(
+      `<text x="18" y="${cursorY + 18}" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="700" letter-spacing="0.8" fill="${accent}">${escapeXml(labels.featured.heading)}</text>`
+    );
+    cursorY += 26;
+    for (const pr of ctx.featuredPrs) {
+      const refStr = `${formatSafeText(pr.repoFullName, 26)} #${String(pr.prNumber)}`;
+      const titleStr = formatSafeText(pr.title, 48);
+      const deltaStr = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="18" y="${cursorY + 12}" font-family="${SYSTEM_MONO}" font-size="11" font-weight="600" fill="${p.ink}">${refStr}</text>`
+      );
+      parts.push(
+        `<text x="278" y="${cursorY + 12}" font-family="${SYSTEM_SANS}" font-size="11.5" fill="${p.secondary}">${titleStr}</text>`
+      );
+      parts.push(
+        `<text x="762" y="${cursorY + 12}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${escapeXml(deltaStr)}</text>`
+      );
+      cursorY += 22;
+    }
+    cursorY += 6;
   }
   if (ctx.unsignedStats !== null) {
     parts.push(
@@ -65000,7 +65546,284 @@ function renderGithub(ctx) {
 var GITHUB_THEME = {
   name: "github",
   width: GITHUB_WIDTH,
+  layout: "wide",
+  author: "gitreceipt",
+  description: {
+    en: "Native GitHub Box list styling that blends seamlessly into any GitHub profile README",
+    "zh-CN": "GitHub 原生列表框风格，与 GitHub 个人主页融为一体"
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderGithub
+};
+
+// packages/renderer/src/themes/portfolio.ts
+var PORTFOLIO_WIDTH = 780;
+var PAD_X = 24;
+var RIGHT_X = PORTFOLIO_WIDTH - PAD_X;
+var PORTFOLIO_PALETTES = {
+  light: {
+    bg: "#faf8f4",
+    cardBg: "#ffffff",
+    cardBorder: "#e2ddd3",
+    border: "#d8d2c5",
+    divider: "#e7e2d8",
+    ink: "#18181b",
+    secondary: "#52525b",
+    muted: "#71717a",
+    accent: "#b42318",
+    addInk: "#157f4b",
+    delInk: "#b42318",
+    badgeBg: "#f3efe6"
+  },
+  dark: {
+    bg: "#0d1117",
+    cardBg: "#161b22",
+    cardBorder: "#2b313a",
+    border: "#30363d",
+    divider: "#21262d",
+    ink: "#eef2f6",
+    secondary: "#9aa4b2",
+    muted: "#7d8590",
+    accent: "#f07167",
+    addInk: "#3fb950",
+    delInk: "#f85149",
+    badgeBg: "#21262d"
+  }
+};
+function renderPortfolio(ctx) {
+  const p = PORTFOLIO_PALETTES[ctx.mode];
+  const accent = ctx.accent?.ink ?? p.accent;
+  const { labels, locale } = ctx;
+  const zh = locale === "zh-CN";
+  const parts = [];
+  parts.push(`<rect x="0" y="0" width="${PORTFOLIO_WIDTH}" height="3.5" fill="${accent}"/>`);
+  const safeLogin = formatSafeText(ctx.loginRaw, 26);
+  const subtitle = ctx.customTitle ? formatSafeText(ctx.customTitle, 44) : escapeXml(labels.portfolio.subtitle);
+  parts.push(
+    `<text x="${PAD_X}" y="31" font-family="${SYSTEM_MONO}" font-size="10" font-weight="700" letter-spacing="2" fill="${accent}">GITRECEIPT</text>`
+  );
+  parts.push(
+    `<text x="${PAD_X + 94}" y="31" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">·  @${safeLogin}</text>`
+  );
+  parts.push(
+    `<text x="${PAD_X}" y="58" font-family="${SYSTEM_SANS}" font-size="17" font-weight="700" letter-spacing="-0.3" fill="${p.ink}">${subtitle}</text>`
+  );
+  const kpiItems = [
+    { value: formatInt(ctx.appliedFilters.shownCount).padStart(2, "0"), label: labels.portfolio.prsLabel },
+    { value: formatInt(ctx.health.uniqueRepos).padStart(2, "0"), label: labels.portfolio.reposLabel },
+    {
+      value: `+${formatCompactCount(ctx.totalAdditions)}`,
+      label: labels.portfolio.linesLabel
+    },
+    { value: formatInt(ctx.topLanguages.length), label: labels.portfolio.langsLabel }
+  ];
+  const kpiPositions = [516, 594, 686, 756];
+  for (let i2 = 0; i2 < kpiItems.length; i2 += 1) {
+    const item = kpiItems[i2];
+    const x2 = kpiPositions[i2];
+    parts.push(
+      `<text x="${x2}" y="42" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="16" font-weight="700" fill="${i2 === 0 ? accent : p.ink}">${escapeXml(item.value)}</text>`
+    );
+    parts.push(
+      `<text x="${x2}" y="58" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.6" fill="${p.muted}">${escapeXml(item.label)}</text>`
+    );
+  }
+  parts.push(
+    `<line x1="${PAD_X}" y1="74" x2="${RIGHT_X}" y2="74" stroke="${p.divider}" stroke-width="1"/>`
+  );
+  let cursorY = 94;
+  const healthParts = [];
+  if (ctx.health.uniqueRepos > 0) {
+    healthParts.push(`${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} ${labels.alive}`);
+    if (ctx.health.archivedRepos > 0) {
+      healthParts.push(`${formatInt(ctx.health.archivedRepos)} ${labels.archived}`);
+    }
+    if (ctx.health.goneRepos > 0) {
+      healthParts.push(`${formatInt(ctx.health.goneRepos)} ${labels.unavailable}`);
+    }
+  }
+  const aliveLabel = healthParts.join(" · ");
+  parts.push(
+    `<text x="${PAD_X}" y="${cursorY}" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="700" letter-spacing="1" fill="${p.muted}">${escapeXml(labels.portfolio.featuredHeading)}</text>`
+  );
+  if (aliveLabel.length > 0) {
+    parts.push(
+      `<text x="${RIGHT_X}" y="${cursorY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${escapeXml(aliveLabel)}</text>`
+    );
+  }
+  cursorY += 12;
+  const featured = ctx.featuredPrs;
+  if (featured.length === 0) {
+    if (ctx.appliedFilters.shownCount === 0) {
+      const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? labels.filteredEmpty : labels.empty;
+      parts.push(
+        `<rect x="${PAD_X}" y="${cursorY}" width="${RIGHT_X - PAD_X}" height="64" rx="8" fill="${p.cardBg}" stroke="${p.cardBorder}" stroke-width="1"/>`
+      );
+      parts.push(
+        `<text x="${PORTFOLIO_WIDTH / 2}" y="${cursorY + 36}" text-anchor="middle" font-family="${SYSTEM_SANS}" font-size="12.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`
+      );
+      cursorY += 78;
+    } else if (ctx.topRepos.length > 0) {
+      const chunkSize = 3;
+      for (let offset = 0; offset < ctx.topRepos.length; offset += chunkSize) {
+        const chunk = ctx.topRepos.slice(offset, offset + chunkSize).map((r7) => {
+          const tag = r7.upstreamStatus === "archived" ? ` [${labels.archivedTag}]` : r7.upstreamStatus === "gone" ? ` [${labels.goneTag}]` : "";
+          return `${r7.repoFullName}${tag} (${formatCompactCount(r7.stars)})`;
+        }).join(" · ");
+        parts.push(
+          `<text x="${PAD_X}" y="${cursorY + 6}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${formatSafeText(chunk, 114)}</text>`
+        );
+        cursorY += 17;
+      }
+      cursorY += 6;
+    }
+  } else {
+    const cardW = RIGHT_X - PAD_X;
+    const cardH = 60;
+    const cardGap = 9;
+    for (let i2 = 0; i2 < featured.length; i2 += 1) {
+      const pr = featured[i2];
+      const y2 = cursorY + i2 * (cardH + cardGap);
+      const langColor = resolveLanguageColor(pr.primaryLanguage, accent);
+      parts.push(
+        `<rect x="${PAD_X}" y="${y2}" width="${cardW}" height="${cardH}" rx="8" fill="${p.cardBg}" stroke="${p.cardBorder}" stroke-width="1"/>`
+      );
+      parts.push(
+        `<rect x="${PAD_X + 1}" y="${y2 + 8}" width="3.5" height="${cardH - 16}" rx="1.75" fill="${langColor}"/>`
+      );
+      const truncatedRepo = truncateByDisplayWidth(sanitizeText(pr.repoFullName), 32);
+      const repoLabel = escapeXml(truncatedRepo);
+      const prNumStr = `#${String(pr.prNumber)}`;
+      const repoWidthApprox = measureDisplayWidth(truncatedRepo) * 6.5;
+      const prNumX = Math.min(PAD_X + 18 + repoWidthApprox + 8, 390);
+      parts.push(
+        `<text x="${PAD_X + 18}" y="${y2 + 23}" font-family="${SYSTEM_SANS}" font-size="12.5" font-weight="600" fill="${p.ink}">${repoLabel}</text>`
+      );
+      parts.push(
+        `<text x="${prNumX.toFixed(1)}" y="${y2 + 23}" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="600" fill="${accent}">${escapeXml(prNumStr)}</text>`
+      );
+      let badgeX = prNumX + prNumStr.length * 7.2 + 8;
+      if (pr.pinned && badgeX < 470) {
+        const pinText = labels.featured.pinnedTag;
+        const pinW = Math.max(28, measureDisplayWidth(pinText) * 6.5 + 10);
+        parts.push(
+          `<rect x="${badgeX.toFixed(1)}" y="${y2 + 11.5}" width="${pinW.toFixed(1)}" height="15" rx="4" fill="${p.badgeBg}" stroke="${p.cardBorder}" stroke-width="0.75"/>`
+        );
+        parts.push(
+          `<text x="${(badgeX + pinW / 2).toFixed(1)}" y="${y2 + 21.8}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" font-weight="700" fill="${accent}">${escapeXml(pinText)}</text>`
+        );
+        badgeX += pinW + 6;
+      }
+      if ((pr.upstreamStatus === "archived" || pr.upstreamStatus === "gone") && badgeX < 495) {
+        const statusTag = pr.upstreamStatus === "archived" ? labels.archivedTag : labels.goneTag;
+        parts.push(
+          `<text x="${badgeX.toFixed(1)}" y="${y2 + 22.5}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">[${escapeXml(statusTag)}]</text>`
+        );
+      }
+      const starsStr = formatCompactCount(pr.stars);
+      const addStr = `+${formatCompactCount(pr.additions)}`;
+      const delStr = `-${formatCompactCount(pr.deletions)}`;
+      const monthX = RIGHT_X - 14;
+      const diffX = monthX - 66;
+      const starsX = diffX - 96;
+      parts.push(renderGithubStarIcon(starsX - starsStr.length * 6.8 - 14, y2 + 13.5, 10.5, p.muted));
+      parts.push(
+        `<text x="${starsX}" y="${y2 + 22.5}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="11" fill="${p.secondary}">${escapeXml(starsStr)}</text>`
+      );
+      parts.push(
+        `<text x="${diffX}" y="${y2 + 22.5}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="11"><tspan fill="${p.addInk}" font-weight="600">${escapeXml(addStr)}</tspan><tspan fill="${p.muted}"> / </tspan><tspan fill="${p.delInk}">${escapeXml(delStr)}</tspan></text>`
+      );
+      parts.push(
+        `<text x="${monthX}" y="${y2 + 22.5}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.muted}">${escapeXml(pr.mergedMonth)}</text>`
+      );
+      const showGpg = !ctx.isPreview && pr.hasWebFlowReceipt;
+      const safeTitle = formatSafeText(pr.title, showGpg ? 78 : 88);
+      parts.push(
+        `<text x="${PAD_X + 18}" y="${y2 + 45}" font-family="${SYSTEM_SANS}" font-size="12" fill="${p.secondary}">${safeTitle}</text>`
+      );
+      if (showGpg) {
+        parts.push(
+          `<text x="${RIGHT_X - 14}" y="${y2 + 45}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="600" fill="${p.muted}">GPG</text>`
+        );
+      }
+    }
+    cursorY += featured.length * cardH + (featured.length - 1) * cardGap + 14;
+    const featuredRepoSet = new Set(featured.map((f) => f.repoFullName.toLowerCase()));
+    const otherRepos = ctx.topRepos.filter((r7) => !featuredRepoSet.has(r7.repoFullName.toLowerCase()));
+    if (otherRepos.length > 0) {
+      const prefix2 = `${labels.featured.alsoContributed}: `;
+      const chunkSize = 3;
+      for (let offset = 0; offset < otherRepos.length; offset += chunkSize) {
+        const chunk = otherRepos.slice(offset, offset + chunkSize).map((r7) => {
+          const tag = r7.upstreamStatus === "archived" ? ` [${labels.archivedTag}]` : r7.upstreamStatus === "gone" ? ` [${labels.goneTag}]` : "";
+          return `${r7.repoFullName}${tag} (${formatCompactCount(r7.stars)})`;
+        }).join(" · ");
+        const lead = offset === 0 ? escapeXml(prefix2) : "";
+        parts.push(
+          `<text x="${PAD_X}" y="${cursorY + 4}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${lead}<tspan fill="${p.secondary}">${formatSafeText(chunk, offset === 0 ? 102 : 116)}</tspan></text>`
+        );
+        cursorY += 15;
+      }
+      cursorY += 4;
+    }
+  }
+  if (ctx.unsignedStats !== null) {
+    const statsText = `${labels.unsigned}: ${labels.rate} ${formatMergeRate(ctx.unsignedStats.mergeRate)} · ${labels.median} ${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale)} · ${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`;
+    parts.push(
+      `<text x="${PAD_X}" y="${cursorY + 6}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(statsText)}</text>`
+    );
+    cursorY += 18;
+  }
+  if (ctx.appliedFilters.disclosureText !== null) {
+    const filterPrefix = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    parts.push(
+      `<text x="${PAD_X}" y="${cursorY + 6}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(filterPrefix)}${formatSafeText(ctx.appliedFilters.disclosureText, 80)}</text>`
+    );
+    cursorY += 18;
+  }
+  const footerY = cursorY + 6;
+  const totalHeight = footerY + 34;
+  const receiptSegment = ctx.originReceiptCount > 0 ? ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? ` · ${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : ` · ${formatInt(ctx.originReceiptCount)} GPG` : "";
+  const footerLeft = ctx.isPreview ? `${ctx.syncStatusText} · gitreceipt.org` : `${ctx.syncStatusText} · gitreceipt-data${receiptSegment}`;
+  const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · OTS #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
+  const footerRightBase = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE · ${zh ? `${labels.head} #${ctx.headSeq}` : `HEAD #${ctx.headSeq}`} · ${ctx.headDigestPrefix}` : `SIGSTORE · ${labels.attested.toUpperCase()}` : labels.collected.toUpperCase();
+  const footerRight = `${footerRightBase}${anchorSegment}`;
+  parts.push(
+    `<line x1="${PAD_X}" y1="${footerY}" x2="${RIGHT_X}" y2="${footerY}" stroke="${p.divider}" stroke-width="1"/>`
+  );
+  parts.push(
+    `<text x="${PAD_X}" y="${footerY + 21}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(footerLeft)}</text>`
+  );
+  parts.push(
+    `<text x="${RIGHT_X}" y="${footerY + 21}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${ctx.isAttested ? accent : p.muted}">${escapeXml(footerRight)}</text>`
+  );
+  const clipId = `gr-clip-portfolio-${ctx.mode}`;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${PORTFOLIO_WIDTH}" height="${totalHeight}" viewBox="0 0 ${PORTFOLIO_WIDTH} ${totalHeight}" role="img"${locale === "en" ? "" : ` lang="${locale}"`} aria-label="${ctx.titleText}">`,
+    `<title>${ctx.titleText}</title>`,
+    `<desc>${ctx.descText}</desc>`,
+    `<defs><clipPath id="${clipId}"><rect x="0.5" y="0.5" width="${PORTFOLIO_WIDTH - 1}" height="${totalHeight - 1}" rx="10"/></clipPath></defs>`,
+    `<g clip-path="url(#${clipId})">`,
+    `<rect x="0" y="0" width="${PORTFOLIO_WIDTH}" height="${totalHeight}" fill="${p.bg}"/>`,
+    ...parts,
+    `</g>`,
+    `<rect x="0.5" y="0.5" width="${PORTFOLIO_WIDTH - 1}" height="${totalHeight - 1}" rx="10" fill="none" stroke="${p.border}" stroke-width="1"/>`,
+    `</svg>`
+  ].join("");
+}
+var PORTFOLIO_THEME = {
+  name: "portfolio",
+  width: PORTFOLIO_WIDTH,
+  layout: "wide",
+  author: "gitreceipt",
+  description: {
+    en: "30-second open-source PR dossier spotlighting real PR titles, diff sizes, and repositories",
+    "zh-CN": "30 秒看懂的开源代表作履历卡：直出精选 PR 标题、代码改动量与仓库星标"
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
+  render: renderPortfolio
 };
 
 // packages/renderer/src/themes/rail.ts
@@ -65181,6 +66004,32 @@ function renderRail(ctx) {
     `<line x1="0" y1="${bottomRuleY}" x2="${RAIL_WIDTH}" y2="${bottomRuleY}" stroke="${p.divider}" stroke-width="1"/>`
   );
   let footerBaselineY = bottomRuleY + 16;
+  if (ctx.featuredPrs.length > 0) {
+    const accent = ctx.accent?.ink ?? p.ink;
+    parts.push(
+      `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9" font-weight="700" letter-spacing="0.9" fill="${accent}">${escapeXml(labels.featured.heading)}</text>`
+    );
+    footerBaselineY += 16;
+    for (const pr of ctx.featuredPrs) {
+      const refStr = `${formatSafeText(pr.repoFullName, 26)} #${String(pr.prNumber)}`;
+      const titleStr = formatSafeText(pr.title, 52);
+      const deltaStr = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">${refStr}</text>`
+      );
+      parts.push(
+        `<text x="240" y="${footerBaselineY}" font-family="${SYSTEM_SANS}" font-size="11" fill="${p.secondary}">${titleStr}</text>`
+      );
+      parts.push(
+        `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${escapeXml(deltaStr)}</text>`
+      );
+      footerBaselineY += 19;
+    }
+    parts.push(
+      `<line x1="0" y1="${footerBaselineY - 6}" x2="${RAIL_WIDTH}" y2="${footerBaselineY - 6}" stroke="${p.divider}" stroke-width="0.75"/>`
+    );
+    footerBaselineY += 10;
+  }
   if (ctx.appliedFilters.disclosureText !== null) {
     const prefix2 = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
     parts.push(
@@ -65191,11 +66040,13 @@ function renderRail(ctx) {
   const anchorSegment = ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null ? ` · OTS #${ctx.bitcoinBlockHeight}` : ctx.anchorStatus === "pending" ? ` · ${labels.anchoring}` : "";
   const footerRightBase = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `SIGSTORE ${labels.head.toUpperCase()} #${ctx.headSeq} · ${ctx.headDigestPrefix}` : `SIGSTORE ${labels.attested.toUpperCase()}` : ctx.headSeq !== null && ctx.headDigestPrefix !== null && ctx.headDigestPrefix.length > 0 ? `${labels.collected.toUpperCase()} · #${ctx.headSeq} · ${ctx.headDigestPrefix}` : labels.collected.toUpperCase();
   const footerRight = `${footerRightBase}${anchorSegment}`;
+  const footerLeftLabel = ctx.customTitle ? formatSafeText(ctx.customTitle, 44) : labels.rail.footer;
+  const ruleColor = ctx.accent?.ink ?? p.topRule;
   parts.push(
-    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${labels.rail.footer}</text>`
+    `<text x="2" y="${footerBaselineY}" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.muted}">${footerLeftLabel}</text>`
   );
   parts.push(
-    `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(footerRight)}</text>`
+    `<text x="776" y="${footerBaselineY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${ctx.accent?.ink ?? p.secondary}">${escapeXml(footerRight)}</text>`
   );
   const totalHeight = footerBaselineY + 15;
   return [
@@ -65203,15 +66054,23 @@ function renderRail(ctx) {
     `<title>${ctx.titleText}</title>`,
     `<desc>${ctx.descText}</desc>`,
     `<rect x="0" y="0" width="${RAIL_WIDTH}" height="${totalHeight}" fill="${p.canvas}"/>`,
-    `<line x1="0" y1="1" x2="${RAIL_WIDTH}" y2="1" stroke="${p.topRule}" stroke-width="1.5"/>`,
+    `<line x1="0" y1="1" x2="${RAIL_WIDTH}" y2="1" stroke="${ruleColor}" stroke-width="1.5"/>`,
     ...parts,
-    `<line x1="0" y1="${totalHeight - 1}" x2="${RAIL_WIDTH}" y2="${totalHeight - 1}" stroke="${p.topRule}" stroke-width="1.5"/>`,
+    `<line x1="0" y1="${totalHeight - 1}" x2="${RAIL_WIDTH}" y2="${totalHeight - 1}" stroke="${ruleColor}" stroke-width="1.5"/>`,
     `</svg>`
   ].join("");
 }
 var RAIL_THEME = {
   name: "rail",
   width: RAIL_WIDTH,
+  layout: "wide",
+  author: "gitreceipt",
+  description: {
+    en: "Swiss minimalist two-column architectural rail with clean hairline rules",
+    "zh-CN": "极简瑞士分栏风：大数字总览与细线排版"
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderRail
 };
 
@@ -65220,8 +66079,8 @@ var RECEIPT_WIDTH = 348;
 var TOOTH_COUNT = 29;
 var CONTOUR_INSET = 0.75;
 var TOOTH_DEPTH = 6;
-var PAD_X = 22;
-var RIGHT_X = RECEIPT_WIDTH - PAD_X;
+var PAD_X2 = 22;
+var RIGHT_X2 = RECEIPT_WIDTH - PAD_X2;
 var CENTER_X = RECEIPT_WIDTH / 2;
 var PRS_RIGHT_X = 282;
 var RECEIPT_PALETTES = {
@@ -65407,63 +66266,65 @@ function formatAliveLine(ctx) {
 }
 function renderReceipt(ctx) {
   const p = RECEIPT_PALETTES[ctx.mode];
+  const stampColor = ctx.accent?.ink ?? p.stamp;
   const { labels, locale } = ctx;
   const parts = [];
+  const subtitleText = ctx.customTitle ? formatSafeText(ctx.customTitle, 32) : labels.receipt.subtitle;
   parts.push(
     `<text x="${CENTER_X}" y="38" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" letter-spacing="4" fill="${p.ink}">GITRECEIPT</text>`
   );
   parts.push(
-    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">${labels.receipt.subtitle}</text>`
+    `<text x="${CENTER_X}" y="53" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="1.2" fill="${p.secondary}">${subtitleText}</text>`
   );
   parts.push(
-    `<line x1="${PAD_X}" y1="66" x2="${RIGHT_X}" y2="66" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
+    `<line x1="${PAD_X2}" y1="66" x2="${RIGHT_X2}" y2="66" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
   );
   const safeLogin = formatSafeText(ctx.loginRaw, 22);
   const syncLabel = ctx.isBackfilling ? labels.receipt.status : labels.synced.toUpperCase();
   const syncValue = ctx.isBackfilling ? ctx.syncStatusText : ctx.syncDate;
   const attestationLabel = ctx.isPreview ? labels.preview.toUpperCase() : ctx.isAttested ? ctx.headSeq !== null ? `SIGSTORE · ${labels.head.toUpperCase()} #${ctx.headSeq}` : `SIGSTORE ${labels.attested.toUpperCase()}` : labels.collected.toUpperCase();
-  const attestationColor = ctx.isAttested ? p.stamp : p.secondary;
+  const attestationColor = ctx.isAttested ? stampColor : p.secondary;
   parts.push(
-    `<text x="${PAD_X}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.contributor}</text>`
+    `<text x="${PAD_X2}" y="84" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.contributor}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="84" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">@${safeLogin}</text>`
+    `<text x="${RIGHT_X2}" y="84" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">@${safeLogin}</text>`
   );
   parts.push(
-    `<text x="${PAD_X}" y="105" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="700" fill="${p.ink}">${labels.merged.toUpperCase()}</text>`
+    `<text x="${PAD_X2}" y="105" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="700" fill="${p.ink}">${labels.merged.toUpperCase()}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="105" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.appliedFilters.shownCount))}</text>`
+    `<text x="${RIGHT_X2}" y="105" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="15" font-weight="700" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.appliedFilters.shownCount))}</text>`
   );
   parts.push(
-    `<text x="${PAD_X}" y="123" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.externalRepos}</text>`
+    `<text x="${PAD_X2}" y="123" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.externalRepos}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="123" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.health.uniqueRepos))}</text>`
+    `<text x="${RIGHT_X2}" y="123" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatPaddedCount(ctx.health.uniqueRepos))}</text>`
   );
   parts.push(
-    `<text x="${PAD_X}" y="139" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.upstream}</text>`
+    `<text x="${PAD_X2}" y="139" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.upstream}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="139" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatAliveLine(ctx))}</text>`
+    `<text x="${RIGHT_X2}" y="139" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(formatAliveLine(ctx))}</text>`
   );
   const metaPerfY = 152;
   parts.push(
-    `<line x1="${PAD_X}" y1="${metaPerfY}" x2="${RIGHT_X}" y2="${metaPerfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
+    `<line x1="${PAD_X2}" y1="${metaPerfY}" x2="${RIGHT_X2}" y2="${metaPerfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
   );
   const tableHeaderY = metaPerfY + 15;
   const tableRuleY = metaPerfY + 22;
   parts.push(
-    `<text x="${PAD_X}" y="${tableHeaderY}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.repository}</text>`
+    `<text x="${PAD_X2}" y="${tableHeaderY}" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.repository}</text>`
   );
   parts.push(
     `<text x="${PRS_RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.prs}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.stars}</text>`
+    `<text x="${RIGHT_X2}" y="${tableHeaderY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.stars}</text>`
   );
   parts.push(
-    `<line x1="${PAD_X}" y1="${tableRuleY}" x2="${RIGHT_X}" y2="${tableRuleY}" stroke="${p.rule}" stroke-width="0.75"/>`
+    `<line x1="${PAD_X2}" y1="${tableRuleY}" x2="${RIGHT_X2}" y2="${tableRuleY}" stroke="${p.rule}" stroke-width="0.75"/>`
   );
   let doubleRuleY;
   if (ctx.topRepos.length === 0) {
@@ -65490,52 +66351,77 @@ function renderReceipt(ctx) {
       const markerTspan = marker.length > 0 ? `<tspan fill="${p.muted}" font-size="9.5">${marker}</tspan>` : "";
       const starStr = formatCompactCount(repo.stars);
       parts.push(
-        `<text x="${PAD_X}" y="${rowY}" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${safeRepo}${markerTspan}</text>`
+        `<text x="${PAD_X2}" y="${rowY}" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${safeRepo}${markerTspan}</text>`
       );
       parts.push(
         `<text x="${PRS_RIGHT_X}" y="${rowY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" font-weight="600" fill="${p.ink}">${escapeXml(prStr)}</text>`
       );
       parts.push(
-        `<text x="${RIGHT_X}" y="${rowY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(starStr)}</text>`
+        `<text x="${RIGHT_X2}" y="${rowY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${escapeXml(starStr)}</text>`
       );
     }
     doubleRuleY = rowStartY + ctx.topRepos.length * rowStep;
   }
+  if (ctx.featuredPrs.length > 0) {
+    parts.push(
+      `<line x1="${PAD_X2}" y1="${doubleRuleY}" x2="${RIGHT_X2}" y2="${doubleRuleY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
+    );
+    let featY = doubleRuleY + 15;
+    parts.push(
+      `<text x="${PAD_X2}" y="${featY}" font-family="${SYSTEM_MONO}" font-size="8.5" font-weight="700" letter-spacing="0.9" fill="${stampColor}">${escapeXml(labels.featured.heading)}</text>`
+    );
+    featY += 15;
+    for (const pr of ctx.featuredPrs) {
+      const refLine = `${formatSafeText(pr.repoFullName, 24)} #${String(pr.prNumber)}`;
+      const deltaLine = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="${PAD_X2}" y="${featY}" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="600" fill="${p.ink}">${refLine}</text>`
+      );
+      parts.push(
+        `<text x="${RIGHT_X2}" y="${featY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" fill="${p.muted}">${escapeXml(deltaLine)}</text>`
+      );
+      parts.push(
+        `<text x="${PAD_X2}" y="${featY + 13}" font-family="${SYSTEM_MONO}" font-size="9" fill="${p.secondary}">${formatSafeText(pr.title, 40)}</text>`
+      );
+      featY += 29;
+    }
+    doubleRuleY = featY + 2;
+  }
   parts.push(
-    `<line x1="${PAD_X}" y1="${doubleRuleY}" x2="${RIGHT_X}" y2="${doubleRuleY}" stroke="${p.ink}" stroke-width="0.75" opacity="0.35"/>`
+    `<line x1="${PAD_X2}" y1="${doubleRuleY}" x2="${RIGHT_X2}" y2="${doubleRuleY}" stroke="${p.ink}" stroke-width="0.75" opacity="0.35"/>`
   );
   parts.push(
-    `<line x1="${PAD_X}" y1="${doubleRuleY + 3}" x2="${RIGHT_X}" y2="${doubleRuleY + 3}" stroke="${p.ink}" stroke-width="0.75" opacity="0.35"/>`
+    `<line x1="${PAD_X2}" y1="${doubleRuleY + 3}" x2="${RIGHT_X2}" y2="${doubleRuleY + 3}" stroke="${p.ink}" stroke-width="0.75" opacity="0.35"/>`
   );
   const syncY = doubleRuleY + 22;
   const attestationY = syncY + 16;
   parts.push(
-    `<text x="${PAD_X}" y="${syncY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${syncLabel}</text>`
+    `<text x="${PAD_X2}" y="${syncY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${syncLabel}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${syncY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(syncValue)}</text>`
+    `<text x="${RIGHT_X2}" y="${syncY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(syncValue)}</text>`
   );
   parts.push(
-    `<text x="${PAD_X}" y="${attestationY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.attestation}</text>`
+    `<text x="${PAD_X2}" y="${attestationY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.attestation}</text>`
   );
   parts.push(
-    `<text x="${RIGHT_X}" y="${attestationY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${attestationColor}">${escapeXml(attestationLabel)}</text>`
+    `<text x="${RIGHT_X2}" y="${attestationY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${attestationColor}">${escapeXml(attestationLabel)}</text>`
   );
   let cursorY = attestationY;
   if (ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null) {
     parts.push(
-      `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`
+      `<text x="${PAD_X2}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.stamp}">${escapeXml(`OTS #${ctx.bitcoinBlockHeight}`)}</text>`
+      `<text x="${RIGHT_X2}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${stampColor}">${escapeXml(`OTS #${ctx.bitcoinBlockHeight}`)}</text>`
     );
     cursorY += 16;
   } else if (ctx.anchorStatus === "pending") {
     parts.push(
-      `<text x="${PAD_X}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`
+      `<text x="${PAD_X2}" y="${cursorY + 16}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.btc}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${labels.anchoring}</text>`
+      `<text x="${RIGHT_X2}" y="${cursorY + 16}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.muted}">${labels.anchoring}</text>`
     );
     cursorY += 16;
   }
@@ -65543,35 +66429,35 @@ function renderReceipt(ctx) {
     const receiptsY = cursorY + 16;
     const receiptRatio = ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : `${formatInt(ctx.originReceiptCount)} GPG`;
     parts.push(
-      `<text x="${PAD_X}" y="${receiptsY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.origin}</text>`
+      `<text x="${PAD_X2}" y="${receiptsY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.origin}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${receiptsY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(receiptRatio)}</text>`
+      `<text x="${RIGHT_X2}" y="${receiptsY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10.5" fill="${p.ink}">${escapeXml(receiptRatio)}</text>`
     );
     cursorY = receiptsY;
   }
   if (ctx.unsignedStats !== null) {
     const statsRuleY = cursorY + 14;
     parts.push(
-      `<line x1="${PAD_X}" y1="${statsRuleY}" x2="${RIGHT_X}" y2="${statsRuleY}" stroke="${p.rule}" stroke-width="0.75" stroke-dasharray="3 3"/>`
+      `<line x1="${PAD_X2}" y1="${statsRuleY}" x2="${RIGHT_X2}" y2="${statsRuleY}" stroke="${p.rule}" stroke-width="0.75" stroke-dasharray="3 3"/>`
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 15}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">${labels.unsigned.toUpperCase()}</text>`
+      `<text x="${PAD_X2}" y="${statsRuleY + 15}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">${labels.unsigned.toUpperCase()}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${statsRuleY + 15}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8" letter-spacing="0.6" fill="${p.muted}">${labels.receipt.notAttested}</text>`
+      `<text x="${RIGHT_X2}" y="${statsRuleY + 15}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8" letter-spacing="0.6" fill="${p.muted}">${labels.receipt.notAttested}</text>`
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 31}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate.toUpperCase()}</text>`
+      `<text x="${PAD_X2}" y="${statsRuleY + 31}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.rate.toUpperCase()}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${statsRuleY + 31}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate))}</text>`
+      `<text x="${RIGHT_X2}" y="${statsRuleY + 31}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(formatMergeRate(ctx.unsignedStats.mergeRate))}</text>`
     );
     parts.push(
-      `<text x="${PAD_X}" y="${statsRuleY + 46}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.medianOpen}</text>`
+      `<text x="${PAD_X2}" y="${statsRuleY + 46}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.secondary}">${labels.receipt.medianOpen}</text>`
     );
     parts.push(
-      `<text x="${RIGHT_X}" y="${statsRuleY + 46}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(`${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale)} · ${formatInt(ctx.unsignedStats.openCount)} ${labels.open.toUpperCase()}`)}</text>`
+      `<text x="${RIGHT_X2}" y="${statsRuleY + 46}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${escapeXml(`${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale)} · ${formatInt(ctx.unsignedStats.openCount)} ${labels.open.toUpperCase()}`)}</text>`
     );
     cursorY = statsRuleY + 48;
   }
@@ -65579,10 +66465,10 @@ function renderReceipt(ctx) {
     const filterY = cursorY + 16;
     const filterHeader = `${labels.filtered.toUpperCase()} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)}`;
     parts.push(
-      `<text x="${PAD_X}" y="${filterY}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.6" fill="${p.muted}">${escapeXml(filterHeader)}</text>`
+      `<text x="${PAD_X2}" y="${filterY}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.6" fill="${p.muted}">${escapeXml(filterHeader)}</text>`
     );
     parts.push(
-      `<text x="${PAD_X}" y="${filterY + 13}" font-family="${SYSTEM_MONO}" font-size="8.5" fill="${p.secondary}">${formatSafeText(ctx.appliedFilters.disclosureText, 56)}</text>`
+      `<text x="${PAD_X2}" y="${filterY + 13}" font-family="${SYSTEM_MONO}" font-size="8.5" fill="${p.secondary}">${formatSafeText(ctx.appliedFilters.disclosureText, 56)}</text>`
     );
     cursorY = filterY + 16;
   }
@@ -65596,7 +66482,7 @@ function renderReceipt(ctx) {
   const barcodeCaption = `${formattedCode} · ${snapshotSuffix}`;
   const snapshotHeading = ctx.isPreview ? labels.receipt.previewSnapshot : labels.receipt.snapshot;
   parts.push(
-    `<line x1="${PAD_X}" y1="${perfY}" x2="${RIGHT_X}" y2="${perfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
+    `<line x1="${PAD_X2}" y1="${perfY}" x2="${RIGHT_X2}" y2="${perfY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
   );
   parts.push(
     `<text x="${CENTER_X}" y="${perfY + 14}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="1" fill="${p.muted}">${snapshotHeading}</text>`
@@ -65619,12 +66505,299 @@ function renderReceipt(ctx) {
 var RECEIPT_THEME = {
   name: "receipt",
   width: RECEIPT_WIDTH,
+  layout: "narrow",
+  author: "gitreceipt",
+  description: {
+    en: "Thermal paper receipt with sawtooth edges, archival ink stamp, and deterministic barcode",
+    "zh-CN": "经典热敏小票风：锯齿纸边、档案印章与确定性条形码"
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
   render: renderReceipt
+};
+
+// packages/renderer/src/themes/stamp.ts
+var STAMP_WIDTH = 380;
+var PAD_X3 = 32;
+var RIGHT_X3 = STAMP_WIDTH - PAD_X3;
+var CENTER_X2 = STAMP_WIDTH / 2;
+var PERF_INSET = 1.5;
+var PERF_RADIUS = 5.5;
+var PERF_PITCH = 18;
+var STAMP_PALETTES = {
+  light: {
+    paper: "#f9f4e8",
+    innerPaper: "#fdfbf5",
+    border: "#d6ccb8",
+    rule: "#e2d9c8",
+    ink: "#1c1917",
+    secondary: "#57534e",
+    muted: "#78716c",
+    accent: "#b42318"
+  },
+  dark: {
+    paper: "#15171c",
+    innerPaper: "#1a1d24",
+    border: "#2d323c",
+    rule: "#262b34",
+    ink: "#ece8df",
+    secondary: "#a3a8b3",
+    muted: "#848a96",
+    accent: "#f07167"
+  }
+};
+function fmt2(n) {
+  return n.toFixed(2).replace(/\.?0+$/, "");
+}
+function buildPostageContourPath(width, height) {
+  const x0 = PERF_INSET;
+  const y0 = PERF_INSET;
+  const x1 = width - PERF_INSET;
+  const y1 = height - PERF_INSET;
+  const r7 = PERF_RADIUS;
+  const hSpan = x1 - x0;
+  const vSpan = y1 - y0;
+  const hCount = Math.max(8, Math.floor((hSpan - 18) / PERF_PITCH));
+  const vCount = Math.max(10, Math.floor((vSpan - 18) / PERF_PITCH));
+  const hStep = (hSpan - 16) / hCount;
+  const vStep = (vSpan - 16) / vCount;
+  const cmds = [`M ${fmt2(x0)} ${fmt2(y0)}`];
+  for (let i2 = 0; i2 < hCount; i2 += 1) {
+    const cx = x0 + 8 + (i2 + 0.5) * hStep;
+    cmds.push(`L ${fmt2(cx - r7)} ${fmt2(y0)}`);
+    cmds.push(`A ${fmt2(r7)} ${fmt2(r7)} 0 0 0 ${fmt2(cx + r7)} ${fmt2(y0)}`);
+  }
+  cmds.push(`L ${fmt2(x1)} ${fmt2(y0)}`);
+  for (let i2 = 0; i2 < vCount; i2 += 1) {
+    const cy = y0 + 8 + (i2 + 0.5) * vStep;
+    cmds.push(`L ${fmt2(x1)} ${fmt2(cy - r7)}`);
+    cmds.push(`A ${fmt2(r7)} ${fmt2(r7)} 0 0 0 ${fmt2(x1)} ${fmt2(cy + r7)}`);
+  }
+  cmds.push(`L ${fmt2(x1)} ${fmt2(y1)}`);
+  for (let i2 = hCount - 1; i2 >= 0; i2 -= 1) {
+    const cx = x0 + 8 + (i2 + 0.5) * hStep;
+    cmds.push(`L ${fmt2(cx + r7)} ${fmt2(y1)}`);
+    cmds.push(`A ${fmt2(r7)} ${fmt2(r7)} 0 0 0 ${fmt2(cx - r7)} ${fmt2(y1)}`);
+  }
+  cmds.push(`L ${fmt2(x0)} ${fmt2(y1)}`);
+  for (let i2 = vCount - 1; i2 >= 0; i2 -= 1) {
+    const cy = y0 + 8 + (i2 + 0.5) * vStep;
+    cmds.push(`L ${fmt2(x0)} ${fmt2(cy + r7)}`);
+    cmds.push(`A ${fmt2(r7)} ${fmt2(r7)} 0 0 0 ${fmt2(x0)} ${fmt2(cy - r7)}`);
+  }
+  cmds.push("Z");
+  return cmds.join(" ");
+}
+function renderPostmarkSeal(cx, cy, accent, topText, midText, botText) {
+  const waves = [-14, -7, 0, 7, 14].map((dy) => {
+    const y2 = cy + dy;
+    return `<path d="M ${cx - 88} ${y2} Q ${cx - 76} ${y2 - 3} ${cx - 64} ${y2} T ${cx - 42} ${y2}" fill="none" stroke="${accent}" stroke-width="0.9" opacity="0.32"/>`;
+  }).join("");
+  return [
+    `<g transform="rotate(-10 ${cx} ${cy})">`,
+    waves,
+    `<circle cx="${cx}" cy="${cy}" r="38" fill="none" stroke="${accent}" stroke-width="1.5" opacity="0.82"/>`,
+    `<circle cx="${cx}" cy="${cy}" r="31.5" fill="none" stroke="${accent}" stroke-width="0.75" stroke-dasharray="2.5 2" opacity="0.65"/>`,
+    `<line x1="${cx - 30}" y1="${cy - 10}" x2="${cx + 30}" y2="${cy - 10}" stroke="${accent}" stroke-width="0.75" opacity="0.55"/>`,
+    `<line x1="${cx - 30}" y1="${cy + 10}" x2="${cx + 30}" y2="${cy + 10}" stroke="${accent}" stroke-width="0.75" opacity="0.55"/>`,
+    `<text x="${cx}" y="${cy - 15}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="6.8" font-weight="700" letter-spacing="1.2" fill="${accent}" opacity="0.88">${escapeXml(topText)}</text>`,
+    `<text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="8.5" font-weight="700" letter-spacing="0.6" fill="${accent}">${escapeXml(midText)}</text>`,
+    `<text x="${cx}" y="${cy + 21.5}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="6.8" letter-spacing="0.8" fill="${accent}" opacity="0.85">${escapeXml(botText)}</text>`,
+    `</g>`
+  ].join("");
+}
+function renderStamp(ctx) {
+  const p = STAMP_PALETTES[ctx.mode];
+  const accent = ctx.accent?.ink ?? p.accent;
+  const { labels, locale } = ctx;
+  const parts = [];
+  const topHeading = ctx.customTitle ? formatSafeText(ctx.customTitle, 24) : escapeXml(labels.stamp.topHeading);
+  parts.push(
+    `<text x="${PAD_X3}" y="44" font-family="${SYSTEM_MONO}" font-size="9" font-weight="700" letter-spacing="1.4" fill="${accent}">${topHeading}</text>`
+  );
+  parts.push(
+    `<text x="${RIGHT_X3}" y="44" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" font-weight="700" letter-spacing="2.2" fill="${p.muted}">GITRECEIPT</text>`
+  );
+  parts.push(
+    `<line x1="${PAD_X3}" y1="53" x2="${RIGHT_X3}" y2="53" stroke="${accent}" stroke-width="0.75" opacity="0.45"/>`
+  );
+  const shownPadded = formatInt(ctx.appliedFilters.shownCount).padStart(2, "0");
+  const safeLogin = formatSafeText(ctx.loginRaw, 22);
+  const repoWord = ctx.health.uniqueRepos === 1 ? labels.repo : labels.repos;
+  const countFontSize = shownPadded.length >= 4 ? 28 : shownPadded.length === 3 ? 35 : 44;
+  const labelX = Math.min(128, Math.round(PAD_X3 + shownPadded.length * (countFontSize * 0.62) + 9));
+  parts.push(
+    `<text x="${PAD_X3}" y="106" font-family="${SYSTEM_MONO}" font-size="${countFontSize}" font-weight="700" letter-spacing="-1.5" fill="${p.ink}">${escapeXml(shownPadded)}</text>`
+  );
+  parts.push(
+    `<text x="${labelX}" y="90" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="700" letter-spacing="1" fill="${accent}">${escapeXml(labels.stamp.denomination)}</text>`
+  );
+  parts.push(
+    `<text x="${labelX}" y="104" font-family="${SYSTEM_SANS}" font-size="10.5" font-weight="600" fill="${p.secondary}">${escapeXml(labels.merged)}</text>`
+  );
+  parts.push(
+    `<text x="${PAD_X3}" y="128" font-family="${SYSTEM_MONO}" font-size="11.5" font-weight="600" fill="${p.ink}">@${safeLogin}</text>`
+  );
+  const alivePart = ctx.health.uniqueRepos > 0 ? ` · ${formatInt(ctx.health.aliveRepos)}/${formatInt(ctx.health.uniqueRepos)} ${labels.alive}` : "";
+  parts.push(
+    `<text x="${PAD_X3}" y="145" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(`${formatInt(ctx.health.uniqueRepos)} ${repoWord}${alivePart}`)}</text>`
+  );
+  if (ctx.topLanguages.length > 0) {
+    let dotX = PAD_X3;
+    for (const lang of ctx.topLanguages.slice(0, 4)) {
+      const color = resolveLanguageColor(lang, accent);
+      const shortLang = formatSafeText(lang, 10);
+      parts.push(`<circle cx="${dotX + 3.5}" cy="160.5" r="3" fill="${color}"/>`);
+      parts.push(
+        `<text x="${dotX + 10}" y="164" font-family="${SYSTEM_MONO}" font-size="8.5" fill="${p.muted}">${shortLang}</text>`
+      );
+      dotX += Math.min(72, lang.length * 5.6 + 20);
+      if (dotX > 220) break;
+    }
+  }
+  const sealTop = ctx.isPreview ? "PREVIEW" : ctx.isAttested ? "SIGSTORE" : labels.collected.toUpperCase();
+  const sealMid = ctx.isPreview ? labels.previewCode : ctx.headSeq !== null ? `HEAD #${ctx.headSeq}` : ctx.isBackfilling ? labels.backfilling : labels.stamp.verifiedMark;
+  const sealBot = ctx.syncDate;
+  parts.push(renderPostmarkSeal(298, 114, accent, sealTop, sealMid, sealBot));
+  let cursorY = 180;
+  parts.push(
+    `<line x1="${PAD_X3}" y1="${cursorY}" x2="${RIGHT_X3}" y2="${cursorY}" stroke="${p.rule}" stroke-width="1" stroke-dasharray="3 3"/>`
+  );
+  cursorY += 16;
+  if (ctx.topRepos.length === 0) {
+    const emptyMsg = ctx.appliedFilters.activeTotal > 0 ? labels.filteredEmpty : labels.empty;
+    parts.push(
+      `<text x="${CENTER_X2}" y="${cursorY + 14}" text-anchor="middle" font-family="${SYSTEM_SANS}" font-size="10.5" fill="${p.secondary}">${escapeXml(emptyMsg)}</text>`
+    );
+    cursorY += 32;
+  } else {
+    parts.push(
+      `<text x="${PAD_X3}" y="${cursorY}" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.repository}</text>`
+    );
+    parts.push(
+      `<text x="${RIGHT_X3 - 46}" y="${cursorY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.prs}</text>`
+    );
+    parts.push(
+      `<text x="${RIGHT_X3}" y="${cursorY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="8.5" letter-spacing="0.8" fill="${p.muted}">${labels.receipt.stars}</text>`
+    );
+    cursorY += 16;
+    for (const repo of ctx.topRepos) {
+      const langColor = resolveLanguageColor(repo.primaryLanguage, p.muted);
+      const badge = repo.upstreamStatus === "archived" ? ` [${labels.archivedTag}]` : repo.upstreamStatus === "gone" ? ` [${labels.goneTag}]` : "";
+      parts.push(`<circle cx="${PAD_X3 + 3.5}" cy="${cursorY - 3.5}" r="2.8" fill="${langColor}"/>`);
+      parts.push(
+        `<text x="${PAD_X3 + 12}" y="${cursorY}" font-family="${SYSTEM_MONO}" font-size="10" fill="${p.ink}">${formatSafeText(repo.repoFullName, badge ? 22 : 28)}${badge ? `<tspan fill="${p.muted}" font-size="9">${escapeXml(badge)}</tspan>` : ""}</text>`
+      );
+      parts.push(
+        `<text x="${RIGHT_X3 - 46}" y="${cursorY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="10" font-weight="600" fill="${p.ink}">${escapeXml(formatInt(repo.prCount).padStart(2, "0"))}</text>`
+      );
+      parts.push(
+        `<text x="${RIGHT_X3}" y="${cursorY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9.5" fill="${p.secondary}">${escapeXml(formatCompactCount(repo.stars))}</text>`
+      );
+      cursorY += 20;
+    }
+  }
+  if (ctx.featuredPrs.length > 0) {
+    cursorY += 4;
+    parts.push(
+      `<line x1="${PAD_X3}" y1="${cursorY}" x2="${RIGHT_X3}" y2="${cursorY}" stroke="${p.rule}" stroke-width="0.75" stroke-dasharray="2 2"/>`
+    );
+    cursorY += 15;
+    parts.push(
+      `<text x="${PAD_X3}" y="${cursorY}" font-family="${SYSTEM_MONO}" font-size="8.5" font-weight="700" letter-spacing="1" fill="${accent}">${escapeXml(labels.featured.heading)}</text>`
+    );
+    cursorY += 14;
+    for (const pr of ctx.featuredPrs) {
+      const refText = `${formatSafeText(pr.repoFullName, 24)} #${String(pr.prNumber)}`;
+      const deltaText = `+${formatCompactCount(pr.additions)}/-${formatCompactCount(pr.deletions)}`;
+      parts.push(
+        `<text x="${PAD_X3}" y="${cursorY}" font-family="${SYSTEM_MONO}" font-size="9.5" font-weight="600" fill="${p.ink}">${refText}</text>`
+      );
+      parts.push(
+        `<text x="${RIGHT_X3}" y="${cursorY}" text-anchor="end" font-family="${SYSTEM_MONO}" font-size="9" fill="${p.muted}">${escapeXml(deltaText)}</text>`
+      );
+      parts.push(
+        `<text x="${PAD_X3}" y="${cursorY + 13}" font-family="${SYSTEM_SANS}" font-size="9.5" fill="${p.secondary}">${formatSafeText(pr.title, 40)}</text>`
+      );
+      cursorY += 28;
+    }
+  }
+  if (ctx.unsignedStats !== null) {
+    cursorY += 4;
+    parts.push(
+      `<text x="${PAD_X3}" y="${cursorY + 8}" font-family="${SYSTEM_MONO}" font-size="8.5" fill="${p.muted}">${escapeXml(`${labels.unsigned} · ${labels.rate} ${formatMergeRate(ctx.unsignedStats.mergeRate)} · ${formatDurationHours(ctx.unsignedStats.medianMergeTimeHours, locale)} · ${formatInt(ctx.unsignedStats.openCount)} ${labels.open}`)}</text>`
+    );
+    cursorY += 16;
+  }
+  if (ctx.appliedFilters.disclosureText !== null) {
+    cursorY += 4;
+    const filterText = `${labels.filtered} ${formatInt(ctx.appliedFilters.shownCount)}/${formatInt(ctx.appliedFilters.activeTotal)} · `;
+    parts.push(
+      `<text x="${PAD_X3}" y="${cursorY + 8}" font-family="${SYSTEM_MONO}" font-size="8.5" fill="${p.secondary}">${escapeXml(filterText)}${formatSafeText(ctx.appliedFilters.disclosureText, 36)}</text>`
+    );
+    cursorY += 16;
+  }
+  cursorY += 8;
+  parts.push(
+    `<line x1="${PAD_X3}" y1="${cursorY}" x2="${RIGHT_X3}" y2="${cursorY}" stroke="${accent}" stroke-width="0.75" opacity="0.45"/>`
+  );
+  const serialParts = [];
+  if (ctx.isPreview) {
+    serialParts.push(labels.preview.toUpperCase());
+  } else if (ctx.isBackfilling) {
+    serialParts.push(ctx.syncStatusText);
+  }
+  if (ctx.anchorStatus === "confirmed" && ctx.bitcoinBlockHeight !== null) {
+    serialParts.push(`OTS #${ctx.bitcoinBlockHeight}`);
+  } else if (ctx.anchorStatus === "pending") {
+    serialParts.push(labels.anchoring);
+  }
+  if (ctx.originReceiptCount > 0) {
+    serialParts.push(
+      ctx.originReceiptCount <= ctx.appliedFilters.shownCount ? `${formatInt(ctx.originReceiptCount)}/${formatInt(ctx.appliedFilters.shownCount)} GPG` : `${formatInt(ctx.originReceiptCount)} GPG`
+    );
+  }
+  if (ctx.headDigestPrefix) {
+    serialParts.push(ctx.headDigestPrefix.toUpperCase());
+  }
+  const footerLine = serialParts.length > 0 ? serialParts.join(" · ") : labels.stamp.series;
+  parts.push(
+    `<text x="${CENTER_X2}" y="${cursorY + 17}" text-anchor="middle" font-family="${SYSTEM_MONO}" font-size="9" font-weight="600" letter-spacing="1.2" fill="${p.secondary}">${escapeXml(footerLine)}</text>`
+  );
+  const totalHeight = cursorY + 46;
+  const contour = buildPostageContourPath(STAMP_WIDTH, totalHeight);
+  const frameOuter = `<rect x="18" y="18" width="${STAMP_WIDTH - 36}" height="${totalHeight - 36}" fill="${p.innerPaper}" stroke="${accent}" stroke-width="1.35" opacity="0.88"/>`;
+  const frameInner = `<rect x="23" y="23" width="${STAMP_WIDTH - 46}" height="${totalHeight - 46}" fill="none" stroke="${accent}" stroke-width="0.65" opacity="0.4"/>`;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${STAMP_WIDTH}" height="${totalHeight}" viewBox="0 0 ${STAMP_WIDTH} ${totalHeight}" role="img"${locale === "en" ? "" : ` lang="${locale}"`} aria-label="${ctx.titleText}">`,
+    `<title>${ctx.titleText}</title>`,
+    `<desc>${ctx.descText}</desc>`,
+    `<path d="${contour}" fill="${p.paper}" stroke="${p.border}" stroke-width="1"/>`,
+    frameOuter,
+    frameInner,
+    ...parts,
+    `</svg>`
+  ].join("");
+}
+var STAMP_THEME = {
+  name: "stamp",
+  width: STAMP_WIDTH,
+  layout: "narrow",
+  author: "gitreceipt",
+  description: {
+    en: "Archival commemorative postage stamp with perforated vector border and circular postmark seal",
+    "zh-CN": "复古纪念邮票风：矢量齿孔边框 + 倾斜圆形官方邮戳，支持自定义印泥色"
+  },
+  supportsAccent: true,
+  supportsFeatured: true,
+  render: renderStamp
 };
 
 // packages/renderer/src/themes/index.ts
 var THEMES = {
   receipt: RECEIPT_THEME,
+  portfolio: PORTFOLIO_THEME,
+  stamp: STAMP_THEME,
   github: GITHUB_THEME,
   emission: EMISSION_THEME,
   rail: RAIL_THEME
@@ -65713,7 +66886,7 @@ function buildDescription(options) {
   }
   return escapeXml(sanitizeText(segments.join(" | ")));
 }
-function prepareContext(input2, mode, appliedFilters) {
+function prepareContext(input2, mode, appliedFilters, featuredPrs) {
   const { manifest, index: index2, statsOnly, headMeta, locale = "en" } = input2;
   const labels = CARD_LABELS[locale];
   const syncDate = extractSyncDate(manifest.generatedAt);
@@ -65732,6 +66905,21 @@ function prepareContext(input2, mode, appliedFilters) {
     appliedFilters.filteredEntries,
     manifest.displayFilters.topRepos
   );
+  let totalAdditions = 0;
+  let totalDeletions = 0;
+  const langCounts = /* @__PURE__ */ new Map();
+  for (const entry of appliedFilters.filteredEntries) {
+    totalAdditions += Math.max(0, entry.additions);
+    totalDeletions += Math.max(0, entry.deletions);
+    if (entry.primaryLanguage) {
+      langCounts.set(entry.primaryLanguage, (langCounts.get(entry.primaryLanguage) ?? 0) + 1);
+    }
+  }
+  const topLanguages = [...langCounts.entries()].sort((a, b) => b[1] !== a[1] ? b[1] - a[1] : a[0] < b[0] ? -1 : 1).map(([lang]) => lang);
+  const rawAccent = input2.accent !== void 0 ? input2.accent : manifest.displayFilters.accent;
+  const accent = resolveAccentColor(rawAccent, mode);
+  const rawCustomTitle = input2.customTitle !== void 0 ? input2.customTitle : manifest.displayFilters.customTitle;
+  const customTitle = rawCustomTitle !== null && rawCustomTitle !== void 0 && sanitizeText(rawCustomTitle).length > 0 ? sanitizeText(rawCustomTitle) : null;
   const showUnsignedStats = manifest.displayFilters.showStats === true && statsOnly !== null && statsOnly !== void 0;
   const unsignedStats = showUnsignedStats ? computeUnsignedStats(index2, statsOnly) : null;
   const sanitizedLogin = sanitizeText(manifest.contributor.login);
@@ -65775,25 +66963,49 @@ function prepareContext(input2, mode, appliedFilters) {
     appliedFilters,
     health,
     topRepos,
+    featuredPrs,
+    accent,
+    customTitle,
+    totalAdditions,
+    totalDeletions,
+    topLanguages,
     unsignedStats,
     titleText,
     descText
   };
 }
 function renderCards(input2) {
-  const appliedFilters = applyDisplayFilters(input2.index, {
-    minStars: input2.manifest.displayFilters.minStars,
-    excludeSelfMerged: input2.manifest.displayFilters.excludeSelfMerged,
-    blacklistedRepoIds: input2.manifest.displayFilters.blacklistedRepoIds
-  }, input2.locale);
+  const effectiveYear = input2.year !== void 0 ? input2.year : manifestYear(input2);
+  const effectiveOrgs = input2.orgs !== void 0 ? input2.orgs : input2.manifest.displayFilters.orgs ?? [];
+  const effectiveLanguages = input2.languages !== void 0 ? input2.languages : input2.manifest.displayFilters.languages ?? [];
+  const appliedFilters = applyDisplayFilters(
+    input2.index,
+    {
+      minStars: input2.manifest.displayFilters.minStars,
+      excludeSelfMerged: input2.manifest.displayFilters.excludeSelfMerged,
+      blacklistedRepoIds: input2.manifest.displayFilters.blacklistedRepoIds,
+      year: effectiveYear,
+      orgs: effectiveOrgs,
+      languages: effectiveLanguages
+    },
+    input2.locale
+  );
+  const pinnedPrs = input2.pinnedPrs !== void 0 ? input2.pinnedPrs : input2.manifest.displayFilters.pinnedPrs ?? [];
+  const explicitFeatured = input2.featuredPrs !== void 0 ? input2.featuredPrs : input2.manifest.displayFilters.featuredPrs;
+  const featuredCount = explicitFeatured !== void 0 ? explicitFeatured : pinnedPrs.length > 0 ? pinnedPrs.length : input2.theme === "portfolio" ? 3 : 0;
+  const featuredPrs = selectFeaturedPrs(appliedFilters.filteredEntries, featuredCount, pinnedPrs);
   const theme = getTheme(input2.theme);
-  const lightSvg = theme.render(prepareContext(input2, "light", appliedFilters));
-  const darkSvg = theme.render(prepareContext(input2, "dark", appliedFilters));
+  const lightSvg = theme.render(prepareContext(input2, "light", appliedFilters, featuredPrs));
+  const darkSvg = theme.render(prepareContext(input2, "dark", appliedFilters, featuredPrs));
   return {
     lightSvg,
     darkSvg,
-    appliedFilters
+    appliedFilters,
+    featuredPrs
   };
+}
+function manifestYear(input2) {
+  return input2.manifest.displayFilters.year ?? null;
 }
 
 // packages/renderer/src/safety.ts
@@ -93850,7 +95062,7 @@ var GitHubGraphQLError = class extends GitHubApiError {
 var DEFAULT_MAX_RETRIES = 3;
 var DEFAULT_BASE_RETRY_DELAY_MS = 1e3;
 var DEFAULT_MAX_RETRY_DELAY_MS = 3e4;
-var DEFAULT_USER_AGENT = "gitreceipt-collector/0.2.3";
+var DEFAULT_USER_AGENT = "gitreceipt-collector/0.3.0";
 var GITHUB_API_VERSION = "2022-11-28";
 var ALLOWED_PARTIAL_NODE_ERROR_TYPES = /* @__PURE__ */ new Set(["NOT_FOUND", "FORBIDDEN"]);
 function defaultSleep(ms2) {
@@ -94165,6 +95377,79 @@ var GitHubClient = class {
       createdAt: payload.created_at,
       accountType: "User"
     };
+  }
+  /**
+   * Read the default-branch README via GitHub's case-insensitive `/readme` endpoint.
+   * Returns `null` when no README exists (HTTP 404).
+   */
+  async getRepositoryReadme(owner, repo) {
+    const endpoint = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`;
+    const response = await this.requestRaw(endpoint, {
+      method: "GET",
+      accept: "application/vnd.github+json"
+    });
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new GitHubApiError(`Failed to read README (HTTP ${response.status})`, {
+        status: response.status,
+        endpoint,
+        retryable: isRetryableStatus(response.status)
+      });
+    }
+    const payload = await response.json();
+    if (typeof payload.sha !== "string" || typeof payload.content !== "string" || payload.encoding !== "base64") {
+      throw new GitHubApiError("Unexpected README Contents API payload", {
+        status: response.status,
+        endpoint
+      });
+    }
+    const decoded = Buffer.from(payload.content.replace(/\s+/g, ""), "base64").toString("utf8");
+    const resolvedPath = typeof payload.path === "string" && /^[A-Za-z0-9._-]+$/.test(payload.path) ? payload.path : "README.md";
+    return {
+      path: resolvedPath,
+      sha: payload.sha,
+      content: decoded
+    };
+  }
+  /**
+   * Update README on the repository default branch via GitHub Contents API (opt-in only).
+   */
+  async updateRepositoryReadme(params) {
+    const filePath = params.path ?? "README.md";
+    if (!/^[A-Za-z0-9._-]+$/.test(filePath)) {
+      throw new GitHubApiError(`Refusing unsafe README path: "${filePath}"`, {
+        status: 400,
+        endpoint: "/repos/.../contents"
+      });
+    }
+    const endpoint = `/repos/${encodeURIComponent(params.owner)}/${encodeURIComponent(params.repo)}/contents/${encodeURIComponent(filePath)}`;
+    const response = await this.requestRaw(endpoint, {
+      method: "PUT",
+      accept: "application/vnd.github+json",
+      contentType: "application/json",
+      body: JSON.stringify({
+        message: params.message,
+        content: Buffer.from(params.content, "utf8").toString("base64"),
+        sha: params.sha
+      })
+    });
+    if (!response.ok) {
+      let detail = "";
+      try {
+        detail = (await response.text()).slice(0, 200);
+      } catch {
+      }
+      throw new GitHubApiError(
+        `Failed to update ${filePath} (HTTP ${response.status})${detail ? `: ${detail}` : ""}`,
+        {
+          status: response.status,
+          endpoint,
+          retryable: isRetryableStatus(response.status)
+        }
+      );
+    }
   }
 };
 
@@ -95610,7 +96895,7 @@ var OTS_CALENDAR_TIMEOUT_MS = 1e4;
 var OTS_EXPLORER_TIMEOUT_MS = 1e4;
 var OTS_MIN_STAMP_CALENDARS = 2;
 var OTS_MAX_PENDING_UPGRADE_QUERIES = 8;
-var OTS_USER_AGENT = "gitreceipt-collector/0.2.3";
+var OTS_USER_AGENT = "gitreceipt-collector/0.3.0";
 var SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
 var HEADER_HEX_REGEX = /^[0-9a-f]{160}$/;
 var COMMITMENT_HEX_REGEX = /^[0-9a-f]{2,128}$/;
@@ -96957,13 +98242,20 @@ function renderVerifiedCards(input2) {
 }
 function renderCardFiles(input2) {
   const regular = renderVerifiedCards(input2);
-  const compact = input2.theme === "receipt" ? regular : renderVerifiedCards({ ...input2, theme: "receipt" });
-  return /* @__PURE__ */ new Map([
+  const compact = input2.theme === "receipt" || input2.theme === "stamp" ? regular : renderVerifiedCards({ ...input2, theme: "receipt" });
+  const files = /* @__PURE__ */ new Map([
     ["cards/summary-light.svg", regular.lightSvg],
     ["cards/summary-dark.svg", regular.darkSvg],
     ["cards/compact-light.svg", compact.lightSvg],
     ["cards/compact-dark.svg", compact.darkSvg]
   ]);
+  if (regular.featuredPrs.length > 0) {
+    const md = formatFeaturedPrsMarkdown(regular.featuredPrs, input2.locale);
+    if (md.length > 0) {
+      files.set("cards/featured-prs.md", md);
+    }
+  }
+  return files;
 }
 function buildSnapshotBundleV02(params) {
   const sortedHeadSeqs = [...params.headProofs.keys()].sort((a, b) => a - b);
@@ -97012,8 +98304,96 @@ function arraysEqualNumbers(a, b) {
   }
   return true;
 }
+function arraysEqualStrings(a, b) {
+  const left = a ?? [];
+  if (left.length !== b.length) return false;
+  for (let i2 = 0; i2 < left.length; i2 += 1) {
+    if (left[i2] !== b[i2]) return false;
+  }
+  return true;
+}
 function haveDisplayFilterSettingsChanged(existing, inputs) {
-  return existing.theme !== inputs.theme || existing.minStars !== inputs.minStars || existing.topRepos !== inputs.topRepos || existing.excludeSelfMerged !== inputs.excludeSelfMerged || existing.showStats !== inputs.showStats || !arraysEqualNumbers(existing.blacklistedRepoIds, inputs.excludeRepoIds);
+  const existingFeatured = existing.featuredPrs !== void 0 ? existing.featuredPrs : existing.theme === "portfolio" ? 3 : 0;
+  return existing.theme !== inputs.theme || existing.minStars !== inputs.minStars || existing.topRepos !== inputs.topRepos || existing.excludeSelfMerged !== inputs.excludeSelfMerged || existing.showStats !== inputs.showStats || !arraysEqualNumbers(existing.blacklistedRepoIds, inputs.excludeRepoIds) || (existing.year ?? null) !== inputs.year || !arraysEqualStrings(existing.orgs, inputs.orgs) || !arraysEqualStrings(existing.languages, inputs.languages) || existingFeatured !== inputs.featuredPrs || !arraysEqualStrings(existing.pinnedPrs, inputs.pinPrs) || (existing.accent ?? null) !== inputs.accent || (existing.customTitle ?? null) !== inputs.customTitle;
+}
+function replaceReadmeFeaturedBlock(existingReadme, collapsibleBlock) {
+  const startIdx = existingReadme.indexOf(README_FEATURED_MARKER_START);
+  const endIdx = existingReadme.indexOf(README_FEATURED_MARKER_END);
+  if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
+    return { status: "missing_markers", content: existingReadme };
+  }
+  const secondStart = existingReadme.indexOf(
+    README_FEATURED_MARKER_START,
+    startIdx + README_FEATURED_MARKER_START.length
+  );
+  if (secondStart !== -1) {
+    return { status: "duplicate_markers", content: existingReadme };
+  }
+  const replacement = `${README_FEATURED_MARKER_START}
+${collapsibleBlock}
+${README_FEATURED_MARKER_END}`;
+  const updated = existingReadme.slice(0, startIdx) + replacement + existingReadme.slice(endIdx + README_FEATURED_MARKER_END.length);
+  if (updated === existingReadme) {
+    return { status: "unchanged", content: existingReadme };
+  }
+  return { status: "updated", content: updated };
+}
+async function maybeSyncReadmeFeaturedLinks(params) {
+  if (!params.enabled || params.dryRun) {
+    return false;
+  }
+  const [owner, repo] = params.repository.split("/");
+  if (!owner || !repo) {
+    return false;
+  }
+  const zh = params.locale === "zh-CN";
+  const block = params.featuredPrs.length > 0 ? formatFeaturedPrsCollapsibleBlock(params.featuredPrs, params.locale) : [
+    "<details>",
+    `<summary>${zh ? "代表性外部开源 PR（当前筛选条件下暂无展示条目）" : "Featured external PRs (none matching active display filters)"}</summary>`,
+    "",
+    zh ? "当前配置下暂无可展示的外部已合并 PR。" : "No external merged PRs currently match the active featured display settings.",
+    "",
+    "</details>"
+  ].join("\n");
+  if (block.length === 0) {
+    return false;
+  }
+  try {
+    const readme = await params.client.getRepositoryReadme(owner, repo);
+    if (readme === null) {
+      params.warnings.push("sync_readme_featured enabled but README was not found on default branch.");
+      return false;
+    }
+    const replaced = replaceReadmeFeaturedBlock(readme.content, block);
+    if (replaced.status === "missing_markers") {
+      params.warnings.push(
+        `sync_readme_featured enabled but ${readme.path} is missing ${README_FEATURED_MARKER_START} / ${README_FEATURED_MARKER_END} markers.`
+      );
+      return false;
+    }
+    if (replaced.status === "duplicate_markers") {
+      params.warnings.push(
+        `sync_readme_featured skipped: duplicate ${README_FEATURED_MARKER_START} markers found in ${readme.path}.`
+      );
+      return false;
+    }
+    if (replaced.status === "unchanged") {
+      return false;
+    }
+    await params.client.updateRepositoryReadme({
+      owner,
+      repo,
+      path: readme.path,
+      sha: readme.sha,
+      content: replaced.content,
+      message: params.featuredPrs.length > 0 ? `chore(gitreceipt): update featured PR links (${String(params.featuredPrs.length)} PRs)` : "chore(gitreceipt): clear featured PR links"
+    });
+    return true;
+  } catch (error62) {
+    const detail = error62 instanceof Error ? error62.message : String(error62);
+    params.warnings.push(`Non-fatal: failed to sync README featured PR links (${detail}).`);
+    return false;
+  }
 }
 function haveStatsOnlyEntriesChanged(previous, next) {
   if (previous === null) {
@@ -97721,19 +99101,43 @@ async function runCollectorPipeline(options) {
     const appliedFilters = applyDisplayFilters(sortedProofIndex, {
       minStars: config3.inputs.minStars,
       excludeSelfMerged: config3.inputs.excludeSelfMerged,
-      blacklistedRepoIds: config3.inputs.excludeRepoIds
+      blacklistedRepoIds: config3.inputs.excludeRepoIds,
+      year: config3.inputs.year,
+      orgs: config3.inputs.orgs,
+      languages: config3.inputs.languages
     });
+    const selectedFeaturedPrs = selectFeaturedPrs(
+      appliedFilters.filteredEntries,
+      config3.inputs.featuredPrs,
+      config3.inputs.pinPrs
+    );
     const cardInput = {
       index: sortedProofIndex,
       statsOnly: nextStatsOnly,
       theme: config3.inputs.theme,
       locale: config3.inputs.locale,
+      year: config3.inputs.year,
+      orgs: config3.inputs.orgs,
+      languages: config3.inputs.languages,
+      featuredPrs: config3.inputs.featuredPrs,
+      pinnedPrs: config3.inputs.pinPrs,
+      accent: config3.inputs.accent,
+      customTitle: config3.inputs.customTitle,
       originReceiptCount: appliedFilters.filteredEntries.filter((entry) => receiptsMap.has(entry.recordId)).length
     };
     const sortedRetainedEntries = [...retainedUnverifiedMap.values()].sort(
       (a, b) => compareCodeUnits(a.recordId, b.recordId)
     );
     if (!proofDomainChanged && !heartbeatTriggered && !statsOnlyChanged && !proofsChanged && !receiptsChanged && !refreshCards) {
+      await maybeSyncReadmeFeaturedLinks({
+        enabled: config3.inputs.syncReadmeFeatured,
+        dryRun: options.dryRun === true,
+        client,
+        repository: config3.repository,
+        featuredPrs: selectedFeaturedPrs,
+        locale: config3.inputs.locale,
+        warnings: runWarnings
+      });
       return {
         contributor,
         attestationMode,
@@ -97824,6 +99228,9 @@ async function runCollectorPipeline(options) {
         );
       }
       const auxRemoveIfAbsent = [];
+      if (!auxStagedFiles.has("cards/featured-prs.md")) {
+        auxRemoveIfAbsent.push("cards/featured-prs.md");
+      }
       if (nextStatsOnly === null) {
         auxRemoveIfAbsent.push("ledger/stats-only.json");
       }
@@ -97892,6 +99299,15 @@ async function runCollectorPipeline(options) {
           }
         }
       });
+      await maybeSyncReadmeFeaturedLinks({
+        enabled: config3.inputs.syncReadmeFeatured,
+        dryRun: options.dryRun === true,
+        client,
+        repository: config3.repository,
+        featuredPrs: selectedFeaturedPrs,
+        locale: config3.inputs.locale,
+        warnings: runWarnings
+      });
       return {
         contributor,
         attestationMode,
@@ -97957,7 +99373,14 @@ async function runCollectorPipeline(options) {
         showStats: config3.inputs.showStats,
         shownCount: appliedFilters.shownCount,
         collectedCount: sortedProofIndex.length,
-        attestedCount: isP1 ? sortedProofIndex.length : 0
+        attestedCount: isP1 ? sortedProofIndex.length : 0,
+        ...config3.inputs.year !== null ? { year: config3.inputs.year } : {},
+        ...config3.inputs.orgs.length > 0 ? { orgs: [...config3.inputs.orgs] } : {},
+        ...config3.inputs.languages.length > 0 ? { languages: [...config3.inputs.languages] } : {},
+        ...config3.inputs.featuredPrs > 0 || config3.inputs.theme === "portfolio" ? { featuredPrs: config3.inputs.featuredPrs } : {},
+        ...config3.inputs.pinPrs.length > 0 ? { pinnedPrs: [...config3.inputs.pinPrs] } : {},
+        ...config3.inputs.accent !== null ? { accent: config3.inputs.accent } : {},
+        ...config3.inputs.customTitle !== null ? { customTitle: config3.inputs.customTitle } : {}
       },
       policyVersion: DEFAULT_POLICY_VERSION
     });
@@ -98093,6 +99516,9 @@ async function runCollectorPipeline(options) {
       );
     }
     const managedRemoveIfAbsent = [];
+    if (!stagedFiles.has("cards/featured-prs.md")) {
+      managedRemoveIfAbsent.push("cards/featured-prs.md");
+    }
     for (const oldRecordPath of existingRecordPaths) {
       if (!stagedFiles.has(oldRecordPath)) {
         managedRemoveIfAbsent.push(oldRecordPath);
@@ -98160,6 +99586,15 @@ async function runCollectorPipeline(options) {
       commitMessage,
       commitDateIso: startedAtIso,
       ...beforeApply !== void 0 ? { beforeApply } : {}
+    });
+    await maybeSyncReadmeFeaturedLinks({
+      enabled: config3.inputs.syncReadmeFeatured,
+      dryRun: options.dryRun === true,
+      client,
+      repository: config3.repository,
+      featuredPrs: selectedFeaturedPrs,
+      locale: config3.inputs.locale,
+      warnings: runWarnings
     });
     return {
       contributor,

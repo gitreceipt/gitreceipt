@@ -451,9 +451,9 @@ describe('Ledger domain schemas', () => {
 });
 
 describe('parseSyncWorkflowInputsFromEnv', () => {
-  it('exposes the v2 theme registry and returns spec-compliant defaults for empty env', () => {
+  it('exposes the v3 theme registry and returns spec-compliant defaults for empty env', () => {
     expect(DEFAULT_THEME).toBe('receipt');
-    expect(SUPPORTED_THEMES).toEqual(['receipt', 'github', 'emission', 'rail']);
+    expect(SUPPORTED_THEMES).toEqual(['receipt', 'portfolio', 'stamp', 'github', 'emission', 'rail']);
     expect(SyncWorkflowInputsSchema.parse({}).theme).toBe('receipt');
     expect(SyncWorkflowInputsSchema.parse({}).includeStatsOnly).toBe(false);
     expect(parseSyncWorkflowInputsFromEnv({})).toEqual({
@@ -466,6 +466,14 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
       includeStatsOnly: false,
       showStats: false,
       includeOriginReceipt: true,
+      year: null,
+      orgs: [],
+      languages: [],
+      featuredPrs: 0,
+      pinPrs: [],
+      accent: null,
+      customTitle: null,
+      syncReadmeFeatured: false,
     });
   });
 
@@ -507,7 +515,42 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
       includeStatsOnly: true,
       showStats: true,
       includeOriginReceipt: true,
+      year: null,
+      orgs: [],
+      languages: [],
+      featuredPrs: 0,
+      pinPrs: [],
+      accent: null,
+      customTitle: null,
+      syncReadmeFeatured: false,
     });
+    expect(
+      parseSyncWorkflowInputsFromEnv({
+        INPUT_THEME: 'portfolio',
+        INPUT_YEAR: '2026',
+        INPUT_ORGS: '@Vercel, rust-lang, vercel',
+        INPUT_LANGUAGES: 'Rust, TypeScript, rust',
+        INPUT_PIN_PRS: 'vercel/next.js#74218, golang/go#71042, VERCEL/NEXT.JS#74218',
+        INPUT_ACCENT: ' #1D4ED8 ',
+        INPUT_TITLE: 'Systems & Rust Contributions',
+        INPUT_SYNC_README_FEATURED: 'true',
+      }),
+    ).toMatchObject({
+      theme: 'portfolio',
+      year: 2026,
+      orgs: ['vercel', 'rust-lang'],
+      languages: ['Rust', 'TypeScript'],
+      featuredPrs: 2,
+      pinPrs: ['vercel/next.js#74218', 'golang/go#71042'],
+      accent: '#1d4ed8',
+      customTitle: 'Systems & Rust Contributions',
+      syncReadmeFeatured: true,
+    });
+    expect(parseSyncWorkflowInputsFromEnv({ INPUT_THEME: 'portfolio' }).featuredPrs).toBe(3);
+    expect(
+      parseSyncWorkflowInputsFromEnv({ INPUT_THEME: 'portfolio', INPUT_FEATURED_PRS: '0' })
+        .featuredPrs,
+    ).toBe(0);
     expect(
       parseSyncWorkflowInputsFromEnv({ INPUT_INCLUDE_STATS_ONLY: 'false' }).includeStatsOnly,
     ).toBe(false);
@@ -527,6 +570,18 @@ describe('parseSyncWorkflowInputsFromEnv', () => {
     expect(() => parseRepoIdList('123; curl evil.com')).toThrow();
     expect(() => parseRepoIdList('123,')).toThrow();
     expect(() => parseRepoIdList('abc')).toThrow();
+    expect(() =>
+      SyncWorkflowInputsSchema.parse({ customTitle: 'Line1\nLine2' }),
+    ).toThrow();
+    expect(() =>
+      SyncWorkflowInputsSchema.parse({ customTitle: 'Safe\u202Ertl' }),
+    ).toThrow();
+    expect(() =>
+      SyncWorkflowInputsSchema.parse({ customTitle: 'Bell\x07title' }),
+    ).toThrow();
+    expect(
+      parseSyncWorkflowInputsFromEnv({ INPUT_TITLE: 'Line1\nLine2\u202E' }).customTitle,
+    ).toBe('Line1 Line2');
   });
 });
 

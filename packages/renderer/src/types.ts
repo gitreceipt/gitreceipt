@@ -33,6 +33,13 @@ export interface RenderCardInput {
   readonly anchorMeta?: AnchorMeta | null | undefined;
   readonly originReceiptCount?: number | null | undefined;
   readonly preview?: boolean | undefined;
+  readonly year?: number | null | undefined;
+  readonly orgs?: readonly string[] | undefined;
+  readonly languages?: readonly string[] | undefined;
+  readonly featuredPrs?: number | undefined;
+  readonly pinnedPrs?: readonly string[] | undefined;
+  readonly accent?: string | null | undefined;
+  readonly customTitle?: string | null | undefined;
 }
 
 export interface AppliedFilterResult {
@@ -47,6 +54,7 @@ export interface RenderCardOutput {
   readonly lightSvg: string;
   readonly darkSvg: string;
   readonly appliedFilters: AppliedFilterResult;
+  readonly featuredPrs: readonly FeaturedPrItem[];
 }
 
 export type SvgSafetyResult =
@@ -56,7 +64,28 @@ export type SvgSafetyResult =
 export type FilterCriteria = Pick<
   DisplayFilters,
   'minStars' | 'excludeSelfMerged' | 'blacklistedRepoIds'
->;
+> & {
+  readonly year?: number | null | undefined;
+  readonly orgs?: readonly string[] | undefined;
+  readonly languages?: readonly string[] | undefined;
+};
+
+export interface FeaturedPrItem {
+  readonly recordId: string;
+  readonly repoFullName: string;
+  readonly prNumber: number;
+  readonly title: string;
+  readonly stars: number;
+  readonly primaryLanguage: string | null;
+  readonly additions: number;
+  readonly deletions: number;
+  readonly mergedDate: string;
+  readonly mergedMonth: string;
+  readonly upstreamStatus: UpstreamStatus;
+  readonly hasWebFlowReceipt: boolean;
+  readonly pinned: boolean;
+  readonly url: string;
+}
 
 export interface RepoAggregate {
   readonly repoId: number;
