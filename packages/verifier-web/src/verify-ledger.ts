@@ -978,9 +978,68 @@ export async function verifySingleRecordExportDetailed(
     anchorConfirmed: false,
   });
 
+  const headStatement = headVerification.headStatement;
+  const headDigest = headVerification.headDigest;
+  const extraWarnings: string[] = [];
+
+  let pinnedCheck: PinnedHeadCheckResult = { status: 'consistent', warnings: [] };
+  let merkleValid = false;
+  let contributorMatches = true;
+
+  if (exportData.record.statement !== null && headStatement !== null && headDigest !== null) {
+    const statement = exportData.record.statement;
+    if (options.pinnedHead !== undefined) {
+      pinnedCheck = await checkPinnedHeadConsistency({
+        pinnedHead: options.pinnedHead,
+        currentHeadStatement: headStatement,
+        currentHeadDigest: headDigest,
+        options,
+      });
+      extraWarnings.push(...pinnedCheck.warnings);
+    }
+
+    if (
+      statement.predicate.contributor.userId !== headStatement.predicate.contributorUserId
+    ) {
+      contributorMatches = false;
+      extraWarnings.push(
+        `RECORD_CONTRIBUTOR_MISMATCH:head=${headStatement.predicate.contributorUserId},record=${statement.predicate.contributor.userId}`,
+      );
+    }
+
+    if (exportData.treeSize !== headStatement.predicate.recordCount) {
+      extraWarnings.push(
+        `MERKLE_TREE_SIZE_MISMATCH:expected=${headStatement.predicate.recordCount},got=${exportData.treeSize}`,
+      );
+    } else {
+      const leafDigest = computeStatementLeafDigest(statement);
+      merkleValid = verifyRecordAuditPath({
+        recordId: exportData.record.recordId,
+        leafDigest,
+        leafIndex: exportData.leafIndex,
+        treeSize: exportData.treeSize,
+        merklePath: exportData.merklePath,
+        expectedRoot: headStatement.predicate.recordsMerkleRoot,
+      });
+      if (!merkleValid) {
+        extraWarnings.push('MERKLE_AUDIT_PATH_INVALID');
+      }
+    }
+  }
+
+  options.onLocalVerified?.({
+    head: headVerification,
+    ledgerConsistent:
+      headVerification.ok &&
+      pinnedCheck.status === 'consistent' &&
+      merkleValid &&
+      contributorMatches,
+    verifiedRecordCount: merkleValid && contributorMatches ? 1 : 0,
+  });
+
   // Phase 2: Verify optional attached OTS temporal anchor
   let temporalAnchorResult: TemporalAnchorVerificationResult = makeDefaultMissingAnchorResult();
-  if (headVerification.headStatement !== null && headVerification.headDigest !== null) {
+  if (headStatement !== null && headDigest !== null) {
     if (exportData.headProof !== undefined) {
       let otsBytes: Uint8Array | null = null;
       let decodeFailed = false;
@@ -994,10 +1053,10 @@ export async function verifySingleRecordExportDetailed(
         temporalAnchorResult = makeInvalidAnchorHelperResult();
       } else {
         temporalAnchorResult = await verifyTemporalAnchor({
-          headDigest: headVerification.headDigest,
+          headDigest,
           otsBytes,
           headers: exportData.blockHeader !== undefined ? [exportData.blockHeader] : [],
-          expectedHeadSeq: headVerification.headStatement.predicate.headSeq,
+          expectedHeadSeq: headStatement.predicate.headSeq,
           headProofMeta: {
             headSeq: exportData.headProof.headSeq,
             headDigest: exportData.headProof.headDigest,
@@ -1021,9 +1080,6 @@ export async function verifySingleRecordExportDetailed(
   }
 
   options.onHeadVerified?.(headVerification, temporalAnchorResult.dimension);
-  const headStatement = headVerification.headStatement;
-  const headDigest = headVerification.headDigest;
-  const extraWarnings: string[] = [];
 
   if (exportData.record.statement === null) {
     const anchorDim = temporalAnchorResult.dimension;
@@ -1072,49 +1128,6 @@ export async function verifySingleRecordExportDetailed(
   }
 
   const statement = exportData.record.statement;
-  let pinnedCheck: PinnedHeadCheckResult = { status: 'consistent', warnings: [] };
-  let merkleValid = false;
-  let contributorMatches = true;
-
-  if (headStatement !== null && headDigest !== null) {
-    if (options.pinnedHead !== undefined) {
-      pinnedCheck = await checkPinnedHeadConsistency({
-        pinnedHead: options.pinnedHead,
-        currentHeadStatement: headStatement,
-        currentHeadDigest: headDigest,
-        options,
-      });
-      extraWarnings.push(...pinnedCheck.warnings);
-    }
-
-    if (
-      statement.predicate.contributor.userId !== headStatement.predicate.contributorUserId
-    ) {
-      contributorMatches = false;
-      extraWarnings.push(
-        `RECORD_CONTRIBUTOR_MISMATCH:head=${headStatement.predicate.contributorUserId},record=${statement.predicate.contributor.userId}`,
-      );
-    }
-
-    if (exportData.treeSize !== headStatement.predicate.recordCount) {
-      extraWarnings.push(
-        `MERKLE_TREE_SIZE_MISMATCH:expected=${headStatement.predicate.recordCount},got=${exportData.treeSize}`,
-      );
-    } else {
-      const leafDigest = computeStatementLeafDigest(statement);
-      merkleValid = verifyRecordAuditPath({
-        recordId: exportData.record.recordId,
-        leafDigest,
-        leafIndex: exportData.leafIndex,
-        treeSize: exportData.treeSize,
-        merklePath: exportData.merklePath,
-        expectedRoot: headStatement.predicate.recordsMerkleRoot,
-      });
-      if (!merkleValid) {
-        extraWarnings.push('MERKLE_AUDIT_PATH_INVALID');
-      }
-    }
-  }
 
   const receiptResult = await verifyOriginReceipt({
     receipt: exportData.receipt,

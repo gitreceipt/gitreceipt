@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Print your 2025 GitHub Year-in-Review thermal receipt in 3 seconds — zero login, zero token, light &amp; dark static SVG/PNG export."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GitReceipt" />
+    <meta property="og:title" content="2025 GitHub Year-in-Review Receipt · 2025 年度 GitHub 小票 — GitReceipt" />
+    <meta
+      property="og:description"
+      content="Enter any GitHub username to print a 2025 thermal receipt (commits, active repos, merged PRs, stars) and save as 2x PNG — zero login, zero server."
+    />
+    <meta property="og:url" content="https://gitreceipt.org/2025/" />
+    <meta property="og:image" content="https://gitreceipt.org/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://gitreceipt.org/?wrapped=2025" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>2025 GitHub Receipt — GitReceipt</title>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        params.set('wrapped', '2025');
+        if (!params.has('lang') && /^zh/i.test(navigator.language || '')) {
+          params.set('lang', 'zh');
+        }
+        window.location.replace('/?' + params.toString());
+      })();
+    </script>
+    <noscript>
+      <meta http-equiv="refresh" content="0;url=/?wrapped=2025" />
+    </noscript>
+  </head>
+  <body>
+    <p><a href="/?wrapped=2025">Open 2025 GitHub Receipt →</a></p>
+  </body>
+</html>
